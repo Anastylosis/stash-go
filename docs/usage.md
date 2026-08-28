@@ -999,6 +999,17 @@ itself by its own `max_requests_per_minute`, so the batch size is a question
 of how much work a failed request loses, not of politeness. Twenty or so is
 comfortable.
 
+### Scraping a scene by URL
+
+```go
+scene, found, err := c.ScrapeSceneURL(ctx, "https://studio.example/scenes/123")
+```
+
+This is a different scraper from the ones above: Stash's per-site URL
+scrapers, matched against a studio's own page, not a stash-box. `found` is
+false when no scraper matched the URL, which is the ordinary answer for a page
+nothing recognises, not a failure.
+
 ### Scraping a stash-box
 
 ```go

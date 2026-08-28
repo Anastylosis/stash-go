@@ -247,6 +247,34 @@ func (c *Client) scrapeScenes(ctx context.Context, endpoint string, input map[st
 	return result.ScrapeSingleScene, nil
 }
 
+// ScrapeSceneURL asks Stash's URL scrapers about one URL — the per-site
+// scrapers matched against a studio's own page, not a stash-box.
+//
+// found is false when no scraper matched the URL, which is the ordinary
+// answer for a page nothing recognises, not a failure.
+func (c *Client) ScrapeSceneURL(ctx context.Context, url string) (ScrapedScene, bool, error) {
+	if url == "" {
+		return ScrapedScene{}, false, fmt.Errorf("stash: scraping scene url: url is required")
+	}
+	data, err := c.do(ctx, graphqlRequest{
+		Query:     `query($url: String!) { scrapeSceneURL(url: $url) {` + scrapedSceneFields + `} }`,
+		Variables: map[string]any{"url": url},
+	})
+	if err != nil {
+		return ScrapedScene{}, false, fmt.Errorf("stash: scraping scene url %q: %w", url, err)
+	}
+	var result struct {
+		ScrapeSceneURL *ScrapedScene `json:"scrapeSceneURL"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return ScrapedScene{}, false, fmt.Errorf("stash: decoding scraped scene url %q: %w", url, err)
+	}
+	if result.ScrapeSceneURL == nil {
+		return ScrapedScene{}, false, nil
+	}
+	return *result.ScrapeSceneURL, true, nil
+}
+
 // Input converts a scraped performer into something [Client.CreatePerformerFrom]
 // can take, with endpoint naming the stash-box it came from so the stash id
 // is recorded against the right one.

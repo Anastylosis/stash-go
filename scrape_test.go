@@ -3,6 +3,7 @@ package stash
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"reflect"
 	"strings"
@@ -218,6 +219,70 @@ func TestScrapeMultiScenesKeepsResultsParallelToInput(t *testing.T) {
 	sent, _ := in["scene_ids"].([]any)
 	if len(sent) != 3 || sent[0] != "1" || sent[2] != "3" {
 		t.Errorf("scene_ids = %v, want all three in order", in["scene_ids"])
+	}
+}
+
+func TestScrapeSceneURLDecodes(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"scrapeSceneURL":{
+		"title":"A Scene","code":"CODE1","remote_site_id":"abc-123",
+		"studio":{"name":"A Studio","stored_id":"3"},
+		"performers":[{"name":"Someone","stored_id":"5"}]}}}`))
+	defer srv.Close()
+
+	got, found, err := NewClient(srv.URL).ScrapeSceneURL(context.Background(), "https://studio.example/scenes/1")
+	if err != nil {
+		t.Fatalf("ScrapeSceneURL: %v", err)
+	}
+	if !found {
+		t.Fatal("found = false, want true")
+	}
+	if got.Title != "A Scene" || got.RemoteSiteID != "abc-123" {
+		t.Errorf("scraped = %+v", got)
+	}
+	if got.Studio == nil || got.Studio.StoredID != "3" {
+		t.Errorf("studio = %+v", got.Studio)
+	}
+	b, _ := json.Marshal(capt.reqs[0].Variables["url"])
+	if string(b) != `"https://studio.example/scenes/1"` {
+		t.Errorf("url = %s", b)
+	}
+}
+
+// A null result is the ordinary answer for a URL no scraper recognises, not
+// a failure.
+func TestScrapeSceneURLNullIsNotFoundNotError(t *testing.T) {
+	_, c := server(t, reply(`{"data":{"scrapeSceneURL":null}}`))
+
+	got, found, err := c.ScrapeSceneURL(context.Background(), "https://unknown.example/1")
+	if err != nil {
+		t.Fatalf("ScrapeSceneURL: %v", err)
+	}
+	if found {
+		t.Errorf("found = true, want false")
+	}
+	if got.Title != "" || got.RemoteSiteID != "" || got.Studio != nil {
+		t.Errorf("scraped = %+v, want the zero value", got)
+	}
+}
+
+func TestScrapeSceneURLRequiresAURL(t *testing.T) {
+	_, c := server(t, reply(`{"data":{}}`))
+	if _, _, err := c.ScrapeSceneURL(context.Background(), ""); err == nil {
+		t.Error("want an error without a url")
+	}
+}
+
+func TestScrapeSceneURLSurfacesTypedError(t *testing.T) {
+	_, c := server(t, reply(`{"errors":[{"message":"scraper timed out"}]}`))
+
+	_, _, err := c.ScrapeSceneURL(context.Background(), "https://studio.example/scenes/1")
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Errorf("err = %v, want an *APIError", err)
 	}
 }
 
