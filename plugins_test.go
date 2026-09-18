@@ -116,3 +116,90 @@ func TestReloadPluginsReportsFailure(t *testing.T) {
 		t.Error("want the server's error")
 	}
 }
+
+func TestRunPluginOperationSendsPluginIDAndArgs(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"runPluginOperation":{"ok":true}}}`))
+	defer srv.Close()
+
+	got, err := NewClient(srv.URL).RunPluginOperation(context.Background(), "some-plugin", map[string]any{"mode": "scan"})
+	if err != nil {
+		t.Fatalf("RunPluginOperation: %v", err)
+	}
+	if string(got) != `{"ok":true}` {
+		t.Errorf("result = %s", got)
+	}
+	if !strings.Contains(capt.reqs[0].Query, "runPluginOperation(plugin_id: $plugin_id, args: $args)") {
+		t.Errorf("query = %s", capt.reqs[0].Query)
+	}
+	if capt.reqs[0].Variables["plugin_id"] != "some-plugin" {
+		t.Errorf("plugin_id = %v", capt.reqs[0].Variables["plugin_id"])
+	}
+	b, _ := json.Marshal(capt.reqs[0].Variables["args"])
+	if string(b) != `{"mode":"scan"}` {
+		t.Errorf("args = %s", b)
+	}
+}
+
+// A nil args map is a plugin operation that takes no arguments, and Stash's
+// Map is nullable, so it has to go through as JSON null rather than fail to
+// marshal.
+func TestRunPluginOperationNilArgs(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"runPluginOperation":null}}`))
+	defer srv.Close()
+
+	if _, err := NewClient(srv.URL).RunPluginOperation(context.Background(), "some-plugin", nil); err != nil {
+		t.Fatalf("RunPluginOperation: %v", err)
+	}
+	b, _ := json.Marshal(capt.reqs[0].Variables["args"])
+	if string(b) != `null` {
+		t.Errorf("args = %s, want null", b)
+	}
+}
+
+func TestRunPluginOperationScalarResult(t *testing.T) {
+	_, c := server(t, reply(`{"data":{"runPluginOperation":"done"}}`))
+
+	got, err := c.RunPluginOperation(context.Background(), "some-plugin", nil)
+	if err != nil {
+		t.Fatalf("RunPluginOperation: %v", err)
+	}
+	if string(got) != `"done"` {
+		t.Errorf("result = %s, want %q", got, `"done"`)
+	}
+}
+
+func TestRunPluginOperationNullResult(t *testing.T) {
+	_, c := server(t, reply(`{"data":{"runPluginOperation":null}}`))
+
+	got, err := c.RunPluginOperation(context.Background(), "some-plugin", nil)
+	if err != nil {
+		t.Fatalf("RunPluginOperation: %v", err)
+	}
+	if string(got) != "null" {
+		t.Errorf("result = %s, want null", got)
+	}
+}
+
+func TestRunPluginOperationSurfacesGraphQLError(t *testing.T) {
+	_, c := server(t, reply(`{"errors":[{"message":"plugin not found"}]}`))
+	if _, err := c.RunPluginOperation(context.Background(), "no-such-plugin", nil); err == nil {
+		t.Error("want the server's error")
+	}
+}
+
+// An empty plugin id can never match anything on the server, so this is
+// refused before a request is made.
+func TestRunPluginOperationRefusesEmptyPluginID(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"runPluginOperation":null}}`))
+	defer srv.Close()
+
+	if _, err := NewClient(srv.URL).RunPluginOperation(context.Background(), "", nil); err == nil {
+		t.Error("RunPluginOperation(\"\"): want an error")
+	}
+	if len(capt.reqs) != 0 {
+		t.Errorf("sent %d requests, want none", len(capt.reqs))
+	}
+}

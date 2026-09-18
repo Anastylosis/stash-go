@@ -65,6 +65,32 @@ func (c *Client) ReloadPlugins(ctx context.Context) error {
 	return nil
 }
 
+// RunPluginOperation calls a plugin's raw entry point directly, outside the
+// task-list UI, and returns whatever it answered.
+//
+// The return type is Stash's own `Any`: a plugin can send back an object, a
+// string, a number or nothing at all, so this hands back the undecoded JSON
+// for the caller to unmarshal into whatever shape that plugin promises.
+func (c *Client) RunPluginOperation(ctx context.Context, pluginID string, args map[string]any) (json.RawMessage, error) {
+	if pluginID == "" {
+		return nil, fmt.Errorf("stash: running plugin operation: no plugin id given")
+	}
+	data, err := c.do(ctx, graphqlRequest{
+		Query:     `mutation($plugin_id: ID!, $args: Map) { runPluginOperation(plugin_id: $plugin_id, args: $args) }`,
+		Variables: map[string]any{"plugin_id": pluginID, "args": args},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("stash: running plugin operation: %w", err)
+	}
+	var result struct {
+		RunPluginOperation json.RawMessage `json:"runPluginOperation"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, fmt.Errorf("stash: decoding plugin operation result: %w", err)
+	}
+	return result.RunPluginOperation, nil
+}
+
 // InterfaceConfig returns the named fields of the server's interface
 // configuration.
 //

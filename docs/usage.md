@@ -716,6 +716,16 @@ parse appears in neither.
 err := c.SetPluginsEnabled(ctx, map[string]bool{"example": true})
 ```
 
+`RunPluginOperation` calls a plugin's raw entry point directly, bypassing the
+task-list UI. Stash's return type is `Any`, so this hands back undecoded JSON
+for the caller to unmarshal into whatever shape that plugin promises:
+
+```go
+raw, err := c.RunPluginOperation(ctx, "example", map[string]any{"mode": "scan"})
+var result struct{ Ok bool }
+err = json.Unmarshal(raw, &result)
+```
+
 ## Interface settings
 
 `ConfigureInterface` writes interface settings and leaves the rest alone, the

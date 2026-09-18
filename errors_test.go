@@ -84,6 +84,10 @@ func everyCall() []call {
 			return c.SetPluginsEnabled(ctx, map[string]bool{"x": true})
 		}},
 		{name: "ReloadPlugins", run: func(ctx context.Context, c *Client) error { return c.ReloadPlugins(ctx) }},
+		{name: "RunPluginOperation", run: func(ctx context.Context, c *Client) error {
+			_, err := c.RunPluginOperation(ctx, "x", nil)
+			return err
+		}},
 		{name: "InterfaceConfig", run: func(ctx context.Context, c *Client) error { _, err := c.InterfaceConfig(ctx, "javascript"); return err }},
 		{name: "ConfigureInterface", run: func(ctx context.Context, c *Client) error {
 			return c.ConfigureInterface(ctx, map[string]any{"javascriptEnabled": true})
