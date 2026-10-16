@@ -121,6 +121,22 @@ func TestLiveFindAllScenesPaginates(t *testing.T) {
 	t.Logf("%d scenes in %d pages", len(scenes), pages)
 }
 
+func TestLiveFindAllScenesSelectingMatchesCount(t *testing.T) {
+	c := client(t)
+	_, total, err := c.FindScenes(context.Background(), SceneFilter{}, 1, 1)
+	if err != nil {
+		t.Fatalf("FindScenes: %v", err)
+	}
+	scenes, err := c.FindAllScenesSelecting(context.Background(), SceneFilter{},
+		"id title files { basename size }", 1000, nil)
+	if err != nil {
+		t.Fatalf("FindAllScenesSelecting: %v", err)
+	}
+	if len(scenes) != total {
+		t.Errorf("collected %d scenes, server counts %d", len(scenes), total)
+	}
+}
+
 func TestLiveFilters(t *testing.T) {
 	c := client(t)
 	ctx := context.Background()

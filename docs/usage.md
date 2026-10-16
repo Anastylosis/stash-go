@@ -209,6 +209,18 @@ This is slow on a large instance — a 61k-scene library is several minutes and
 hundreds of requests. Pass a cancellable context; on cancellation you get what
 was collected so far *and* `ctx.Err()`, so partial work is not thrown away.
 
+When a pass reads only a few fields, ask for only those. Everything not
+selected stays zero on the returned scenes, and the smaller payload makes large
+pages affordable — about sixty requests for the same library:
+
+```go
+scenes, err := c.FindAllScenesSelecting(ctx, stash.SceneFilter{},
+    `id title files { basename size }`, 1000, nil)
+```
+
+`FindScenesSelecting` is the single-page form. As with any query, a field the
+server lacks fails the whole request.
+
 ## Writing scenes
 
 Only the fields you set are sent:

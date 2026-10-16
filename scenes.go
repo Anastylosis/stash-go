@@ -3,7 +3,9 @@ package stash
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 )
 
 // SceneFields is the selection set [Scene] decodes from, exported so a caller
@@ -239,6 +241,22 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 // [ErrPerformerNotFound] or [ErrStudioNotFound] rather than an empty page —
 // otherwise a typo is indistinguishable from a genuine zero-result query.
 func (c *Client) FindScenes(ctx context.Context, filter SceneFilter, page, perPage int) ([]Scene, int, error) {
+	return c.FindScenesSelecting(ctx, filter, SceneFields, page, perPage)
+}
+
+// FindScenesSelecting is [Client.FindScenes] with the caller's selection set
+// in place of [SceneFields]. Fields left out of selection stay zero on the
+// returned scenes, so a narrow selection suits a pass that reads a few fields
+// across a whole library:
+//
+//	scenes, total, err := c.FindScenesSelecting(ctx, stash.SceneFilter{},
+//	    `id title files { basename size }`, 1, 1000)
+//
+// A field the server does not have fails the whole query.
+func (c *Client) FindScenesSelecting(ctx context.Context, filter SceneFilter, selection string, page, perPage int) ([]Scene, int, error) {
+	if strings.TrimSpace(selection) == "" {
+		return nil, 0, errors.New("stash: finding scenes: empty selection")
+	}
 	sceneFilter, err := c.SceneFilterCriteria(ctx, filter)
 	if err != nil {
 		return nil, 0, err
@@ -255,7 +273,7 @@ func (c *Client) FindScenes(ctx context.Context, filter SceneFilter, page, perPa
 		vars["scene_filter"] = sceneFilter
 	}
 
-	data, err := c.do(ctx, graphqlRequest{Query: findScenesQuery(SceneFields), Variables: vars})
+	data, err := c.do(ctx, graphqlRequest{Query: findScenesQuery(selection), Variables: vars})
 	if err != nil {
 		return nil, 0, fmt.Errorf("stash: finding scenes (page %d): %w", page, err)
 	}
@@ -283,11 +301,21 @@ type Progress func(fetched, total int)
 // it, and a cancellable context: cancellation returns what was collected so
 // far alongside ctx.Err().
 func (c *Client) FindAllScenes(ctx context.Context, filter SceneFilter, progress Progress) ([]Scene, error) {
-	const perPage = 100
+	return c.FindAllScenesSelecting(ctx, filter, SceneFields, 100, progress)
+}
+
+// FindAllScenesSelecting is [Client.FindAllScenes] with the caller's
+// selection set and page size, as for [Client.FindScenesSelecting]. A narrow
+// selection is what makes large pages affordable: a few fields at 1000 per
+// page reads a 60k-scene library in about sixty requests.
+func (c *Client) FindAllScenesSelecting(ctx context.Context, filter SceneFilter, selection string, perPage int, progress Progress) ([]Scene, error) {
+	if perPage < 1 {
+		return nil, fmt.Errorf("stash: paginating scenes: page size %d", perPage)
+	}
 	var all []Scene
 	var total int
 	for page := 1; ; page++ {
-		scenes, count, err := c.FindScenes(ctx, filter, page, perPage)
+		scenes, count, err := c.FindScenesSelecting(ctx, filter, selection, page, perPage)
 		if err != nil {
 			return nil, fmt.Errorf("stash: paginating scenes: %w", err)
 		}

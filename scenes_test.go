@@ -219,6 +219,64 @@ func TestFindAllScenesCancellationReturnsPartial(t *testing.T) {
 	}
 }
 
+func TestFindScenesSelectingSendsTheSelection(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"findScenes":{"count":1,"scenes":[{"id":"7","files":[{"basename":"a.mp4","size":42}]}]}}}`))
+	defer srv.Close()
+
+	scenes, total, err := NewClient(srv.URL).FindScenesSelecting(context.Background(), SceneFilter{},
+		"id files { basename size }", 3, 1000)
+	if err != nil {
+		t.Fatalf("FindScenesSelecting: %v", err)
+	}
+	q := capt.reqs[0].Query
+	if !strings.Contains(q, "id files { basename size }") || strings.Contains(q, "stash_ids") {
+		t.Errorf("query should carry only the given selection:\n%s", q)
+	}
+	find := capt.reqs[0].Variables["filter"].(map[string]any)
+	if find["page"] != float64(3) || find["per_page"] != float64(1000) {
+		t.Errorf("find filter = %#v", find)
+	}
+	if total != 1 || len(scenes) != 1 || scenes[0].Files[0].Size != 42 {
+		t.Errorf("decoded %d/%d scenes: %+v", len(scenes), total, scenes)
+	}
+}
+
+func TestFindScenesSelectingRefusesEmptySelection(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{}}`))
+	defer srv.Close()
+
+	if _, _, err := NewClient(srv.URL).FindScenesSelecting(context.Background(), SceneFilter{}, " ", 1, 10); err == nil {
+		t.Fatal("an empty selection is not a valid query and should be refused")
+	}
+	if len(capt.reqs) != 0 {
+		t.Error("refusal should happen before any request")
+	}
+}
+
+func TestFindAllScenesSelectingUsesTheGivenPageSize(t *testing.T) {
+	full := `{"data":{"findScenes":{"count":3,"scenes":[{"id":"1"},{"id":"2"}]}}}`
+	short := `{"data":{"findScenes":{"count":3,"scenes":[{"id":"3"}]}}}`
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(full, short))
+	defer srv.Close()
+
+	all, err := NewClient(srv.URL).FindAllScenesSelecting(context.Background(), SceneFilter{}, "id", 2, nil)
+	if err != nil {
+		t.Fatalf("FindAllScenesSelecting: %v", err)
+	}
+	if len(all) != 3 || len(capt.reqs) != 2 {
+		t.Errorf("collected %d scenes in %d requests, want 3 in 2", len(all), len(capt.reqs))
+	}
+	if got := capt.reqs[0].Variables["filter"].(map[string]any)["per_page"]; got != float64(2) {
+		t.Errorf("per_page = %v, want 2", got)
+	}
+	if _, err := NewClient(srv.URL).FindAllScenesSelecting(context.Background(), SceneFilter{}, "id", 0, nil); err == nil {
+		t.Error("a page size of 0 would never finish and should be refused")
+	}
+}
+
 // Only the fields explicitly set may be sent, or a partial push would blank
 // everything the caller did not mention.
 func TestUpdateSceneOmitsUnsetFields(t *testing.T) {
