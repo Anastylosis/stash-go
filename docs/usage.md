@@ -30,6 +30,8 @@ if err := c.Ping(ctx); err != nil {
 }
 ```
 
+Pass the server root; the `/graphql` endpoint URL works too and is not doubled.
+
 `baseURL` is the server root — `/graphql` is appended. Omit `WithAPIKey` for an
 instance with authentication disabled.
 

@@ -29,7 +29,7 @@ func reply(body string) func(http.ResponseWriter, *http.Request) {
 }
 
 func TestNewClientAppendsGraphQLPath(t *testing.T) {
-	for _, base := range []string{"http://x:9999", "http://x:9999/"} {
+	for _, base := range []string{"http://x:9999", "http://x:9999/", "http://x:9999/graphql", "http://x:9999/graphql/"} {
 		if got := NewClient(base).endpoint; got != "http://x:9999/graphql" {
 			t.Errorf("NewClient(%q).endpoint = %q", base, got)
 		}

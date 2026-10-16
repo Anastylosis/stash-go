@@ -181,9 +181,10 @@ func WithCaptions() Option {
 }
 
 // NewClient returns a client for the Stash server at baseURL, which is the
-// server root ("http://localhost:9999") — "/graphql" is appended.
+// server root ("http://localhost:9999") — "/graphql" is appended. The endpoint
+// itself is accepted too, since that is the URL people copy.
 func NewClient(baseURL string, opts ...Option) *Client {
-	root := strings.TrimSuffix(baseURL, "/")
+	root := strings.TrimSuffix(strings.TrimSuffix(baseURL, "/"), "/graphql")
 	c := &Client{
 		baseURL:  root,
 		endpoint: root + "/graphql",
