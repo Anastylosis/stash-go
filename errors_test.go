@@ -247,6 +247,16 @@ func everyCall() []call {
 		{name: "DisableDLNA", run: func(ctx context.Context, c *Client) error { return c.DisableDLNA(ctx, 0) }},
 		{name: "AllowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.AllowDLNAIP(ctx, "192.168.1.20", 0) }},
 		{name: "DisallowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.DisallowDLNAIP(ctx, "192.168.1.20") }},
+		{name: "AddPerformerTags", run: func(ctx context.Context, c *Client) error { return c.AddPerformerTags(ctx, []string{"1"}, "1") }},
+		{name: "AddPerformerAliases", run: func(ctx context.Context, c *Client) error { return c.AddPerformerAliases(ctx, []string{"a"}, "1") }},
+		{name: "AddPerformerURLs", run: func(ctx context.Context, c *Client) error { return c.AddPerformerURLs(ctx, []string{"u"}, "1") }},
+		{name: "SetPerformersFavorite", run: func(ctx context.Context, c *Client) error { return c.SetPerformersFavorite(ctx, true, "1") }},
+		{name: "AddStudioTags", run: func(ctx context.Context, c *Client) error { return c.AddStudioTags(ctx, []string{"1"}, "1") }},
+		{name: "AddStudioURLs", run: func(ctx context.Context, c *Client) error { return c.AddStudioURLs(ctx, []string{"u"}, "1") }},
+		{name: "SetStudiosParent", run: func(ctx context.Context, c *Client) error { return c.SetStudiosParent(ctx, "2", "1") }},
+		{name: "AddTagParents", run: func(ctx context.Context, c *Client) error { return c.AddTagParents(ctx, []string{"2"}, "1") }},
+		{name: "AddTagChildren", run: func(ctx context.Context, c *Client) error { return c.AddTagChildren(ctx, []string{"2"}, "1") }},
+		{name: "AddTagAliases", run: func(ctx context.Context, c *Client) error { return c.AddTagAliases(ctx, []string{"a"}, "1") }},
 		{name: "LibraryPaths", run: func(ctx context.Context, c *Client) error { _, err := c.LibraryPaths(ctx); return err }},
 	}
 }

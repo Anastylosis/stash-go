@@ -42,18 +42,19 @@ scenes, err := c.FindAllScenes(ctx, stash.SceneFilter{StudioName: "Example"}, ni
 
 Scenes, performers, studios and tags; the files and fingerprints behind a
 scene; the merge, delete and move calls behind deduplication; saved filters;
+bulk tag, alias, URL and parent edits across performers, studios and tags;
 plugins and the package manager; the metadata tasks and the jobs they run;
 database backup; submitting to a stash-box; and administering the server
 itself — status, logs, general and interface settings, the API key, the
 database migrations and DLNA.
 
-That is **32 of Stash's 62 queries and 60 of its 125 mutations**.
+That is **32 of Stash's 62 queries and 63 of its 125 mutations**.
 
 The goal is the whole API. What is left is not a boundary, it is a to-do list,
 and it is mostly one shape: galleries, images, groups and markers account for
-16 of the 30 remaining queries and 33 of the 65 remaining mutations — object
+16 of the 30 remaining queries and 33 of the 62 remaining mutations — object
 types nothing has needed yet, so nothing has been written and tested for them.
-The rest is the URL scrapers, a handful of per-object bulk updates, the
+The rest is the URL scrapers, the
 playback and o-counter calls, and whole-library import/export.
 
 Two things are deliberate rather than pending. Raw SQL (`querySQL`, `execSQL`)

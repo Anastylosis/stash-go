@@ -500,6 +500,36 @@ same bulk update, which takes strings under `values` where tags take `ids`:
 err := c.RemoveSceneURLs(ctx, []string{"https://example.test/old"}, sceneIDs...)
 ```
 
+### The same for performers, studios and tags
+
+Performers, studios and tags have bulk updates of their own, and the same
+add/remove pairs:
+
+```go
+err := c.AddPerformerTags(ctx, []string{tagID}, performerIDs...)
+err = c.RemovePerformerAliases(ctx, []string{"Old Name"}, performerIDs...)
+err = c.AddStudioTags(ctx, []string{tagID}, studioIDs...)
+err = c.SetStudiosParent(ctx, parentID, studioIDs...)
+err = c.AddTagParents(ctx, []string{parentID}, tagIDs...)   // one parent on many tags
+```
+
+| entity | add / remove | other |
+| --- | --- | --- |
+| performer | `Tags`, `Aliases`, `URLs` | `SetPerformersFavorite` |
+| studio | `Tags`, `URLs` | `SetStudiosParent` |
+| tag | `Parents`, `Children`, `Aliases` | |
+
+(`AddPerformerTags`, `RemovePerformerTags`, and so on.) Removing something an
+entity does not have is not an error, and an empty list on either side sends
+nothing. A studio or tag named as its own parent is refused before the request
+is sent.
+
+Deliberately left out: the bulk input's replace mode (`SET`), which is what the
+`*Update` calls already do and is how a list gets wiped by mistake; the scalar
+fields (gender, measurements, rating, details and the rest), which overwrite
+every entity named with one value; and clearing a studio's parent, which the
+bulk input has no way to say — `ClearStudioFields` does it for one studio.
+
 ### Clearing a list
 
 `SceneUpdate` omits empty fields, which is what makes a partial update safe —
