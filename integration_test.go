@@ -726,3 +726,53 @@ func TestLiveLibraryPaths(t *testing.T) {
 	}
 	t.Logf("%d library paths", len(paths))
 }
+
+func TestLiveFindFilesAndFolders(t *testing.T) {
+	c := client(t)
+	ctx := context.Background()
+
+	files, total, err := c.FindFiles(ctx, FileFilter{}, 1, 2)
+	if err != nil {
+		t.Fatalf("FindFiles: %v", err)
+	}
+	if len(files) > 2 || total < len(files) {
+		t.Errorf("got %d files of %d", len(files), total)
+	}
+	for _, f := range files {
+		if f.ID == "" || f.Path == "" {
+			t.Errorf("file with no id or path: %+v", f)
+		}
+	}
+
+	folders, total, err := c.FindFolders(ctx, FolderFilter{}, 1, 2)
+	if err != nil {
+		t.Fatalf("FindFolders: %v", err)
+	}
+	if len(folders) > 2 || total < len(folders) {
+		t.Errorf("got %d folders of %d", len(folders), total)
+	}
+	if len(folders) == 0 {
+		t.Skip("no folders in Stash")
+	}
+	byPath, found, err := c.FindFolderByPath(ctx, folders[0].Path)
+	if err != nil || !found || byPath.ID != folders[0].ID {
+		t.Fatalf("FindFolderByPath: %+v, found=%v, err=%v", byPath, found, err)
+	}
+	byID, found, err := c.FindFolder(ctx, folders[0].ID)
+	if err != nil || !found || byID.Path != folders[0].Path {
+		t.Fatalf("FindFolder: %+v, found=%v, err=%v", byID, found, err)
+	}
+}
+
+// findFolder is non-null, so a folder that is not there is an error on the
+// wire, worded differently for a path and for an id. Both must read as absence.
+func TestLiveFindFolderMissing(t *testing.T) {
+	c := client(t)
+	ctx := context.Background()
+	if _, found, err := c.FindFolderByPath(ctx, "/nowhere/absent"); err != nil || found {
+		t.Errorf("by path: found=%v err=%v", found, err)
+	}
+	if _, found, err := c.FindFolder(ctx, "999999999"); err != nil || found {
+		t.Errorf("by id: found=%v err=%v", found, err)
+	}
+}

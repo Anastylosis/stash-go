@@ -247,6 +247,24 @@ func everyCall() []call {
 		{name: "DisableDLNA", run: func(ctx context.Context, c *Client) error { return c.DisableDLNA(ctx, 0) }},
 		{name: "AllowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.AllowDLNAIP(ctx, "192.168.1.20", 0) }},
 		{name: "DisallowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.DisallowDLNAIP(ctx, "192.168.1.20") }},
+		{name: "FindFiles", run: func(ctx context.Context, c *Client) error {
+			_, _, err := c.FindFiles(ctx, FileFilter{}, 1, 10)
+			return err
+		}},
+		{name: "FindAllFiles", run: func(ctx context.Context, c *Client) error {
+			_, err := c.FindAllFiles(ctx, FileFilter{}, nil)
+			return err
+		}},
+		{name: "FindFolders", run: func(ctx context.Context, c *Client) error {
+			_, _, err := c.FindFolders(ctx, FolderFilter{}, 1, 10)
+			return err
+		}},
+		{name: "FindAllFolders", run: func(ctx context.Context, c *Client) error {
+			_, err := c.FindAllFolders(ctx, FolderFilter{}, nil)
+			return err
+		}},
+		{name: "FindFolder", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindFolder(ctx, "1"); return err }},
+		{name: "FindFolderByPath", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindFolderByPath(ctx, "/lib"); return err }},
 		{name: "AddPerformerTags", run: func(ctx context.Context, c *Client) error { return c.AddPerformerTags(ctx, []string{"1"}, "1") }},
 		{name: "AddPerformerAliases", run: func(ctx context.Context, c *Client) error { return c.AddPerformerAliases(ctx, []string{"a"}, "1") }},
 		{name: "AddPerformerURLs", run: func(ctx context.Context, c *Client) error { return c.AddPerformerURLs(ctx, []string{"u"}, "1") }},

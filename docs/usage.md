@@ -708,6 +708,31 @@ err := c.SetFingerprints(ctx, fileID, fingerprints)
 Replaces, not merges: a hash the file had and this call omits is dropped. Read
 the file first and append if adding one is what you meant.
 
+### Walking the library by file
+
+`FindFiles` and `FindFolders` page through what Stash has indexed, as files
+and directories rather than as scenes:
+
+```go
+no := false
+orphans, err := c.FindAllFiles(ctx, stash.FileFilter{HasScenes: &no}, nil)
+page, total, err := c.FindFolders(ctx, stash.FolderFilter{PathContains: "2024"}, 1, 100)
+folder, found, err := c.FindFolderByPath(ctx, "/library/2024")   // or FindFolder(ctx, id)
+```
+
+Pages are 1-based and sorted by path. `FindAllFiles` and `FindAllFolders` are
+the loop, a hundred to a request, with the progress callback and cancellation
+behaviour of `FindAllScenes`. Files come back as the same `File` a scene
+carries, and are every file Stash knows of — images and zips too — so the
+video-only fields are zero on those. `ParentFolderIDs` selects what sits
+directly inside a folder, or everything beneath it with `Recursive`.
+
+A `Folder` has no modification time: Stash declares it non-null but stores
+none for the folders inside a zip, so asking for it fails the query on any
+library with a zipped gallery. `ParentFolder` and `ZipFile` carry just enough
+to follow the link. As with `FindFile`, a folder Stash does not know is
+`found == false` rather than an error.
+
 ### Deleting files
 
 Stash has two mutations here and they are not synonyms. The names suggest the
