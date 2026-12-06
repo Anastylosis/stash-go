@@ -493,6 +493,13 @@ Stash's bulk update takes an ADD mode instead, applied to every scene named in
 one request. `RemoveSceneTags` is the same the other way; removing a tag a
 scene does not have is not an error.
 
+`AddSceneURLs` and `RemoveSceneURLs` do the same for a scene's URLs through the
+same bulk update, which takes strings under `values` where tags take `ids`:
+
+```go
+err := c.RemoveSceneURLs(ctx, []string{"https://example.test/old"}, sceneIDs...)
+```
+
 ### Clearing a list
 
 `SceneUpdate` omits empty fields, which is what makes a partial update safe —

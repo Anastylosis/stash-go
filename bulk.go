@@ -35,6 +35,41 @@ func (c *Client) RemoveScenePerformers(ctx context.Context, performerIDs []strin
 	return c.bulkSceneIDs(ctx, "performer_ids", "REMOVE", performerIDs, sceneIDs)
 }
 
+// AddSceneURLs adds urls to scenes, leaving the ones they already have alone,
+// for the same reason as [Client.AddSceneTags]: [SceneUpdate].URLs replaces.
+//
+// URLs are strings, so the bulk input names them under "values" where ids sit
+// under "ids". Whether Stash drops a URL a scene already has is its own
+// business; it is not checked here.
+func (c *Client) AddSceneURLs(ctx context.Context, urls []string, sceneIDs ...string) error {
+	return c.bulkSceneURLs(ctx, "ADD", urls, sceneIDs)
+}
+
+// RemoveSceneURLs removes urls from scenes, leaving their other urls alone.
+// Removing a url a scene does not have is not an error. Urls are matched as
+// whole strings, as Stash stores them.
+func (c *Client) RemoveSceneURLs(ctx context.Context, urls []string, sceneIDs ...string) error {
+	return c.bulkSceneURLs(ctx, "REMOVE", urls, sceneIDs)
+}
+
+func (c *Client) bulkSceneURLs(ctx context.Context, mode string, urls, sceneIDs []string) error {
+	if len(urls) == 0 || len(sceneIDs) == 0 {
+		return nil
+	}
+	_, err := c.do(ctx, graphqlRequest{
+		Query: `mutation($input: BulkSceneUpdateInput!) { bulkSceneUpdate(input: $input) { id } }`,
+		Variables: map[string]any{"input": map[string]any{
+			"ids":  sceneIDs,
+			"urls": map[string]any{"values": urls, "mode": mode},
+		}},
+	})
+	if err != nil {
+		verb := map[string]string{"ADD": "adding", "REMOVE": "removing"}[mode]
+		return fmt.Errorf("stash: %s scene urls: %w", verb, err)
+	}
+	return nil
+}
+
 func (c *Client) bulkSceneTags(ctx context.Context, mode string, tagIDs, sceneIDs []string) error {
 	return c.bulkSceneIDs(ctx, "tag_ids", mode, tagIDs, sceneIDs)
 }

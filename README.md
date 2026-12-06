@@ -113,8 +113,9 @@ for the others, sending the empty value each field's type wants.
 
 **List fields replace rather than add.** `SceneUpdate.TagIDs` overwrites a
 scene's tags, so adding one through it means a read-modify-write that loses
-whatever arrived in between. `AddSceneTags` and `AddScenePerformers` use
-Stash's own ADD mode instead, for many scenes in one request.
+whatever arrived in between. `AddSceneTags`, `AddScenePerformers` and
+`AddSceneURLs` use Stash's own ADD mode instead, for many scenes in one request;
+the `Remove` forms are the same the other way.
 
 **Captions are read-only.** A subtitle is attached by writing a sidecar next
 to the video and making Stash scan for it; there is no mutation that attaches

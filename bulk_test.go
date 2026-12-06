@@ -114,3 +114,60 @@ func TestBulkSceneErrorNamesTheField(t *testing.T) {
 		t.Errorf("err = %v, want it to name performers", err)
 	}
 }
+
+func TestSceneURLsUseTheBulkValuesShape(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		run  func(c *Client) error
+		mode string
+	}{
+		{"add", func(c *Client) error {
+			return c.AddSceneURLs(context.Background(), []string{"https://a.test/1", "https://a.test/2"}, "1", "2")
+		}, "ADD"},
+		{"remove", func(c *Client) error {
+			return c.RemoveSceneURLs(context.Background(), []string{"https://a.test/1", "https://a.test/2"}, "1", "2")
+		}, "REMOVE"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			capt := &capture{}
+			srv := httptest.NewServer(capt.handler(`{"data":{"bulkSceneUpdate":[{"id":"1"}]}}`))
+			defer srv.Close()
+
+			if err := tc.run(NewClient(srv.URL)); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(capt.reqs[0].Query, "bulkSceneUpdate") {
+				t.Errorf("query = %s", capt.reqs[0].Query)
+			}
+			b, _ := json.Marshal(capt.reqs[0].Variables["input"])
+			want := `{"ids":["1","2"],"urls":{"mode":"` + tc.mode + `","values":["https://a.test/1","https://a.test/2"]}}`
+			if string(b) != want {
+				t.Errorf("input = %s\nwant    %s", b, want)
+			}
+		})
+	}
+}
+
+func TestSceneURLsWithNothingToDoSendNothing(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{}}`))
+	defer srv.Close()
+	c := NewClient(srv.URL)
+	if err := c.AddSceneURLs(context.Background(), nil, "1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.RemoveSceneURLs(context.Background(), []string{"u"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(capt.reqs) != 0 {
+		t.Errorf("sent %d requests, want none", len(capt.reqs))
+	}
+}
+
+func TestSceneURLsErrorNamesTheOperation(t *testing.T) {
+	_, c := server(t, reply(`{"errors":[{"message":"boom"}]}`))
+	err := c.RemoveSceneURLs(context.Background(), []string{"u"}, "1")
+	if err == nil || !strings.Contains(err.Error(), "removing scene urls") {
+		t.Errorf("err = %v", err)
+	}
+}
