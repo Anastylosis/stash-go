@@ -859,6 +859,18 @@ there rather than moving anything.
 `StashBoxConfigs` is the way to read `stashBoxes`; it is the one field in the
 section that carries credentials.
 
+`LibraryPaths` reads the `stashes` list as a typed slice, which is what to read
+before writing it:
+
+```go
+paths, err := c.LibraryPaths(ctx)
+for _, p := range paths {
+    fmt.Println(p.Path, p.ExcludeVideo, p.ExcludeImage)
+}
+```
+
+The paths are on the server's filesystem, in its own notation.
+
 ### The API key
 
 ```go

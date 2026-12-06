@@ -713,3 +713,16 @@ func typeFields(t *testing.T, c *Client, name string) (map[string]bool, bool) {
 	}
 	return fields, true
 }
+
+func TestLiveLibraryPaths(t *testing.T) {
+	paths, err := client(t).LibraryPaths(context.Background())
+	if err != nil {
+		t.Fatalf("LibraryPaths: %v", err)
+	}
+	for _, p := range paths {
+		if p.Path == "" {
+			t.Errorf("library path with no path: %+v", p)
+		}
+	}
+	t.Logf("%d library paths", len(paths))
+}

@@ -247,6 +247,7 @@ func everyCall() []call {
 		{name: "DisableDLNA", run: func(ctx context.Context, c *Client) error { return c.DisableDLNA(ctx, 0) }},
 		{name: "AllowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.AllowDLNAIP(ctx, "192.168.1.20", 0) }},
 		{name: "DisallowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.DisallowDLNAIP(ctx, "192.168.1.20") }},
+		{name: "LibraryPaths", run: func(ctx context.Context, c *Client) error { _, err := c.LibraryPaths(ctx); return err }},
 	}
 }
 

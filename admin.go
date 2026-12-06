@@ -219,6 +219,43 @@ func (c *Client) ConfigureGeneral(ctx context.Context, settings map[string]any) 
 	return nil
 }
 
+// LibraryPath is one library folder the server scans: a directory, and which
+// kinds of file Stash ignores inside it.
+type LibraryPath struct {
+	Path string `json:"path"`
+	// ExcludeVideo and ExcludeImage stop Stash indexing that kind of file
+	// under Path. Both false is the ordinary library folder.
+	ExcludeVideo bool `json:"excludeVideo"`
+	ExcludeImage bool `json:"excludeImage"`
+}
+
+// LibraryPaths returns the library folders the server is configured to scan,
+// in the order Stash holds them. These are paths on the *server's*
+// filesystem, in its own notation.
+//
+// This is the read half of the "stashes" setting that [Client.ConfigureGeneral]
+// replaces: read it here before writing it, since sending one entry makes it
+// the only library path.
+func (c *Client) LibraryPaths(ctx context.Context) ([]LibraryPath, error) {
+	data, err := c.do(ctx, graphqlRequest{
+		Query: `{ configuration { general { stashes { path excludeVideo excludeImage } } } }`,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("stash: reading library paths: %w", err)
+	}
+	var result struct {
+		Configuration struct {
+			General struct {
+				Stashes []LibraryPath `json:"stashes"`
+			} `json:"general"`
+		} `json:"configuration"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, fmt.Errorf("stash: decoding library paths: %w", err)
+	}
+	return result.Configuration.General.Stashes, nil
+}
+
 // GenerateAPIKey replaces the server's API key and returns the new one.
 //
 // There is exactly one key per Stash, so this invalidates the old one — and

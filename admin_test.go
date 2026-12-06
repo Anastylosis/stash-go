@@ -217,3 +217,35 @@ func TestLibraryStatsDecodesCounts(t *testing.T) {
 		t.Errorf("playback totals = %+v", got)
 	}
 }
+
+func TestLibraryPathsPinsTheQueryAndDecodes(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"configuration":{"general":{"stashes":[
+		{"path":"/data/videos","excludeVideo":false,"excludeImage":true},
+		{"path":"/data/pics","excludeVideo":true,"excludeImage":false}]}}}}`))
+	defer srv.Close()
+
+	got, err := NewClient(srv.URL).LibraryPaths(context.Background())
+	if err != nil {
+		t.Fatalf("LibraryPaths: %v", err)
+	}
+	want := []LibraryPath{
+		{Path: "/data/videos", ExcludeImage: true},
+		{Path: "/data/pics", ExcludeVideo: true},
+	}
+	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	const q = `{ configuration { general { stashes { path excludeVideo excludeImage } } } }`
+	if capt.reqs[0].Query != q || len(capt.reqs[0].Variables) != 0 {
+		t.Errorf("request = %q %v", capt.reqs[0].Query, capt.reqs[0].Variables)
+	}
+}
+
+func TestLibraryPathsEmptyServer(t *testing.T) {
+	_, c := server(t, reply(`{"data":{"configuration":{"general":{"stashes":[]}}}}`))
+	got, err := c.LibraryPaths(context.Background())
+	if err != nil || len(got) != 0 {
+		t.Errorf("got %v, %v", got, err)
+	}
+}
