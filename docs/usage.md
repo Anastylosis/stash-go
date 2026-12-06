@@ -293,6 +293,12 @@ id, found, err := c.FindTagByAlias(ctx, name)
 id, err := c.CreateTag(ctx, name)
 ```
 
+`FindTagByAlias` is checked the same way: it returns a tag only if one of its
+aliases is the one asked for (case ignored, an exact-case alias preferred), and
+reads every page of candidates so wildcard matches cannot hide it. Before this
+it returned the first tag Stash listed, which could be a different tag when the
+alias held `_` or `%`.
+
 ## Backing up the database
 
 `DownloadBackup` backs up the server's database and streams it to a writer:
@@ -1131,6 +1137,13 @@ id, found, err := c.FindPerformerByStashID(ctx, endpoint, "abc-123")
 performers share one, one performer changes theirs, a scraper writes it with
 different punctuation. A stash-box id is the same string forever, which makes
 it the check worth making before creating anything.
+
+Stash compares the id with SQL `LIKE`, so `_` and `%` are wildcards on the
+server and case is ignored. `FindPerformerByStashID` therefore compares the ids
+it gets back with the one asked for, byte for byte, and returns a performer
+only if it holds exactly that id (under that endpoint, unless the endpoint is
+empty). It used to return the first performer Stash listed, which could be a
+different one.
 
 ### Scraping a scene
 

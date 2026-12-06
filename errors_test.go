@@ -465,8 +465,8 @@ func TestEnsureCreatesOnlyWhenAbsent(t *testing.T) {
 func TestEnsureTagFindsItByAlias(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(
-		`{"data":{"findTags":{"tags":[]}}}`,           // not by name
-		`{"data":{"findTags":{"tags":[{"id":"5"}]}}}`, // but by alias
+		`{"data":{"findTags":{"tags":[]}}}`,                           // not by name
+		`{"data":{"findTags":{"tags":[{"id":"5","aliases":["x"]}]}}}`, // but by alias
 	))
 	defer srv.Close()
 

@@ -3,6 +3,8 @@ package stash
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -85,7 +87,7 @@ func TestCreatePerformerFromRefusesAnEmptyName(t *testing.T) {
 
 func TestFindPerformerByStashID(t *testing.T) {
 	capt := &capture{}
-	srv := httptest.NewServer(capt.handler(`{"data":{"findPerformers":{"performers":[{"id":"42"}]}}}`))
+	srv := httptest.NewServer(capt.handler(`{"data":{"findPerformers":{"performers":[{"id":"42","stash_ids":[{"endpoint":"https://example.test/graphql","stash_id":"abc-123"}]}]}}}`))
 	defer srv.Close()
 
 	id, found, err := NewClient(srv.URL).FindPerformerByStashID(context.Background(),
@@ -399,5 +401,109 @@ func TestAllPerformersPinsTheQueryAndDecodes(t *testing.T) {
 	}
 	if len(capt.reqs[0].Variables) != 0 {
 		t.Errorf("variables = %v, want none", capt.reqs[0].Variables)
+	}
+}
+
+func stashIDPerformer(id string, pairs ...string) string {
+	var ids []string
+	for i := 0; i+1 < len(pairs); i += 2 {
+		ids = append(ids, `{"endpoint":"`+pairs[i]+`","stash_id":"`+pairs[i+1]+`"}`)
+	}
+	return `{"id":"` + id + `","stash_ids":[` + strings.Join(ids, ",") + `]}`
+}
+
+func performersReply(items ...string) string {
+	return `{"data":{"findPerformers":{"performers":[` + strings.Join(items, ",") + `]}}}`
+}
+
+const testEndpoint = "https://example.test/graphql"
+
+func TestFindPerformerByStashIDChecksTheReturnedID(t *testing.T) {
+	for _, c := range []struct {
+		label, ask string
+		items      []string
+		wantID     string
+		wantFound  bool
+	}{
+		{"exact hit", "abc_123", []string{stashIDPerformer("1", testEndpoint, "abc_123")}, "1", true},
+		{"underscore wildcard rejected", "abc_123", []string{stashIDPerformer("2", testEndpoint, "abcX123")}, "", false},
+		{"percent wildcard rejected", "%", []string{stashIDPerformer("2", testEndpoint, "abc-123")}, "", false},
+		{"case-differing hit rejected", "abc-def", []string{stashIDPerformer("3", testEndpoint, "ABC-DEF")}, "", false},
+		{"exact chosen among several", "abc_123", []string{
+			stashIDPerformer("2", testEndpoint, "abcX123"), stashIDPerformer("1", testEndpoint, "abc_123"),
+			stashIDPerformer("4", testEndpoint, "ABC_123")}, "1", true},
+		{"same id under another endpoint rejected", "abc-123", []string{stashIDPerformer("5", "https://other.test/graphql", "abc-123")}, "", false},
+		{"the matching pair among a performer's several", "abc-123", []string{
+			stashIDPerformer("6", "https://other.test/graphql", "abc-123", testEndpoint, "abc-123")}, "6", true},
+	} {
+		_, cl := server(t, reply(performersReply(c.items...)))
+		id, found, err := cl.FindPerformerByStashID(context.Background(), testEndpoint, c.ask)
+		if err != nil {
+			t.Fatalf("%s: %v", c.label, err)
+		}
+		if id != c.wantID || found != c.wantFound {
+			t.Errorf("%s: got (%q, %v), want (%q, %v)", c.label, id, found, c.wantID, c.wantFound)
+		}
+	}
+}
+
+func TestFindPerformerByStashIDEmptyEndpointMatchesAny(t *testing.T) {
+	_, cl := server(t, reply(performersReply(stashIDPerformer("7", "https://other.test/graphql", "abc-123"))))
+	id, found, err := cl.FindPerformerByStashID(context.Background(), "", "abc-123")
+	if err != nil || !found || id != "7" {
+		t.Errorf("got (%q, %v, %v), want (7, true, nil)", id, found, err)
+	}
+}
+
+func TestFindPerformerByStashIDReadsPastAPageOfWildcardMatches(t *testing.T) {
+	var pages []float64
+	_, cl := server(t, func(w http.ResponseWriter, r *http.Request) {
+		var req graphqlRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if !strings.Contains(req.Query, "stash_ids { endpoint stash_id }") {
+			t.Errorf("stash ids not selected: %s", req.Query)
+		}
+		p := req.Variables["p"].(map[string]any)
+		if p["per_page"] != float64(namedPageSize) {
+			t.Errorf("per_page = %v, want %d", p["per_page"], namedPageSize)
+		}
+		page := p["page"].(float64)
+		pages = append(pages, page)
+		var items []string
+		if page == 1 {
+			for i := 0; i < namedPageSize; i++ {
+				items = append(items, stashIDPerformer("w", testEndpoint, "abcX123"))
+			}
+		} else {
+			items = []string{stashIDPerformer("9", testEndpoint, "abc_123")}
+		}
+		_, _ = io.WriteString(w, performersReply(items...))
+	})
+	id, found, err := cl.FindPerformerByStashID(context.Background(), testEndpoint, "abc_123")
+	if err != nil || !found || id != "9" {
+		t.Fatalf("got (%q, %v, %v), want (9, true, nil)", id, found, err)
+	}
+	if len(pages) != 2 {
+		t.Errorf("read pages %v, want 2", pages)
+	}
+}
+
+func TestFindPerformerByStashIDStopsAtTheLastPage(t *testing.T) {
+	calls := 0
+	_, cl := server(t, func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		var items []string
+		if calls == 1 {
+			for i := 0; i < namedPageSize; i++ {
+				items = append(items, stashIDPerformer("w", testEndpoint, "abcX123"))
+			}
+		}
+		_, _ = io.WriteString(w, performersReply(items...))
+	})
+	if _, found, err := cl.FindPerformerByStashID(context.Background(), testEndpoint, "abc_123"); err != nil || found {
+		t.Fatalf("got found=%v err=%v, want not found", found, err)
+	}
+	if calls != 2 {
+		t.Errorf("made %d requests, want 2", calls)
 	}
 }

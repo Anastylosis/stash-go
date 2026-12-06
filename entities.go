@@ -21,17 +21,50 @@ func (c *Client) FindTag(ctx context.Context, name string) (id string, found boo
 // FindTagByAlias returns the ID of a tag carrying this alias. Stash treats
 // aliases as first-class, so a tag can be present under a name the caller does
 // not know — checking aliases before creating avoids duplicates.
+//
+// Only a tag with exactly this alias is returned. Stash compares an alias with
+// SQL LIKE, so "_" and "%" in the value are wildcards on the server and case
+// is ignored; the aliases that come back are compared here, folding case as
+// [Client.FindTag] does, with an exact-case match winning. Every page is read
+// so that wildcard matches cannot crowd the real one out.
 func (c *Client) FindTagByAlias(ctx context.Context, alias string) (id string, found bool, err error) {
-	data, err := c.do(ctx, graphqlRequest{
-		Query: `query($v: String!) {
-  findTags(tag_filter: { aliases: { value: $v, modifier: EQUALS } }) { tags { id name } }
-}`,
-		Variables: map[string]any{"v": alias},
-	})
-	if err != nil {
-		return "", false, fmt.Errorf("stash: finding tag by alias %q: %w", alias, err)
+	const q = `query($v: String!, $f: FindFilterType) {
+  findTags(tag_filter: { aliases: { value: $v, modifier: EQUALS } }, filter: $f) { tags { id aliases } }
+}`
+	foldedID := ""
+	for page := 1; ; page++ {
+		data, err := c.do(ctx, graphqlRequest{Query: q, Variables: map[string]any{
+			"v": alias,
+			"f": map[string]any{"page": page, "per_page": namedPageSize},
+		}})
+		if err != nil {
+			return "", false, fmt.Errorf("stash: finding tag by alias %q: %w", alias, err)
+		}
+		var result struct {
+			FindTags struct {
+				Tags []struct {
+					ID      string   `json:"id"`
+					Aliases []string `json:"aliases"`
+				} `json:"tags"`
+			} `json:"findTags"`
+		}
+		if err := json.Unmarshal(data, &result); err != nil {
+			return "", false, fmt.Errorf("stash: decoding findTags response: %w", err)
+		}
+		for _, tag := range result.FindTags.Tags {
+			for _, a := range tag.Aliases {
+				switch {
+				case a == alias:
+					return tag.ID, true, nil
+				case foldedID == "" && strings.EqualFold(a, alias):
+					foldedID = tag.ID
+				}
+			}
+		}
+		if len(result.FindTags.Tags) < namedPageSize {
+			return foldedID, foldedID != "", nil
+		}
 	}
-	return firstID(data, "findTags", "tags")
 }
 
 // CreateTag creates a tag and returns its ID.
@@ -170,15 +203,6 @@ func decodeNamed(data json.RawMessage, query, listField string) ([]namedItem, er
 		return nil, fmt.Errorf("stash: decoding %s response: %w", query, err)
 	}
 	return outer[query][listField], nil
-}
-
-// firstID pulls data.<query>.<listField>[0].id out of a find response.
-func firstID(data json.RawMessage, query, listField string) (string, bool, error) {
-	items, err := decodeNamed(data, query, listField)
-	if err != nil || len(items) == 0 {
-		return "", false, err
-	}
-	return items[0].ID, true, nil
 }
 
 // wrapMissing attaches the name to a not-found sentinel, so the error says

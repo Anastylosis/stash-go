@@ -60,7 +60,7 @@ func TestEnsureTagChecksAliasBeforeCreating(t *testing.T) {
 		queries = append(queries, string(body))
 		switch {
 		case strings.Contains(string(body), "aliases"):
-			_, _ = io.WriteString(w, `{"data":{"findTags":{"tags":[{"id":"9","name":"canonical"}]}}}`)
+			_, _ = io.WriteString(w, `{"data":{"findTags":{"tags":[{"id":"9","name":"canonical","aliases":["synonym"]}]}}}`)
 		default:
 			_, _ = io.WriteString(w, `{"data":{"findTags":{"tags":[]}}}`)
 		}
@@ -282,5 +282,90 @@ func TestEnsureTagCreatesWhenOnlyAWildcardMatches(t *testing.T) {
 	id, err := cl.EnsureTag(context.Background(), "fss_import")
 	if err != nil || id != "new" || !created {
 		t.Fatalf("EnsureTag = (%q, %v), created=%v; want a new tag", id, err, created)
+	}
+}
+
+func aliasTag(id string, aliases ...string) string {
+	b, _ := json.Marshal(aliases)
+	return `{"id":"` + id + `","aliases":` + string(b) + `}`
+}
+
+func TestFindTagByAliasChecksTheReturnedAliases(t *testing.T) {
+	for _, c := range []struct {
+		label, ask string
+		items      []string
+		wantID     string
+		wantFound  bool
+	}{
+		{"exact hit", "fss_import", []string{aliasTag("1", "other", "fss_import")}, "1", true},
+		{"wildcard-only hit rejected", "fss_import", []string{aliasTag("2", "fssXimport")}, "", false},
+		{"percent wildcard rejected", "100%", []string{aliasTag("2", "100 things")}, "", false},
+		{"case-differing hit", "joi", []string{aliasTag("3", "JOI")}, "3", true},
+		{"exact chosen among several", "fss_import", []string{aliasTag("2", "fssXimport"), aliasTag("1", "fss_import"), aliasTag("4", "FSS_IMPORT")}, "1", true},
+		{"exact case beats folded case", "joi", []string{aliasTag("3", "JOI"), aliasTag("5", "joi")}, "5", true},
+		{"folded kept when no exact", "fss_import", []string{aliasTag("2", "fssXimport"), aliasTag("4", "FSS_IMPORT")}, "4", true},
+		{"a tag whose name matches but no alias does", "x", []string{aliasTag("6")}, "", false},
+	} {
+		_, cl := server(t, reply(namedReply("findTags", "tags", c.items...)))
+		id, found, err := cl.FindTagByAlias(context.Background(), c.ask)
+		if err != nil {
+			t.Fatalf("%s: %v", c.label, err)
+		}
+		if id != c.wantID || found != c.wantFound {
+			t.Errorf("%s: got (%q, %v), want (%q, %v)", c.label, id, found, c.wantID, c.wantFound)
+		}
+	}
+}
+
+func TestFindTagByAliasReadsPastAPageOfWildcardMatches(t *testing.T) {
+	var pages []float64
+	_, cl := server(t, func(w http.ResponseWriter, r *http.Request) {
+		var req graphqlRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if !strings.Contains(req.Query, "aliases") || !strings.Contains(req.Query, "id aliases") {
+			t.Errorf("aliases not selected: %s", req.Query)
+		}
+		f := req.Variables["f"].(map[string]any)
+		if f["per_page"] != float64(namedPageSize) {
+			t.Errorf("per_page = %v, want %d", f["per_page"], namedPageSize)
+		}
+		page := f["page"].(float64)
+		pages = append(pages, page)
+		var items []string
+		if page == 1 {
+			for i := 0; i < namedPageSize; i++ {
+				items = append(items, aliasTag("w", "fssXimport"))
+			}
+		} else {
+			items = []string{aliasTag("9", "fss_import")}
+		}
+		_, _ = io.WriteString(w, namedReply("findTags", "tags", items...))
+	})
+	id, found, err := cl.FindTagByAlias(context.Background(), "fss_import")
+	if err != nil || !found || id != "9" {
+		t.Fatalf("got (%q, %v, %v), want (9, true, nil)", id, found, err)
+	}
+	if len(pages) != 2 {
+		t.Errorf("read pages %v, want 2", pages)
+	}
+}
+
+func TestFindTagByAliasStopsAtTheLastPage(t *testing.T) {
+	calls := 0
+	_, cl := server(t, func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		var items []string
+		if calls == 1 {
+			for i := 0; i < namedPageSize; i++ {
+				items = append(items, aliasTag("w", "fssXimport"))
+			}
+		}
+		_, _ = io.WriteString(w, namedReply("findTags", "tags", items...))
+	})
+	if _, found, err := cl.FindTagByAlias(context.Background(), "fss_import"); err != nil || found {
+		t.Fatalf("got found=%v err=%v, want not found", found, err)
+	}
+	if calls != 2 {
+		t.Errorf("made %d requests, want 2", calls)
 	}
 }

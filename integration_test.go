@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -409,6 +410,119 @@ func TestLiveFindFileMissing(t *testing.T) {
 	}
 	if _, found, err := c.FindFile(ctx, "999999999"); err != nil || found {
 		t.Errorf("by id: found=%v err=%v", found, err)
+	}
+}
+
+// swapRune returns s with the rune at index i replaced by r.
+func swapRune(s string, i int, r rune) string {
+	rs := []rune(s)
+	rs[i] = r
+	return string(rs)
+}
+
+// A path with one character replaced by "_" is a LIKE pattern for the real
+// path, and a path with its case changed matches it case-insensitively; neither
+// is the file.
+func TestLiveFindFileByPathIsExact(t *testing.T) {
+	c := client(t)
+	ctx := context.Background()
+	files, _, err := c.FindFiles(ctx, FileFilter{}, 1, 5)
+	if err != nil || len(files) == 0 {
+		t.Skipf("no files to look up: %v", err)
+	}
+	path := files[0].Path
+	if got, found, err := c.FindFileByPath(ctx, path); err != nil || !found || got.Path != path {
+		t.Fatalf("exact path: found=%v err=%v", found, err)
+	}
+	rs := []rune(path)
+	for i := len(rs) - 1; i >= 0; i-- {
+		if rs[i] != '_' && rs[i] != '/' {
+			if _, found, err := c.FindFileByPath(ctx, swapRune(path, i, '_')); err != nil || found {
+				t.Errorf("with %q replaced by _: found=%v err=%v", string(rs[i]), found, err)
+			}
+			break
+		}
+	}
+	if upper := strings.ToUpper(path); upper != path {
+		if _, found, err := c.FindFileByPath(ctx, upper); err != nil || found {
+			t.Errorf("upper-cased path: found=%v err=%v", found, err)
+		}
+	}
+}
+
+func TestLiveFindPerformerByStashIDIsExact(t *testing.T) {
+	c := client(t)
+	ctx := context.Background()
+	has := true
+	performers, _, err := c.FindPerformers(ctx, PerformerFilter{HasStashID: &has}, 1, 1)
+	if err != nil || len(performers) == 0 || len(performers[0].StashIDs) == 0 {
+		t.Skipf("no performer with a stash id: %v", err)
+	}
+	p, sid := performers[0], performers[0].StashIDs[0]
+	id, found, err := c.FindPerformerByStashID(ctx, sid.Endpoint, sid.ID)
+	if err != nil || !found || id != p.ID {
+		t.Fatalf("exact id: got (%q, %v, %v), want %q", id, found, err, p.ID)
+	}
+	for label, wrong := range map[string]string{
+		"percent":    "%",
+		"underscore": swapRune(sid.ID, len(sid.ID)-1, '_'),
+		"upper case": strings.ToUpper(sid.ID),
+	} {
+		if wrong == sid.ID {
+			continue
+		}
+		if got, found, err := c.FindPerformerByStashID(ctx, sid.Endpoint, wrong); err != nil || found {
+			t.Errorf("%s: got (%q, %v, %v), want not found", label, got, found, err)
+		}
+	}
+}
+
+func TestLiveFindTagByAliasIsExact(t *testing.T) {
+	c := client(t)
+	ctx := context.Background()
+	tags, _, err := c.Tags(ctx, 1, 100)
+	if err != nil {
+		t.Fatalf("Tags: %v", err)
+	}
+	var tag *Tag
+	for i := range tags {
+		if len(tags[i].Aliases) > 0 {
+			tag = &tags[i]
+			break
+		}
+	}
+	if tag == nil {
+		t.Skip("no tag with an alias")
+	}
+	alias := tag.Aliases[0]
+	hasAlias := func(id, want string) bool {
+		got, _, err := c.FindTagByID(ctx, id)
+		if err != nil || got == nil {
+			return false
+		}
+		for _, a := range got.Aliases {
+			if strings.EqualFold(a, want) {
+				return true
+			}
+		}
+		return false
+	}
+	id, found, err := c.FindTagByAlias(ctx, alias)
+	if err != nil || !found || !hasAlias(id, alias) {
+		t.Fatalf("exact alias %q: got (%q, %v, %v)", alias, id, found, err)
+	}
+	// "%" and a one-character wildcard match aliases that are not these.
+	for label, wrong := range map[string]string{
+		"percent":    "%",
+		"underscore": swapRune(alias, 0, '_'),
+	} {
+		got, found, err := c.FindTagByAlias(ctx, wrong)
+		if err != nil {
+			t.Errorf("%s: %v", label, err)
+		}
+		if found && !hasAlias(got, wrong) {
+			t.Errorf("%s: %q returned tag %s, which has no such alias", label, wrong, got)
+		}
 	}
 }
 

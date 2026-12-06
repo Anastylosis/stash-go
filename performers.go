@@ -120,25 +120,57 @@ func (c *Client) CreatePerformerFrom(ctx context.Context, in PerformerInput) (st
 // stable — two performers share one, one performer changes theirs, and a
 // scraper writes it with different punctuation. A stash-box id is the same
 // string forever.
+//
+// Only a performer holding exactly this id is returned, byte for byte. Stash
+// compares the id with SQL LIKE, so "_" and "%" are wildcards on the server
+// and case is ignored; the ids that come back are compared here, and every page
+// is read so that wildcard matches cannot crowd the real one out. An empty
+// endpoint matches the id under any endpoint, as it does on the server.
 func (c *Client) FindPerformerByStashID(ctx context.Context, endpoint, stashID string) (id string, found bool, err error) {
 	if stashID == "" {
 		return "", false, fmt.Errorf("stash: finding performer: no stash id")
 	}
-	data, err := c.do(ctx, graphqlRequest{
-		Query: `query($f: PerformerFilterType!) {
-			findPerformers(performer_filter: $f, filter: {per_page: 2}) { performers { id } } }`,
-		Variables: map[string]any{"f": map[string]any{
-			"stash_id_endpoint": map[string]any{
-				"endpoint": endpoint,
-				"stash_id": stashID,
-				"modifier": "EQUALS",
+	const q = `query($f: PerformerFilterType!, $p: FindFilterType) {
+			findPerformers(performer_filter: $f, filter: $p) { performers { id stash_ids { endpoint stash_id } } } }`
+	for page := 1; ; page++ {
+		data, err := c.do(ctx, graphqlRequest{
+			Query: q,
+			Variables: map[string]any{
+				"f": map[string]any{
+					"stash_id_endpoint": map[string]any{
+						"endpoint": endpoint,
+						"stash_id": stashID,
+						"modifier": "EQUALS",
+					},
+				},
+				"p": map[string]any{"page": page, "per_page": namedPageSize},
 			},
-		}},
-	})
-	if err != nil {
-		return "", false, fmt.Errorf("stash: finding performer by stash id: %w", err)
+		})
+		if err != nil {
+			return "", false, fmt.Errorf("stash: finding performer by stash id: %w", err)
+		}
+		var result struct {
+			FindPerformers struct {
+				Performers []struct {
+					ID       string    `json:"id"`
+					StashIDs []StashID `json:"stash_ids"`
+				} `json:"performers"`
+			} `json:"findPerformers"`
+		}
+		if err := json.Unmarshal(data, &result); err != nil {
+			return "", false, fmt.Errorf("stash: decoding findPerformers response: %w", err)
+		}
+		for _, p := range result.FindPerformers.Performers {
+			for _, sid := range p.StashIDs {
+				if sid.ID == stashID && (endpoint == "" || sid.Endpoint == endpoint) {
+					return p.ID, true, nil
+				}
+			}
+		}
+		if len(result.FindPerformers.Performers) < namedPageSize {
+			return "", false, nil
+		}
 	}
-	return firstID(data, "findPerformers", "performers")
 }
 
 // PerformerFields is the selection the performer queries use. Exported for
