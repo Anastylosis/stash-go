@@ -299,21 +299,9 @@ func studioID(s Scene) string {
 	return s.Studio.ID
 }
 
-func tagIDs(s Scene) []string {
-	ids := make([]string, 0, len(s.Tags))
-	for _, t := range s.Tags {
-		ids = append(ids, t.ID)
-	}
-	return ids
-}
+func tagIDs(s Scene) []string { return s.TagIDs() }
 
-func performerIDs(s Scene) []string {
-	ids := make([]string, 0, len(s.Performers))
-	for _, p := range s.Performers {
-		ids = append(ids, p.ID)
-	}
-	return ids
-}
+func performerIDs(s Scene) []string { return s.PerformerIDs() }
 
 func galleryIDs(s Scene) []string {
 	ids := make([]string, 0, len(s.Galleries))

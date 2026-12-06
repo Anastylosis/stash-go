@@ -83,6 +83,8 @@ far as Stash is concerned.
 order its scenes — nil rather than zero, because zero is a real index.
 
 `scene.HasStashID()` reports whether stash-box metadata is attached.
+`scene.TagIDs()` and `scene.PerformerIDs()` return the ids of its tags and
+performers in order, as an empty non-nil slice when there are none.
 
 ### Files and fingerprints
 

@@ -53,6 +53,27 @@ type Group struct {
 // HasStashID reports whether the scene carries stash-box metadata.
 func (s *Scene) HasStashID() bool { return len(s.StashIDs) > 0 }
 
+// TagIDs returns the ids of the scene's tags, in the order Stash lists them.
+// A scene with none returns an empty, non-nil slice, so the result can be
+// handed to [SceneUpdate] or compared without a nil check.
+func (s *Scene) TagIDs() []string {
+	ids := make([]string, 0, len(s.Tags))
+	for _, t := range s.Tags {
+		ids = append(ids, t.ID)
+	}
+	return ids
+}
+
+// PerformerIDs returns the ids of the scene's performers, in order, as an
+// empty non-nil slice when there are none, like [Scene.TagIDs].
+func (s *Scene) PerformerIDs() []string {
+	ids := make([]string, 0, len(s.Performers))
+	for _, p := range s.Performers {
+		ids = append(ids, p.ID)
+	}
+	return ids
+}
+
 // PrimaryFile returns the file Stash treats as canonical, or nil when the
 // scene has none.
 func (s *Scene) PrimaryFile() *File {

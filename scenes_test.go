@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -626,5 +627,28 @@ func TestSceneFilterMultiFileCriterion(t *testing.T) {
 	}
 	if _, present := got["file_count"]; present {
 		t.Errorf("nil MultiFile sent a file_count criterion: %v", got)
+	}
+}
+
+func TestSceneTagAndPerformerIDs(t *testing.T) {
+	s := Scene{
+		Tags:       []Tag{{ID: "3", Name: "b"}, {ID: "1", Name: "a"}},
+		Performers: []Performer{{ID: "9"}, {ID: "2"}},
+	}
+	if got := s.TagIDs(); !reflect.DeepEqual(got, []string{"3", "1"}) {
+		t.Errorf("TagIDs = %v, want [3 1]", got)
+	}
+	if got := s.PerformerIDs(); !reflect.DeepEqual(got, []string{"9", "2"}) {
+		t.Errorf("PerformerIDs = %v, want [9 2]", got)
+	}
+}
+
+func TestSceneIDsAreEmptyNotNil(t *testing.T) {
+	var s Scene
+	if got := s.TagIDs(); got == nil || len(got) != 0 {
+		t.Errorf("TagIDs = %#v, want an empty non-nil slice", got)
+	}
+	if got := s.PerformerIDs(); got == nil || len(got) != 0 {
+		t.Errorf("PerformerIDs = %#v, want an empty non-nil slice", got)
 	}
 }
