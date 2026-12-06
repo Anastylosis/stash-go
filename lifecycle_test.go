@@ -255,6 +255,36 @@ func TestFindFileTreatsNotFoundAsAbsence(t *testing.T) {
 	}
 }
 
+// A lookup by id leaks the database's "no rows" where one by path says "file
+// not found"; both are absence, and nothing looser is.
+func TestFindFileAbsenceByIDIsNotAnError(t *testing.T) {
+	_, c := server(t, reply(`{"errors":[{"message":"getting file by id 99999999: sql: no rows in result set"}],"data":null}`))
+	file, found, err := c.FindFile(context.Background(), "99999999")
+	if err != nil || found || file != nil {
+		t.Errorf("got (%v, %v, %v)", file, found, err)
+	}
+}
+
+func TestFindFileKeepsLookalikeErrors(t *testing.T) {
+	for _, msg := range []string{
+		"getting file by id 1: database is locked",
+		"getting folder by id 1: sql: no rows in result set",
+		"getting scene by id 1: sql: no rows in result set",
+		"sql: no rows in result set",
+		"getting file by path x: sql: no rows in result set",
+		"file not found: extra",
+	} {
+		_, c := server(t, reply(`{"errors":[{"message":"`+msg+`"}],"data":null}`))
+		if _, found, err := c.FindFile(context.Background(), "1"); err == nil || found {
+			t.Errorf("%q: found=%v err=%v, want an error", msg, found, err)
+		}
+	}
+	_, c := server(t, reply(`{"errors":[{"message":"file not found"},{"message":"second"}],"data":null}`))
+	if _, _, err := c.FindFile(context.Background(), "1"); err == nil {
+		t.Error("two errors were reported as absence")
+	}
+}
+
 func TestFindFileKeepsOtherErrors(t *testing.T) {
 	_, c := server(t, reply(`{"errors":[{"message":"not authorized"}],"data":null}`))
 

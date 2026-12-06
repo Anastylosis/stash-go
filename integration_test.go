@@ -399,6 +399,19 @@ func TestLiveFindFileByPathMissing(t *testing.T) {
 	}
 }
 
+// findFile is declared non-null, so a missing file is an error on the wire:
+// "file not found" by path, a database "no rows" by id. Both are absence.
+func TestLiveFindFileMissing(t *testing.T) {
+	c := client(t)
+	ctx := context.Background()
+	if _, found, err := c.FindFileByPath(ctx, "/nowhere/absent.mp4"); err != nil || found {
+		t.Errorf("by path: found=%v err=%v", found, err)
+	}
+	if _, found, err := c.FindFile(ctx, "999999999"); err != nil || found {
+		t.Errorf("by id: found=%v err=%v", found, err)
+	}
+}
+
 func TestLiveFindSceneByHash(t *testing.T) {
 	c := client(t)
 	ctx := context.Background()

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // MergeOptions says what a merge carries across besides the files.
@@ -374,7 +375,8 @@ func (c *Client) FindFileByPath(ctx context.Context, path string) (file *File, f
 	return c.findFile(ctx, "path", path)
 }
 
-// FindFile looks up one file by id.
+// FindFile looks up one file by id. found is false when there is no such file,
+// which is not an error.
 func (c *Client) FindFile(ctx context.Context, id string) (file *File, found bool, err error) {
 	if id == "" {
 		return nil, false, fmt.Errorf("stash: finding file: no id")
@@ -411,20 +413,24 @@ func (c *Client) findFile(ctx context.Context, by, value string) (*File, bool, e
 	return result.FindFile, true, nil
 }
 
-// isFileNotFound reports the one error findFile raises for a file that simply
-// is not there.
+// isFileNotFound reports the errors findFile raises for a file that simply is
+// not there.
 //
 // Unlike findScene, findFile is declared non-null, so Stash cannot answer
-// "no such file" with a null and raises an error instead. Matching the message
-// is the only way to tell that apart from a real failure, so the match is kept
-// exact: anything else, including a differently worded not-found from a future
-// version, stays an error rather than being silently reported as absent.
+// "no such file" with a null and raises an error instead. A lookup by path says
+// "file not found"; one by id leaks the database's "no rows" instead. Matching
+// the message is the only way to tell that apart from a real failure, so both
+// are matched whole: anything else, including a differently worded not-found
+// from a future version, stays an error rather than being silently reported as
+// absent.
 func isFileNotFound(err error) bool {
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) || len(apiErr.Errors) != 1 {
 		return false
 	}
-	return apiErr.Errors[0].Message == "file not found"
+	msg := apiErr.Errors[0].Message
+	return msg == "file not found" ||
+		(strings.HasPrefix(msg, "getting file by id ") && strings.HasSuffix(msg, ": sql: no rows in result set"))
 }
 
 // SetFingerprints replaces a file's fingerprints.

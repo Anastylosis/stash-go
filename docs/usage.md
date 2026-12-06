@@ -729,8 +729,11 @@ file, found, err := c.FindFileByPath(ctx, `Z:\library\a.mp4`)
 
 The path must be exactly as Stash stored it, separators included — on a
 Windows server, backslashes. A path Stash does not know comes back as
-`found == false`; Stash reports it as a GraphQL error, because `findFile` is
-declared non-null, and that one error is translated back into absence.
+`found == false`, and so is an id that does not exist. Stash reports both as a
+GraphQL error, because `findFile` is declared non-null — `file not found` for a
+path, `getting file by id N: sql: no rows in result set` for an id — and
+exactly those two messages are translated back into absence. Any other error
+stays an error.
 
 ```go
 err := c.SetFingerprints(ctx, fileID, fingerprints)
