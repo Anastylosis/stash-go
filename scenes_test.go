@@ -706,3 +706,19 @@ func TestUpdateSceneRejectsEmptyListFields(t *testing.T) {
 		})
 	}
 }
+
+// An empty string is not a valid ID, so the studio is unset with null; the
+// string fields keep sending "".
+func TestClearSceneFieldsSendsNullForStudioAndRating(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"sceneUpdate":{"id":"1"}}}`))
+	defer srv.Close()
+
+	if err := NewClient(srv.URL).ClearSceneFields(context.Background(), "1", "studio_id", "rating100", "title"); err != nil {
+		t.Fatalf("ClearSceneFields: %v", err)
+	}
+	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
+	if want := `{"id":"1","rating100":null,"studio_id":null,"title":""}`; string(b) != want {
+		t.Errorf("input = %s, want %s", b, want)
+	}
+}

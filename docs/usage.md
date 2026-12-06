@@ -511,6 +511,10 @@ ids", so removing the last one silently does nothing.
 err := c.SetSceneStashIDs(ctx, sceneID, nil)   // actually clears them
 ```
 
+`ClearSceneFields` also unsets a scene's studio (`"studio_id"`) and rating
+(`"rating100"`), sending an explicit `null` for them because an empty string is
+neither a valid ID nor an Int.
+
 ## Deduplication, deletion and files
 
 This is the one part of the API that destroys things. The calls are shaped so

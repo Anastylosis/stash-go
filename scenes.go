@@ -420,6 +420,9 @@ func (c *Client) SetSceneStashIDs(ctx context.Context, sceneID string, ids []Sta
 // Names are the SceneUpdateInput field names — "title", "details", "date",
 // "code". A name Stash does not know fails the whole mutation rather than
 // being ignored.
+//
+// "studio_id" and "rating100" are cleared with an explicit null: an empty
+// string is not a valid ID, nor a valid Int.
 func (c *Client) ClearSceneFields(ctx context.Context, id string, fields ...string) error {
 	if id == "" {
 		return fmt.Errorf("stash: clearing scene fields: no id")
@@ -435,6 +438,8 @@ func (c *Client) ClearSceneFields(ctx context.Context, id string, fields ...stri
 		switch f {
 		case "urls", "tag_ids", "performer_ids", "gallery_ids", "stash_ids":
 			in[f] = []any{}
+		case "studio_id", "rating100":
+			in[f] = nil
 		default:
 			in[f] = ""
 		}
