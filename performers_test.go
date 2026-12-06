@@ -376,3 +376,28 @@ func TestDeletePerformersReportsAMissingID(t *testing.T) {
 		t.Error("want an error for an empty id in the list")
 	}
 }
+
+func TestAllPerformersPinsTheQueryAndDecodes(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"allPerformers":[
+		{"id":"1","name":"A","gender":"FEMALE","height_cm":167,"career_start":"2010","career_end":"",
+		 "alias_list":["AA"],"urls":["https://x.test/a"],"favorite":true,"rating100":80,"scene_count":3,
+		 "tags":[{"id":"7","name":"t"}],"stash_ids":[{"endpoint":"https://x.test/graphql","stash_id":"abc"}]},
+		{"id":"2","name":"B","rating100":null}]}}`))
+	defer srv.Close()
+
+	got, err := NewClient(srv.URL).AllPerformers(context.Background())
+	if err != nil {
+		t.Fatalf("AllPerformers: %v", err)
+	}
+	if len(got) != 2 || got[0].Name != "A" || got[0].HeightCM != 167 || got[0].CareerStart != "2010" ||
+		got[0].Rating100 == nil || *got[0].Rating100 != 80 || len(got[0].StashIDs) != 1 || got[1].Rating100 != nil {
+		t.Errorf("got %+v", got)
+	}
+	if want := `{ allPerformers {` + PerformerFields + `} }`; capt.reqs[0].Query != want {
+		t.Errorf("query = %q", capt.reqs[0].Query)
+	}
+	if len(capt.reqs[0].Variables) != 0 {
+		t.Errorf("variables = %v, want none", capt.reqs[0].Variables)
+	}
+}

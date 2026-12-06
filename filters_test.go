@@ -251,3 +251,39 @@ func TestDestroySavedFilter(t *testing.T) {
 		t.Errorf("id = %v", got)
 	}
 }
+
+func TestFindSavedFilterByIDPinsTheRequestAndDecodes(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"findSavedFilter":{"id":"4","mode":"SCENES","name":"Unorganised",
+		"find_filter":{"q":"","sort":"date","direction":"DESC","per_page":40},
+		"object_filter":{"organized":{"modifier":"EQUALS","value":"false"}},
+		"ui_options":{"zoom":2}}}}`))
+	defer srv.Close()
+
+	got, found, err := NewClient(srv.URL).FindSavedFilterByID(context.Background(), "4")
+	if err != nil || !found {
+		t.Fatalf("FindSavedFilterByID: found=%v err=%v", found, err)
+	}
+	if got.ID != "4" || got.Mode != FilterScenes || got.Name != "Unorganised" ||
+		got.FindFilter == nil || got.FindFilter.Sort != "date" || got.FindFilter.PerPage != 40 ||
+		got.ObjectFilter["organized"] == nil || got.UIOptions["zoom"] != float64(2) {
+		t.Errorf("got %+v", got)
+	}
+	if want := `query($id: ID!) { findSavedFilter(id: $id) {` + savedFilterFields + `} }`; capt.reqs[0].Query != want {
+		t.Errorf("query = %q", capt.reqs[0].Query)
+	}
+	if capt.reqs[0].Variables["id"] != "4" {
+		t.Errorf("variables = %v", capt.reqs[0].Variables)
+	}
+}
+
+func TestFindSavedFilterByIDMissingIsNotAnError(t *testing.T) {
+	_, c := server(t, reply(`{"data":{"findSavedFilter":null}}`))
+	got, found, err := c.FindSavedFilterByID(context.Background(), "404")
+	if err != nil || found || got != nil {
+		t.Errorf("got (%v, %v, %v), want (nil, false, nil)", got, found, err)
+	}
+	if _, _, err := c.FindSavedFilterByID(context.Background(), ""); err == nil {
+		t.Error("no id: want an error")
+	}
+}

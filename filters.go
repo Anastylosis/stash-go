@@ -88,6 +88,34 @@ func (c *Client) FindSavedFilter(ctx context.Context, mode FilterMode, name stri
 	return nil, false, nil
 }
 
+// FindSavedFilterByID returns the saved filter with this id, whatever list it
+// belongs to. found is false when there is none, which is not an error.
+//
+// The id is the only identity a saved filter has: names repeat, and a filter
+// renamed in the UI keeps its id. [Client.SaveFilter] returns it.
+func (c *Client) FindSavedFilterByID(ctx context.Context, id string) (filter *SavedFilter, found bool, err error) {
+	if id == "" {
+		return nil, false, fmt.Errorf("stash: finding saved filter: no id")
+	}
+	data, err := c.do(ctx, graphqlRequest{
+		Query:     `query($id: ID!) { findSavedFilter(id: $id) {` + savedFilterFields + `} }`,
+		Variables: map[string]any{"id": id},
+	})
+	if err != nil {
+		return nil, false, fmt.Errorf("stash: finding saved filter %s: %w", id, err)
+	}
+	var result struct {
+		FindSavedFilter *SavedFilter `json:"findSavedFilter"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, false, fmt.Errorf("stash: decoding saved filter %s: %w", id, err)
+	}
+	if result.FindSavedFilter == nil {
+		return nil, false, nil
+	}
+	return result.FindSavedFilter, true, nil
+}
+
 // SaveFilter creates a saved filter, or updates the one whose ID is set, and
 // returns its id.
 func (c *Client) SaveFilter(ctx context.Context, filter SavedFilter) (string, error) {

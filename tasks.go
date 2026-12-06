@@ -295,6 +295,64 @@ func (c *Client) MetadataClean(ctx context.Context, opts CleanOptions) (jobID st
 	return c.startJob(ctx, "metadataClean", "CleanMetadataInput", input)
 }
 
+// CleanGeneratedOptions selects what [Client.MetadataCleanGenerated]
+// deletes. Every flag defaults to off, so nothing is selected until it is
+// asked for, and [Client.MetadataCleanGenerated] refuses a call that selects
+// nothing.
+type CleanGeneratedOptions struct {
+	// Sprites, Screenshots, Transcodes, Markers and ImageThumbnails each
+	// select one kind of generated file under the server's generated
+	// directory. Markers covers the previews, screenshots and streams
+	// generated for scene markers.
+	Sprites         bool
+	Screenshots     bool
+	Transcodes      bool
+	Markers         bool
+	ImageThumbnails bool
+	// BlobFiles selects the blobs — covers and images — stored as files
+	// rather than in the database. This is the one to think hardest about:
+	// a blob file the database does not reference is the only copy of that
+	// image, and a database restored from an older backup references fewer
+	// of them than the disk holds.
+	BlobFiles bool
+	// DryRun makes Stash log what it would delete without deleting it. The
+	// list is in the server's log ([Client.Logs]), not in this call's
+	// result.
+	DryRun bool
+}
+
+// MetadataCleanGenerated starts a job that deletes generated files and
+// returns its id. It does not wait; follow it with [Client.FindJob].
+//
+// This DELETES FILES FROM THE SERVER'S DISK. For each kind selected, Stash
+// removes the generated files it can no longer match to anything in its
+// database — the sprites of scenes that are gone, the transcodes nothing
+// refers to. Generated files are a cache and [Client.MetadataGenerate]
+// rebuilds them, at the cost of the hours that took. A blob file is not a
+// cache: see [CleanGeneratedOptions].BlobFiles.
+//
+// "Cannot be matched" is judged against the database as it is *now*. A
+// server pointed at a fresh or older database, or at a generated directory
+// from another install, sees every file there as unmatched and removes it.
+// Run it with DryRun first and read the log.
+//
+// It is not [Client.MetadataClean], which removes the *database records* of
+// library files that have disappeared from disk.
+func (c *Client) MetadataCleanGenerated(ctx context.Context, opts CleanGeneratedOptions) (jobID string, err error) {
+	if !opts.Sprites && !opts.Screenshots && !opts.Transcodes && !opts.Markers && !opts.ImageThumbnails && !opts.BlobFiles {
+		return "", fmt.Errorf("stash: cleaning generated files: nothing selected to clean")
+	}
+	return c.startJob(ctx, "metadataCleanGenerated", "CleanGeneratedInput", map[string]any{
+		"blobFiles":       opts.BlobFiles,
+		"sprites":         opts.Sprites,
+		"screenshots":     opts.Screenshots,
+		"transcodes":      opts.Transcodes,
+		"markers":         opts.Markers,
+		"imageThumbnails": opts.ImageThumbnails,
+		"dryRun":          opts.DryRun,
+	})
+}
+
 // AutoTagOptions configures [Client.MetadataAutoTag].
 //
 // Each list names what to match against, and "*" means all of that kind —

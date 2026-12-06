@@ -251,6 +251,30 @@ func (c *Client) FindPerformers(ctx context.Context, filter PerformerFilter, pag
 	return result.FindPerformers.Performers, result.FindPerformers.Count, nil
 }
 
+// AllPerformers returns every performer in one request, with the selection
+// [Client.FindPerformers] uses.
+//
+// This is Stash's allPerformers, which is not paged: on a library with
+// thousands of performers the whole list arrives in one response, which can
+// exceed [WithMaxResponseBytes] and is slow to decode. [Client.FindPerformers]
+// is the paged form, sorted by name and filterable, and is the better choice
+// for anything but a small library.
+func (c *Client) AllPerformers(ctx context.Context) ([]Performer, error) {
+	data, err := c.do(ctx, graphqlRequest{
+		Query: `{ allPerformers {` + PerformerFields + `} }`,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("stash: reading all performers: %w", err)
+	}
+	var result struct {
+		AllPerformers []Performer `json:"allPerformers"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, fmt.Errorf("stash: decoding performers: %w", err)
+	}
+	return result.AllPerformers, nil
+}
+
 // PerformerUpdate is the payload for [Client.UpdatePerformer].
 //
 // Only the fields you set are sent, so an unset one leaves the stored value

@@ -247,6 +247,16 @@ func everyCall() []call {
 		{name: "DisableDLNA", run: func(ctx context.Context, c *Client) error { return c.DisableDLNA(ctx, 0) }},
 		{name: "AllowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.AllowDLNAIP(ctx, "192.168.1.20", 0) }},
 		{name: "DisallowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.DisallowDLNAIP(ctx, "192.168.1.20") }},
+		{name: "AllPerformers", run: func(ctx context.Context, c *Client) error { _, err := c.AllPerformers(ctx); return err }},
+		{name: "FindSavedFilterByID", run: func(ctx context.Context, c *Client) error {
+			_, _, err := c.FindSavedFilterByID(ctx, "1")
+			return err
+		}},
+		{name: "SceneStreams", run: func(ctx context.Context, c *Client) error { _, err := c.SceneStreams(ctx, "1"); return err }},
+		{name: "MetadataCleanGenerated", run: func(ctx context.Context, c *Client) error {
+			_, err := c.MetadataCleanGenerated(ctx, CleanGeneratedOptions{Sprites: true, DryRun: true})
+			return err
+		}},
 		{name: "FindFiles", run: func(ctx context.Context, c *Client) error {
 			_, _, err := c.FindFiles(ctx, FileFilter{}, 1, 10)
 			return err

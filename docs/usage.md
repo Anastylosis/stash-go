@@ -436,6 +436,31 @@ being worse than it looks:
   which is what the UI's button sends, and a call with no lists at all is
   refused rather than started as a job that does nothing.
 
+### Cleaning generated files
+
+```go
+job, err := c.MetadataCleanGenerated(ctx, stash.CleanGeneratedOptions{
+    Sprites: true, Transcodes: true, DryRun: true,
+})
+```
+
+**This deletes files from the server's disk.** For each kind selected, Stash
+removes the generated files it can no longer match to anything in its database
+— the sprites of scenes that are gone, transcodes nothing refers to. Generated
+files are a cache and `MetadataGenerate` rebuilds them, at the cost of the
+hours that took. `BlobFiles` is the exception: a blob file the database does
+not reference is the only copy of that cover or image, and a database restored
+from an older backup references fewer of them than the disk holds.
+
+Nothing is selected by default, and a call that selects nothing is refused
+rather than sent. "Cannot be matched" is judged against the database as it is
+now, so a server pointed at a fresh database or another install's generated
+directory sees every file there as unmatched. `DryRun` makes Stash log what it
+would delete without deleting; the list is in `Logs`, not in the result.
+
+This is not `MetadataClean`, which removes the *database records* of library
+files that have gone from disk.
+
 ### Stopping
 
 ```go
@@ -478,6 +503,12 @@ the duplicate, and a program run twice should not leave two identical entries
 in someone's sidebar.
 
 `SavedFilters`, `FindSavedFilter` and `DestroySavedFilter` are the rest.
+`FindSavedFilterByID` is the lookup by id, which is the only identity a filter
+has — names repeat, and a filter renamed in the UI keeps its id:
+
+```go
+filter, found, err := c.FindSavedFilterByID(ctx, id)
+```
 
 ## Adding tags without replacing them
 
@@ -769,6 +800,20 @@ generates sprites, previews and covers lazily, so a missing one comes back as
 `ErrNotFound` rather than a status code to unwrap — that is an ordinary state
 of a scene, not a failure to stop for.
 
+### The ways a scene can be played
+
+```go
+streams, err := c.SceneStreams(ctx, sceneID)
+for _, s := range streams {
+    fmt.Println(s.Label, s.MimeType, s.URL)   // "MP4 HD (720p)  video/mp4  http://…"
+}
+```
+
+This is what Stash offers for the scene — the original file and each transcode
+in MP4, WebM, HLS and DASH — not something it has done. Listing starts no
+transcode; fetching one of the URLs does, and that is the expensive part.
+`ScenePaths` has the original stream alone.
+
 ## Plugins and packages
 
 The package manager, which arrived in Stash 0.25, installs plugins and
@@ -1030,6 +1075,10 @@ A performer reached through a scene carries only `ID` and `Name` — the shared
 scene selection asks for nothing more, because a page of scenes would
 otherwise drag a full record along for every credit. These two fill the rest
 in.
+
+`AllPerformers` is Stash's `allPerformers`: every performer in one response,
+unpaged. It is for a small library; on thousands of performers the response can
+exceed `WithMaxResponseBytes`, and `FindPerformers` is the paged form.
 
 `UpdatePerformer` is partial in the same way `UpdateScene` is: only the fields
 you set are sent.

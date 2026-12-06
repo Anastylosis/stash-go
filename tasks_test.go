@@ -359,3 +359,71 @@ func TestStopAllJobsReportsFailure(t *testing.T) {
 		t.Error("want the server's error")
 	}
 }
+
+func TestMetadataCleanGeneratedPinsTheRequest(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"metadataCleanGenerated":"17"}}`))
+	defer srv.Close()
+
+	id, err := NewClient(srv.URL).MetadataCleanGenerated(context.Background(), CleanGeneratedOptions{
+		Sprites: true, Markers: true, DryRun: true,
+	})
+	if err != nil {
+		t.Fatalf("MetadataCleanGenerated: %v", err)
+	}
+	if id != "17" {
+		t.Errorf("job id = %q, want 17", id)
+	}
+	if want := `mutation($input: CleanGeneratedInput!) { metadataCleanGenerated(input: $input) }`; capt.reqs[0].Query != want {
+		t.Errorf("query = %q", capt.reqs[0].Query)
+	}
+	got, _ := json.Marshal(capt.reqs[0].Variables["input"])
+	const want = `{"blobFiles":false,"dryRun":true,"imageThumbnails":false,"markers":true,` +
+		`"screenshots":false,"sprites":true,"transcodes":false}`
+	if string(got) != want {
+		t.Errorf("input = %s\nwant    %s", got, want)
+	}
+}
+
+// A call that selects nothing is refused rather than sent: whatever the server
+// does with an empty selection is not something to find out on a real library.
+func TestMetadataCleanGeneratedRefusesToSelectNothing(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"metadataCleanGenerated":"17"}}`))
+	defer srv.Close()
+
+	_, err := NewClient(srv.URL).MetadataCleanGenerated(context.Background(), CleanGeneratedOptions{DryRun: true})
+	if err == nil || !strings.HasPrefix(err.Error(), "stash:") {
+		t.Errorf("err = %v, want a stash: error", err)
+	}
+	if len(capt.reqs) != 0 {
+		t.Errorf("sent %d requests, want none", len(capt.reqs))
+	}
+}
+
+func TestMetadataCleanGeneratedSendsEachFlagOnItsOwnKey(t *testing.T) {
+	for key, opts := range map[string]CleanGeneratedOptions{
+		"blobFiles":       {BlobFiles: true},
+		"sprites":         {Sprites: true},
+		"screenshots":     {Screenshots: true},
+		"transcodes":      {Transcodes: true},
+		"markers":         {Markers: true},
+		"imageThumbnails": {ImageThumbnails: true},
+	} {
+		capt := &capture{}
+		srv := httptest.NewServer(capt.handler(`{"data":{"metadataCleanGenerated":"1"}}`))
+		if _, err := NewClient(srv.URL).MetadataCleanGenerated(context.Background(), opts); err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+		srv.Close()
+		in := capt.reqs[0].Variables["input"].(map[string]any)
+		for k, v := range in {
+			if want := k == key; v != any(want) && k != "dryRun" {
+				t.Errorf("selecting %s: %s = %v", key, k, v)
+			}
+		}
+		if in["dryRun"] != false {
+			t.Errorf("selecting %s: dryRun = %v, want false", key, in["dryRun"])
+		}
+	}
+}

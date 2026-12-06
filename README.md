@@ -49,11 +49,11 @@ database backup; submitting to a stash-box; and administering the server
 itself — status, logs, general and interface settings, the API key, the
 database migrations and DLNA.
 
-That is **35 of Stash's 62 queries and 63 of its 125 mutations**.
+That is **38 of Stash's 62 queries and 64 of its 125 mutations**.
 
 The goal is the whole API. What is left is not a boundary, it is a to-do list,
 and it is mostly one shape: galleries, images, groups and markers account for
-16 of the 27 remaining queries and 33 of the 62 remaining mutations — object
+16 of the 24 remaining queries and 33 of the 61 remaining mutations — object
 types nothing has needed yet, so nothing has been written and tested for them.
 The rest is the URL scrapers, the
 playback and o-counter calls, and whole-library import/export.

@@ -776,3 +776,25 @@ func TestLiveFindFolderMissing(t *testing.T) {
 		t.Errorf("by id: found=%v err=%v", found, err)
 	}
 }
+
+// findSavedFilter is nullable, so a missing id is absence. A filter that does
+// exist is looked up by the id a listing gives, when the library has any.
+func TestLiveFindSavedFilterByID(t *testing.T) {
+	c := client(t)
+	ctx := context.Background()
+	if _, found, err := c.FindSavedFilterByID(ctx, "999999999"); err != nil || found {
+		t.Errorf("missing id: found=%v err=%v", found, err)
+	}
+	listed, err := c.SavedFilters(ctx, FilterScenes)
+	if err != nil {
+		t.Fatalf("SavedFilters: %v", err)
+	}
+	if len(listed) == 0 {
+		t.Log("no saved scene filters to look up")
+		return
+	}
+	got, found, err := c.FindSavedFilterByID(ctx, listed[0].ID)
+	if err != nil || !found || got.Name != listed[0].Name || got.Mode != FilterScenes {
+		t.Fatalf("FindSavedFilterByID: %+v, found=%v, err=%v", got, found, err)
+	}
+}
