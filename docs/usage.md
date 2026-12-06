@@ -1173,6 +1173,38 @@ scrapers, matched against a studio's own page, not a stash-box. `found` is
 false when no scraper matched the URL, which is the ordinary answer for a page
 nothing recognises, not a failure.
 
+### Scraping a performer by URL
+
+```go
+p, found, err := c.ScrapePerformerURL(ctx, "https://studio.example/performers/jane")
+id, err := c.CreatePerformerFrom(ctx, p.Input(""))
+```
+
+The same per-site scrapers as `ScrapeSceneURL`, for a performer's page. `found`
+is false when no scraper matched. The *server* fetches the page, so a URL only
+this machine can reach will not work. This call also asks for `career_start`,
+`career_end` and the performer's tags, which `ScrapePerformers` does not.
+
+### Which scrapers there are
+
+```go
+scrapers, err := c.ListScrapers(ctx, stash.ScrapesPerformers, stash.ScrapesScenes)
+for _, s := range scrapers {
+    if s.Performer != nil {
+        fmt.Println(s.ID, s.Performer.URLs, s.Performer.SupportedScrapes)
+    }
+}
+err = c.ReloadScrapers(ctx)   // after scraper files change on disk
+```
+
+`ListScrapers` has to be told which kinds of object to list for; there is no
+"all". A scraper that does not handle a kind has a nil spec for it. `URLs` are
+the address fragments a scraper claims, which is what to match a page against
+before calling a URL scraper; `SupportedScrapes` says whether it can be
+searched by name (`NAME`), matched against an existing object (`FRAGMENT`) or
+given a page address (`URL`). An install through the package manager reloads
+by itself, and `ReloadScrapers` is for files changed by hand.
+
 ### Scraping a stash-box
 
 ```go
@@ -1189,6 +1221,18 @@ a field for it is an invitation to log one.
 `query` is matched against names, so a name returns everything close to it and
 a caller picking the first result picks wrong. **Passing a stash id returns
 the one performer it belongs to**, which is the reliable way to use this.
+
+Studios and tags are scraped the same way, with the same `query` rules:
+
+```go
+studios, err := c.ScrapeStudios(ctx, boxes[0].Endpoint, "Example Studio")
+tags, err := c.ScrapeTags(ctx, boxes[0].Endpoint, "Example Tag")
+```
+
+A scraped studio carries its parent, its URLs and its image; `URL` is set to
+the first of `URLs` for callers that still read it. A scraped tag carries its
+description, aliases and parent. `StoredID` is set on either when Stash already
+has it.
 
 `Input` does the converting: heights and weights arrive as strings and
 sometimes with a unit attached, aliases arrive comma-separated where the input

@@ -247,6 +247,23 @@ func everyCall() []call {
 		{name: "DisableDLNA", run: func(ctx context.Context, c *Client) error { return c.DisableDLNA(ctx, 0) }},
 		{name: "AllowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.AllowDLNAIP(ctx, "192.168.1.20", 0) }},
 		{name: "DisallowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.DisallowDLNAIP(ctx, "192.168.1.20") }},
+		{name: "ScrapePerformerURL", run: func(ctx context.Context, c *Client) error {
+			_, _, err := c.ScrapePerformerURL(ctx, "https://x.test/p")
+			return err
+		}},
+		{name: "ScrapeStudios", run: func(ctx context.Context, c *Client) error {
+			_, err := c.ScrapeStudios(ctx, "https://x.test/graphql", "x")
+			return err
+		}},
+		{name: "ScrapeTags", run: func(ctx context.Context, c *Client) error {
+			_, err := c.ScrapeTags(ctx, "https://x.test/graphql", "x")
+			return err
+		}},
+		{name: "ListScrapers", run: func(ctx context.Context, c *Client) error {
+			_, err := c.ListScrapers(ctx, ScrapesPerformers)
+			return err
+		}},
+		{name: "ReloadScrapers", run: func(ctx context.Context, c *Client) error { return c.ReloadScrapers(ctx) }},
 		{name: "AllPerformers", run: func(ctx context.Context, c *Client) error { _, err := c.AllPerformers(ctx); return err }},
 		{name: "FindSavedFilterByID", run: func(ctx context.Context, c *Client) error {
 			_, _, err := c.FindSavedFilterByID(ctx, "1")

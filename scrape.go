@@ -75,6 +75,14 @@ type ScrapedPerformer struct {
 	// StoredID is set when Stash already has this performer, which saves
 	// creating a second one under a name that differs by punctuation.
 	StoredID string `json:"stored_id"`
+	// CareerStart and CareerEnd are years, as strings, and replace
+	// CareerLength, which Stash now marks deprecated. Only
+	// [Client.ScrapePerformerURL] asks for them.
+	CareerStart string `json:"career_start"`
+	CareerEnd   string `json:"career_end"`
+	// Tags are the tags the source gives the performer. Only
+	// [Client.ScrapePerformerURL] asks for them.
+	Tags []ScrapedTag `json:"tags"`
 }
 
 // ScrapePerformers searches a stash-box through the server and returns what it
@@ -145,12 +153,34 @@ type ScrapedStudio struct {
 	StoredID     string `json:"stored_id"`
 	RemoteSiteID string `json:"remote_site_id"`
 	URL          string `json:"url"`
+
+	// The fields below are only asked for by [Client.ScrapeStudios]; a studio
+	// reached through a scene carries the four above.
+
+	// URLs replaces URL, which Stash now marks deprecated. ScrapeStudios
+	// also sets URL to the first of them.
+	URLs []string `json:"urls"`
+	// Parent is the studio's parent, one level up, with only its names and
+	// ids.
+	Parent  *ScrapedStudio `json:"parent"`
+	Image   string         `json:"image"`
+	Details string         `json:"details"`
+	// Aliases is one comma-separated string, as on [ScrapedPerformer].
+	Aliases string       `json:"aliases"`
+	Tags    []ScrapedTag `json:"tags"`
 }
 
 // ScrapedTag is a tag as a scraper describes one.
 type ScrapedTag struct {
 	Name     string `json:"name"`
 	StoredID string `json:"stored_id"`
+
+	// The fields below are only asked for by [Client.ScrapeTags].
+	Description  string   `json:"description"`
+	Aliases      []string `json:"alias_list"`
+	RemoteSiteID string   `json:"remote_site_id"`
+	// Parent is the tag's parent, one level up, with only its names and ids.
+	Parent *ScrapedTag `json:"parent"`
 }
 
 // ScrapeScenes searches a stash-box for scenes through the server.
@@ -273,6 +303,191 @@ func (c *Client) ScrapeSceneURL(ctx context.Context, url string) (ScrapedScene, 
 		return ScrapedScene{}, false, nil
 	}
 	return *result.ScrapeSceneURL, true, nil
+}
+
+// ScrapePerformerURL asks Stash's URL scrapers about one performer page — the
+// per-site scrapers matched against a URL, not a stash-box. It is
+// [Client.ScrapeSceneURL] for performers.
+//
+// found is false when no scraper matched the URL, which is the ordinary
+// answer for a page nothing recognises, not a failure. The server fetches the
+// page itself, so a URL only this machine can reach will not work, and what it
+// does with a page that has changed is up to the scraper.
+func (c *Client) ScrapePerformerURL(ctx context.Context, url string) (ScrapedPerformer, bool, error) {
+	if url == "" {
+		return ScrapedPerformer{}, false, fmt.Errorf("stash: scraping performer url: url is required")
+	}
+	data, err := c.do(ctx, graphqlRequest{
+		Query: `query($url: String!) { scrapePerformerURL(url: $url) {
+			name disambiguation gender birthdate death_date country ethnicity
+			eye_color hair_color height weight measurements fake_tits
+			career_length career_start career_end tattoos piercings details urls
+			aliases images remote_site_id stored_id tags { name stored_id } } }`,
+		Variables: map[string]any{"url": url},
+	})
+	if err != nil {
+		return ScrapedPerformer{}, false, fmt.Errorf("stash: scraping performer url %q: %w", url, err)
+	}
+	var result struct {
+		ScrapePerformerURL *ScrapedPerformer `json:"scrapePerformerURL"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return ScrapedPerformer{}, false, fmt.Errorf("stash: decoding scraped performer url %q: %w", url, err)
+	}
+	if result.ScrapePerformerURL == nil {
+		return ScrapedPerformer{}, false, nil
+	}
+	return *result.ScrapePerformerURL, true, nil
+}
+
+// ScrapeStudios searches a stash-box for studios through the server, the way
+// [Client.ScrapePerformers] does for performers.
+//
+// query is matched against names, so it returns everything close to it;
+// check the name of what comes back rather than taking the first. The server
+// uses the API key configured for that stash-box, and a box with none returns
+// nothing rather than an error.
+func (c *Client) ScrapeStudios(ctx context.Context, endpoint, query string) ([]ScrapedStudio, error) {
+	if endpoint == "" || query == "" {
+		return nil, fmt.Errorf("stash: scraping studio: endpoint and query are both required")
+	}
+	data, err := c.do(ctx, graphqlRequest{
+		Query: `query($source: ScraperSourceInput!, $input: ScrapeSingleStudioInput!) {
+			scrapeSingleStudio(source: $source, input: $input) {
+				stored_id name urls image details aliases remote_site_id
+				parent { stored_id name remote_site_id }
+				tags { name stored_id } } }`,
+		Variables: map[string]any{
+			"source": map[string]any{"stash_box_endpoint": endpoint},
+			"input":  map[string]any{"query": query},
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("stash: scraping studio %q: %w", query, err)
+	}
+	var result struct {
+		ScrapeSingleStudio []ScrapedStudio `json:"scrapeSingleStudio"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, fmt.Errorf("stash: decoding scraped studio: %w", err)
+	}
+	studios := result.ScrapeSingleStudio
+	for i := range studios {
+		if studios[i].URL == "" && len(studios[i].URLs) > 0 {
+			studios[i].URL = studios[i].URLs[0]
+		}
+	}
+	return studios, nil
+}
+
+// ScrapeTags searches a stash-box for tags through the server, the way
+// [Client.ScrapePerformers] does for performers.
+//
+// query is matched against names, so check the name of what comes back rather
+// than taking the first. A box with no API key configured returns nothing
+// rather than an error.
+func (c *Client) ScrapeTags(ctx context.Context, endpoint, query string) ([]ScrapedTag, error) {
+	if endpoint == "" || query == "" {
+		return nil, fmt.Errorf("stash: scraping tag: endpoint and query are both required")
+	}
+	data, err := c.do(ctx, graphqlRequest{
+		Query: `query($source: ScraperSourceInput!, $input: ScrapeSingleTagInput!) {
+			scrapeSingleTag(source: $source, input: $input) {
+				stored_id name description alias_list remote_site_id
+				parent { stored_id name remote_site_id } } }`,
+		Variables: map[string]any{
+			"source": map[string]any{"stash_box_endpoint": endpoint},
+			"input":  map[string]any{"query": query},
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("stash: scraping tag %q: %w", query, err)
+	}
+	var result struct {
+		ScrapeSingleTag []ScrapedTag `json:"scrapeSingleTag"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, fmt.Errorf("stash: decoding scraped tag: %w", err)
+	}
+	return result.ScrapeSingleTag, nil
+}
+
+// ScrapeContentType is what a scraper scrapes, as [Client.ListScrapers] asks
+// for it. Stash's own vocabulary; it has values for kinds of object this
+// package does not otherwise cover, and any of them may be passed.
+type ScrapeContentType string
+
+// ScrapeContentType values for the kinds of object this package scrapes.
+const (
+	ScrapesPerformers ScrapeContentType = "PERFORMER"
+	ScrapesScenes     ScrapeContentType = "SCENE"
+)
+
+// ScraperSpec is what one scraper can do for one kind of object.
+type ScraperSpec struct {
+	// URLs are the address fragments the scraper claims: a page is handed to
+	// it when its URL contains one.
+	URLs []string `json:"urls"`
+	// SupportedScrapes are the ways it can be driven, in Stash's own words:
+	// "NAME" for a search, "FRAGMENT" for matching an existing object, and
+	// "URL" for a page address.
+	SupportedScrapes []string `json:"supported_scrapes"`
+}
+
+// Scraper is one of the server's installed scrapers, the community and
+// built-in ones that [Client.ScrapePerformerURL] and [Client.ScrapeSceneURL]
+// choose between. A nil spec means it does not scrape that kind.
+type Scraper struct {
+	ID        string       `json:"id"`
+	Name      string       `json:"name"`
+	Performer *ScraperSpec `json:"performer"`
+	Scene     *ScraperSpec `json:"scene"`
+}
+
+// ListScrapers returns the installed scrapers that handle any of the given
+// kinds of object, in the order Stash lists them. There is no way to ask for
+// all of them: name the kinds wanted.
+//
+// A scraper's ID is what [IdentifyOptions].Sources takes to name one, and its
+// URLs are what to match a page address against before calling
+// [Client.ScrapePerformerURL] or [Client.ScrapeSceneURL]. Scrapers are
+// installed with the package manager ([Client.InstallPackages]) and picked up
+// with [Client.ReloadScrapers].
+func (c *Client) ListScrapers(ctx context.Context, types ...ScrapeContentType) ([]Scraper, error) {
+	if len(types) == 0 {
+		return nil, fmt.Errorf("stash: listing scrapers: no content type given")
+	}
+	names := make([]string, len(types))
+	for i, t := range types {
+		names[i] = string(t)
+	}
+	data, err := c.do(ctx, graphqlRequest{
+		Query: `query($types: [ScrapeContentType!]!) { listScrapers(types: $types) {
+			id name
+			performer { urls supported_scrapes }
+			scene { urls supported_scrapes } } }`,
+		Variables: map[string]any{"types": names},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("stash: listing scrapers: %w", err)
+	}
+	var result struct {
+		ListScrapers []Scraper `json:"listScrapers"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, fmt.Errorf("stash: decoding scrapers: %w", err)
+	}
+	return result.ListScrapers, nil
+}
+
+// ReloadScrapers makes the server re-read its scrapers directory. Needed after
+// scraper files change on disk; an install through the package manager does it
+// itself.
+func (c *Client) ReloadScrapers(ctx context.Context) error {
+	if _, err := c.do(ctx, graphqlRequest{Query: `mutation { reloadScrapers }`}); err != nil {
+		return fmt.Errorf("stash: reloading scrapers: %w", err)
+	}
+	return nil
 }
 
 // Input converts a scraped performer into something [Client.CreatePerformerFrom]

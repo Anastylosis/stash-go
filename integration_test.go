@@ -798,3 +798,28 @@ func TestLiveFindSavedFilterByID(t *testing.T) {
 		t.Fatalf("FindSavedFilterByID: %+v, found=%v, err=%v", got, found, err)
 	}
 }
+
+func TestLiveListScrapers(t *testing.T) {
+	c := client(t)
+	scrapers, err := c.ListScrapers(context.Background(), ScrapesPerformers, ScrapesScenes)
+	if err != nil {
+		t.Fatalf("ListScrapers: %v", err)
+	}
+	for _, s := range scrapers {
+		if s.ID == "" || s.Name == "" {
+			t.Errorf("scraper with no id or name: %+v", s)
+		}
+		if s.Performer == nil && s.Scene == nil {
+			t.Errorf("%s was listed for neither kind", s.ID)
+		}
+	}
+	t.Logf("%d scrapers", len(scrapers))
+
+	performers, err := c.ListScrapers(context.Background(), ScrapesPerformers)
+	if err != nil {
+		t.Fatalf("ListScrapers(performers): %v", err)
+	}
+	if len(performers) > len(scrapers) {
+		t.Errorf("%d performer scrapers out of %d", len(performers), len(scrapers))
+	}
+}

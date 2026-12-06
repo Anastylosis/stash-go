@@ -302,3 +302,170 @@ func TestScrapeMultiScenesEmptyInputMakesNoRequest(t *testing.T) {
 		t.Error("no endpoint was allowed")
 	}
 }
+
+func TestScrapePerformerURLPinsTheRequestAndDecodes(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"scrapePerformerURL":{
+		"name":"Example Performer","gender":"FEMALE","height":"167 cm","career_length":"2010 - ",
+		"career_start":"2010","career_end":"","aliases":"A, B","urls":["https://x.test/p/1"],
+		"images":["https://x.test/i.jpg"],"remote_site_id":"r1","stored_id":"12",
+		"tags":[{"name":"t","stored_id":"3"}]}}}`))
+	defer srv.Close()
+
+	got, found, err := NewClient(srv.URL).ScrapePerformerURL(context.Background(), "https://x.test/p/1")
+	if err != nil || !found {
+		t.Fatalf("ScrapePerformerURL: found=%v err=%v", found, err)
+	}
+	if got.Name != "Example Performer" || got.CareerStart != "2010" || got.StoredID != "12" ||
+		len(got.Tags) != 1 || got.Tags[0].StoredID != "3" {
+		t.Errorf("got %+v", got)
+	}
+	if in := got.Input(""); in.HeightCM != 167 || len(in.Aliases) != 2 {
+		t.Errorf("Input() = %+v", in)
+	}
+	if !strings.HasPrefix(capt.reqs[0].Query, `query($url: String!) { scrapePerformerURL(url: $url) {`) ||
+		!strings.Contains(capt.reqs[0].Query, "career_start career_end") {
+		t.Errorf("query = %s", capt.reqs[0].Query)
+	}
+	if capt.reqs[0].Variables["url"] != "https://x.test/p/1" || len(capt.reqs[0].Variables) != 1 {
+		t.Errorf("variables = %v", capt.reqs[0].Variables)
+	}
+}
+
+func TestScrapePerformerURLNoMatchIsNotAnError(t *testing.T) {
+	_, c := server(t, reply(`{"data":{"scrapePerformerURL":null}}`))
+	got, found, err := c.ScrapePerformerURL(context.Background(), "https://nothing.test/p")
+	if err != nil || found || got.Name != "" {
+		t.Errorf("got (%+v, %v, %v)", got, found, err)
+	}
+	if _, _, err := c.ScrapePerformerURL(context.Background(), ""); err == nil {
+		t.Error("no url: want an error")
+	}
+}
+
+func TestScrapeStudiosPinsTheRequestAndDecodes(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"scrapeSingleStudio":[
+		{"stored_id":"4","name":"Example Studio","urls":["https://studio.test","https://alt.test"],
+		 "image":"https://x.test/logo.png","details":"About.","aliases":"ES, Example",
+		 "remote_site_id":"s-1","parent":{"stored_id":null,"name":"Network","remote_site_id":"s-0"},
+		 "tags":[{"name":"t","stored_id":null}]}]}}`))
+	defer srv.Close()
+
+	got, err := NewClient(srv.URL).ScrapeStudios(context.Background(), "https://box.test/graphql", "Example")
+	if err != nil {
+		t.Fatalf("ScrapeStudios: %v", err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("got %+v", got)
+	}
+	s := got[0]
+	if s.Name != "Example Studio" || s.StoredID != "4" || s.RemoteSiteID != "s-1" || s.Aliases != "ES, Example" ||
+		s.Parent == nil || s.Parent.Name != "Network" || s.Parent.RemoteSiteID != "s-0" || len(s.Tags) != 1 {
+		t.Errorf("studio = %+v", s)
+	}
+	if s.URL != "https://studio.test" || len(s.URLs) != 2 {
+		t.Errorf("URL = %q, URLs = %v; want URL to be the first of URLs", s.URL, s.URLs)
+	}
+	if !strings.Contains(capt.reqs[0].Query, "scrapeSingleStudio(source: $source, input: $input)") ||
+		!strings.Contains(capt.reqs[0].Query, "ScrapeSingleStudioInput!") {
+		t.Errorf("query = %s", capt.reqs[0].Query)
+	}
+	src, _ := json.Marshal(capt.reqs[0].Variables["source"])
+	in, _ := json.Marshal(capt.reqs[0].Variables["input"])
+	if string(src) != `{"stash_box_endpoint":"https://box.test/graphql"}` || string(in) != `{"query":"Example"}` {
+		t.Errorf("source = %s, input = %s", src, in)
+	}
+}
+
+func TestScrapeTagsPinsTheRequestAndDecodes(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"scrapeSingleTag":[
+		{"stored_id":null,"name":"Example Tag","description":"A tag.","alias_list":["ET","Ex"],
+		 "remote_site_id":"t-1","parent":{"stored_id":"9","name":"Category","remote_site_id":"t-0"}}]}}`))
+	defer srv.Close()
+
+	got, err := NewClient(srv.URL).ScrapeTags(context.Background(), "https://box.test/graphql", "Example")
+	if err != nil {
+		t.Fatalf("ScrapeTags: %v", err)
+	}
+	if len(got) != 1 || got[0].Name != "Example Tag" || got[0].Description != "A tag." ||
+		len(got[0].Aliases) != 2 || got[0].RemoteSiteID != "t-1" ||
+		got[0].Parent == nil || got[0].Parent.StoredID != "9" {
+		t.Errorf("got %+v", got)
+	}
+	if !strings.Contains(capt.reqs[0].Query, "scrapeSingleTag(source: $source, input: $input)") ||
+		!strings.Contains(capt.reqs[0].Query, "ScrapeSingleTagInput!") {
+		t.Errorf("query = %s", capt.reqs[0].Query)
+	}
+	src, _ := json.Marshal(capt.reqs[0].Variables["source"])
+	in, _ := json.Marshal(capt.reqs[0].Variables["input"])
+	if string(src) != `{"stash_box_endpoint":"https://box.test/graphql"}` || string(in) != `{"query":"Example"}` {
+		t.Errorf("source = %s, input = %s", src, in)
+	}
+}
+
+func TestScrapeStudiosAndTagsRequireBothArguments(t *testing.T) {
+	c := NewClient("http://unused.invalid")
+	ctx := context.Background()
+	if _, err := c.ScrapeStudios(ctx, "", "x"); err == nil {
+		t.Error("ScrapeStudios with no endpoint: want an error")
+	}
+	if _, err := c.ScrapeStudios(ctx, "https://box.test/graphql", ""); err == nil {
+		t.Error("ScrapeStudios with no query: want an error")
+	}
+	if _, err := c.ScrapeTags(ctx, "", "x"); err == nil {
+		t.Error("ScrapeTags with no endpoint: want an error")
+	}
+	if _, err := c.ScrapeTags(ctx, "https://box.test/graphql", ""); err == nil {
+		t.Error("ScrapeTags with no query: want an error")
+	}
+}
+
+func TestListScrapersPinsTheRequestAndDecodes(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"listScrapers":[
+		{"id":"ActiveDuty","name":"Active Duty",
+		 "performer":{"urls":["activeduty.com/en/pornstar/"],"supported_scrapes":["NAME","FRAGMENT","URL"]},
+		 "scene":{"urls":["activeduty.com/en/video/"],"supported_scrapes":["FRAGMENT","NAME","URL"]}},
+		{"id":"OnlyScenes","name":"Only Scenes","performer":null,
+		 "scene":{"urls":null,"supported_scrapes":["NAME"]}}]}}`))
+	defer srv.Close()
+
+	got, err := NewClient(srv.URL).ListScrapers(context.Background(), ScrapesPerformers, ScrapesScenes)
+	if err != nil {
+		t.Fatalf("ListScrapers: %v", err)
+	}
+	if len(got) != 2 || got[0].ID != "ActiveDuty" || got[0].Performer == nil ||
+		got[0].Performer.URLs[0] != "activeduty.com/en/pornstar/" || len(got[0].Scene.SupportedScrapes) != 3 {
+		t.Fatalf("got %+v", got)
+	}
+	if got[1].Performer != nil || got[1].Scene == nil || got[1].Scene.URLs != nil {
+		t.Errorf("sparse scraper = %+v", got[1])
+	}
+	if !strings.Contains(capt.reqs[0].Query, "query($types: [ScrapeContentType!]!) { listScrapers(types: $types) {") {
+		t.Errorf("query = %s", capt.reqs[0].Query)
+	}
+	b, _ := json.Marshal(capt.reqs[0].Variables)
+	if string(b) != `{"types":["PERFORMER","SCENE"]}` {
+		t.Errorf("variables = %s", b)
+	}
+}
+
+func TestListScrapersRequiresAType(t *testing.T) {
+	if _, err := NewClient("http://unused.invalid").ListScrapers(context.Background()); err == nil {
+		t.Error("no types: want an error")
+	}
+}
+
+func TestReloadScrapersPinsTheRequest(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"reloadScrapers":true}}`))
+	defer srv.Close()
+	if err := NewClient(srv.URL).ReloadScrapers(context.Background()); err != nil {
+		t.Fatalf("ReloadScrapers: %v", err)
+	}
+	if capt.reqs[0].Query != `mutation { reloadScrapers }` || len(capt.reqs[0].Variables) != 0 {
+		t.Errorf("request = %q %v", capt.reqs[0].Query, capt.reqs[0].Variables)
+	}
+}

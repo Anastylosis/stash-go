@@ -45,18 +45,19 @@ scene, and the library walked file by file and folder by folder; the merge,
 delete and move calls behind deduplication; saved filters;
 bulk tag, alias, URL and parent edits across performers, studios and tags;
 plugins and the package manager; the metadata tasks and the jobs they run;
-database backup; submitting to a stash-box; and administering the server
+database backup; scraping through the server, from a stash-box or a page URL,
+and listing its scrapers; submitting to a stash-box; and administering the server
 itself — status, logs, general and interface settings, the API key, the
 database migrations and DLNA.
 
-That is **38 of Stash's 62 queries and 64 of its 125 mutations**.
+That is **42 of Stash's 62 queries and 65 of its 125 mutations**.
 
 The goal is the whole API. What is left is not a boundary, it is a to-do list,
 and it is mostly one shape: galleries, images, groups and markers account for
-16 of the 24 remaining queries and 33 of the 61 remaining mutations — object
+16 of the 20 remaining queries and 33 of the 60 remaining mutations — object
 types nothing has needed yet, so nothing has been written and tested for them.
-The rest is the URL scrapers, the
-playback and o-counter calls, and whole-library import/export.
+The rest is the playback and o-counter calls, and whole-library
+import/export.
 
 Two things are deliberate rather than pending. Raw SQL (`querySQL`, `execSQL`)
 will not be wrapped: arbitrary SQL against somebody's library is a footgun with
