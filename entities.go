@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // Tags, performers and studios all follow the same three-step shape:
 // find by exact name, create, or ensure (find-then-create). Ensure is what
 // callers pushing scraped metadata almost always want.
 
-// FindTag returns the ID of the tag with this exact name.
+// FindTag returns the ID of the tag with this exact name. Stash's own name
+// filter treats "_" and "%" as wildcards, so the returned name is checked
+// here; case is ignored, as Stash does when it enforces unique names.
 func (c *Client) FindTag(ctx context.Context, name string) (id string, found bool, err error) {
 	return c.findNamed(ctx, "findTags", "tag_filter", "tags", name)
 }
@@ -48,7 +51,8 @@ func (c *Client) EnsureTag(ctx context.Context, name string) (string, error) {
 	return c.CreateTag(ctx, name)
 }
 
-// FindPerformer returns the ID of the performer with this exact name.
+// FindPerformer returns the ID of the performer with this exact name, checked
+// as for [Client.FindTag]. Where several share it, an exact-case match wins.
 func (c *Client) FindPerformer(ctx context.Context, name string) (id string, found bool, err error) {
 	return c.findNamed(ctx, "findPerformers", "performer_filter", "performers", name)
 }
@@ -67,7 +71,8 @@ func (c *Client) EnsurePerformer(ctx context.Context, name string) (string, erro
 	return c.CreatePerformer(ctx, name)
 }
 
-// FindStudio returns the ID of the studio with this exact name.
+// FindStudio returns the ID of the studio with this exact name, checked as for
+// [Client.FindTag].
 func (c *Client) FindStudio(ctx context.Context, name string) (id string, found bool, err error) {
 	return c.findNamed(ctx, "findStudios", "studio_filter", "studios", name)
 }
@@ -86,16 +91,50 @@ func (c *Client) EnsureStudio(ctx context.Context, name string) (string, error) 
 	return c.CreateStudio(ctx, name)
 }
 
+// namedPageSize is how many candidates findNamed reads per request.
+const namedPageSize = 100
+
+// findNamed looks a name up and returns only an entity whose own name is the
+// one asked for.
+//
+// Stash implements EQUALS on a string as SQL LIKE, so "_" and "%" in the value
+// are wildcards and the comparison ignores case: "fss_import" also returns
+// "fssXimport". The filter therefore only narrows the candidates, and the
+// names that come back are compared here. The comparison folds case because
+// Stash refuses a second tag or studio whose name differs only in case, so
+// "joi" must find "JOI" rather than try to create it. A candidate that
+// matches exactly wins over one that differs in case, and every page is read
+// so that wildcard matches cannot crowd the real one out.
 func (c *Client) findNamed(ctx context.Context, query, filterArg, listField, name string) (string, bool, error) {
 	q := fmt.Sprintf(
-		`query($v: String!) { %s(%s: { name: { value: $v, modifier: EQUALS } }) { %s { id name } } }`,
+		`query($v: String!, $f: FindFilterType) { %s(%s: { name: { value: $v, modifier: EQUALS } }, filter: $f) { %s { id name } } }`,
 		query, filterArg, listField,
 	)
-	data, err := c.do(ctx, graphqlRequest{Query: q, Variables: map[string]any{"v": name}})
-	if err != nil {
-		return "", false, fmt.Errorf("stash: %s %q: %w", query, name, err)
+	foldedID := ""
+	for page := 1; ; page++ {
+		data, err := c.do(ctx, graphqlRequest{Query: q, Variables: map[string]any{
+			"v": name,
+			"f": map[string]any{"page": page, "per_page": namedPageSize},
+		}})
+		if err != nil {
+			return "", false, fmt.Errorf("stash: %s %q: %w", query, name, err)
+		}
+		items, err := decodeNamed(data, query, listField)
+		if err != nil {
+			return "", false, err
+		}
+		for _, it := range items {
+			switch {
+			case it.Name == name:
+				return it.ID, true, nil
+			case foldedID == "" && strings.EqualFold(it.Name, name):
+				foldedID = it.ID
+			}
+		}
+		if len(items) < namedPageSize {
+			return foldedID, foldedID != "", nil
+		}
 	}
-	return firstID(data, query, listField)
 }
 
 func (c *Client) create(ctx context.Context, mutation, inputType, name string) (string, error) {
@@ -120,18 +159,24 @@ func (c *Client) create(ctx context.Context, mutation, inputType, name string) (
 	return created.ID, nil
 }
 
+type namedItem struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func decodeNamed(data json.RawMessage, query, listField string) ([]namedItem, error) {
+	var outer map[string]map[string][]namedItem
+	if err := json.Unmarshal(data, &outer); err != nil {
+		return nil, fmt.Errorf("stash: decoding %s response: %w", query, err)
+	}
+	return outer[query][listField], nil
+}
+
 // firstID pulls data.<query>.<listField>[0].id out of a find response.
 func firstID(data json.RawMessage, query, listField string) (string, bool, error) {
-	var outer map[string]map[string][]struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-	}
-	if err := json.Unmarshal(data, &outer); err != nil {
-		return "", false, fmt.Errorf("stash: decoding %s response: %w", query, err)
-	}
-	items := outer[query][listField]
-	if len(items) == 0 {
-		return "", false, nil
+	items, err := decodeNamed(data, query, listField)
+	if err != nil || len(items) == 0 {
+		return "", false, err
 	}
 	return items[0].ID, true, nil
 }

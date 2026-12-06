@@ -273,6 +273,14 @@ studioID, err := c.EnsureStudio(ctx, "Example Studio")
 first-class, so a tag may already exist under a name you do not know — creating
 blindly makes a duplicate that then has to be merged by hand.
 
+The name lookups (`FindTag`, `FindStudio`, `FindPerformer`) check the name
+Stash returns. Stash compares with SQL `LIKE`, so `_` and `%` in a name are
+wildcards and `fss_import` would also return `fssXimport`; the client keeps
+only an entity whose name is the one asked for. Case is ignored, because Stash
+refuses a second tag or studio that differs only in case — `EnsureTag("joi")`
+finds `JOI` rather than trying to create it. An exact-case match wins over one
+that differs in case.
+
 The narrower operations are available when you need them:
 
 ```go

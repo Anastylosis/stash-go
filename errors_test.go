@@ -335,7 +335,7 @@ func TestEnsureCreatesOnlyWhenAbsent(t *testing.T) {
 		{
 			name: "tag that exists is not created",
 			replies: []string{
-				`{"data":{"findTags":{"tags":[{"id":"5"}]}}}`,
+				`{"data":{"findTags":{"tags":[{"id":"5","name":"x"}]}}}`,
 			},
 			run:    func(ctx context.Context, c *Client) (string, error) { return c.EnsureTag(ctx, "x") },
 			wantID: "5", wantN: 1,
@@ -353,7 +353,7 @@ func TestEnsureCreatesOnlyWhenAbsent(t *testing.T) {
 		{
 			name: "performer that exists is not created",
 			replies: []string{
-				`{"data":{"findPerformers":{"performers":[{"id":"7"}]}}}`,
+				`{"data":{"findPerformers":{"performers":[{"id":"7","name":"x"}]}}}`,
 			},
 			run:    func(ctx context.Context, c *Client) (string, error) { return c.EnsurePerformer(ctx, "x") },
 			wantID: "7", wantN: 1,
@@ -370,7 +370,7 @@ func TestEnsureCreatesOnlyWhenAbsent(t *testing.T) {
 		{
 			name: "studio that exists is not created",
 			replies: []string{
-				`{"data":{"findStudios":{"studios":[{"id":"3"}]}}}`,
+				`{"data":{"findStudios":{"studios":[{"id":"3","name":"x"}]}}}`,
 			},
 			run:    func(ctx context.Context, c *Client) (string, error) { return c.EnsureStudio(ctx, "x") },
 			wantID: "3", wantN: 1,
@@ -546,8 +546,8 @@ func ptr(s string) *string { return &s }
 func TestSavedCriteriaCoverEveryFilterField(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(
-		`{"data":{"findPerformers":{"performers":[{"id":"9"}]}}}`,
-		`{"data":{"findStudios":{"studios":[{"id":"3"}]}}}`,
+		`{"data":{"findPerformers":{"performers":[{"id":"9","name":"Someone"}]}}}`,
+		`{"data":{"findStudios":{"studios":[{"id":"3","name":"A Studio"}]}}}`,
 		`{"data":{"findSavedFilters":[]}}`,
 		`{"data":{"saveFilter":{"id":"1"}}}`,
 	))

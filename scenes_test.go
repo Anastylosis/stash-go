@@ -415,7 +415,7 @@ func TestSceneFilterDateBounds(t *testing.T) {
 func TestSceneFilterTagNames(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(
-		`{"data":{"findTags":{"tags":[{"id":"9"}]}}}`,
+		`{"data":{"findTags":{"tags":[{"id":"9","name":"date_from_scene"}]}}}`,
 		`{"data":{"findScenes":{"count":0,"scenes":[]}}}`))
 	defer srv.Close()
 

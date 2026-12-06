@@ -142,3 +142,145 @@ func TestCreateTagReturnsItsID(t *testing.T) {
 		t.Errorf("variables = %s", b)
 	}
 }
+
+// findCases drives the three lookups through one table, since they share
+// findNamed and must all reject what Stash's LIKE lets through.
+var findCases = []struct {
+	name string
+	list string
+	op   string
+	find func(c *Client, name string) (string, bool, error)
+}{
+	{"tag", "tags", "findTags", func(c *Client, n string) (string, bool, error) { return c.FindTag(context.Background(), n) }},
+	{"studio", "studios", "findStudios", func(c *Client, n string) (string, bool, error) { return c.FindStudio(context.Background(), n) }},
+	{"performer", "performers", "findPerformers", func(c *Client, n string) (string, bool, error) { return c.FindPerformer(context.Background(), n) }},
+}
+
+func namedReply(op, list string, items ...string) string {
+	return `{"data":{"` + op + `":{"` + list + `":[` + strings.Join(items, ",") + `]}}}`
+}
+
+func item(id, name string) string { return `{"id":"` + id + `","name":"` + name + `"}` }
+
+func TestFindNamedChecksTheReturnedName(t *testing.T) {
+	for _, tc := range findCases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, c := range []struct {
+				label, ask string
+				items      []string
+				wantID     string
+				wantFound  bool
+			}{
+				{"exact hit", "fss_import", []string{item("1", "fss_import")}, "1", true},
+				{"wildcard-only hit rejected", "fss_import", []string{item("2", "fssXimport")}, "", false},
+				{"percent wildcard rejected", "100%", []string{item("2", "100 things")}, "", false},
+				{"case-differing hit", "joi", []string{item("3", "JOI")}, "3", true},
+				{"exact chosen among several", "fss_import", []string{item("2", "fssXimport"), item("1", "fss_import"), item("4", "FSS_IMPORT")}, "1", true},
+				{"exact case beats folded case", "joi", []string{item("3", "JOI"), item("5", "joi")}, "5", true},
+				{"folded kept when no exact", "fss_import", []string{item("2", "fssXimport"), item("4", "FSS_IMPORT")}, "4", true},
+			} {
+				_, cl := server(t, reply(namedReply(tc.op, tc.list, c.items...)))
+				id, found, err := tc.find(cl, c.ask)
+				if err != nil {
+					t.Fatalf("%s: %v", c.label, err)
+				}
+				if id != c.wantID || found != c.wantFound {
+					t.Errorf("%s: got (%q, %v), want (%q, %v)", c.label, id, found, c.wantID, c.wantFound)
+				}
+			}
+		})
+	}
+}
+
+// The exact entity can sit behind a full page of wildcard matches, so the
+// lookup has to keep reading until it finds it or runs out.
+func TestFindNamedReadsPastAPageOfWildcardMatches(t *testing.T) {
+	for _, tc := range findCases {
+		t.Run(tc.name, func(t *testing.T) {
+			var pages []float64
+			_, cl := server(t, func(w http.ResponseWriter, r *http.Request) {
+				var req graphqlRequest
+				_ = json.NewDecoder(r.Body).Decode(&req)
+				f := req.Variables["f"].(map[string]any)
+				if f["per_page"] != float64(namedPageSize) {
+					t.Errorf("per_page = %v, want %d", f["per_page"], namedPageSize)
+				}
+				page := f["page"].(float64)
+				pages = append(pages, page)
+				var items []string
+				if page == 1 {
+					for i := 0; i < namedPageSize; i++ {
+						items = append(items, item("w", "fssXimport"))
+					}
+				} else {
+					items = []string{item("9", "fss_import")}
+				}
+				_, _ = io.WriteString(w, namedReply(tc.op, tc.list, items...))
+			})
+			id, found, err := tc.find(cl, "fss_import")
+			if err != nil || !found || id != "9" {
+				t.Fatalf("got (%q, %v, %v), want (9, true, nil)", id, found, err)
+			}
+			if len(pages) != 2 {
+				t.Errorf("read pages %v, want 2", pages)
+			}
+		})
+	}
+}
+
+func TestFindNamedStopsAtTheLastPage(t *testing.T) {
+	calls := 0
+	_, cl := server(t, func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		var items []string
+		if calls == 1 {
+			for i := 0; i < namedPageSize; i++ {
+				items = append(items, item("w", "fssXimport"))
+			}
+		}
+		_, _ = io.WriteString(w, namedReply("findTags", "tags", items...))
+	})
+	if _, found, err := cl.FindTag(context.Background(), "fss_import"); err != nil || found {
+		t.Fatalf("got found=%v err=%v, want not found", found, err)
+	}
+	if calls != 2 {
+		t.Errorf("made %d requests, want 2", calls)
+	}
+}
+
+// Stash refuses a tag whose name differs from an existing one only in case,
+// so EnsureTag must find JOI for "joi" and never try to create it.
+func TestEnsureTagFindsATagThatDiffersInCase(t *testing.T) {
+	_, cl := server(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(body), "tagCreate") {
+			t.Error("EnsureTag tried to create a tag that exists under another case")
+		}
+		_, _ = io.WriteString(w, namedReply("findTags", "tags", item("3", "JOI")))
+	})
+	id, err := cl.EnsureTag(context.Background(), "joi")
+	if err != nil || id != "3" {
+		t.Fatalf("EnsureTag = (%q, %v), want 3", id, err)
+	}
+}
+
+// A wildcard-only candidate must not stop EnsureTag creating the real tag.
+func TestEnsureTagCreatesWhenOnlyAWildcardMatches(t *testing.T) {
+	created := false
+	_, cl := server(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		switch {
+		case strings.Contains(string(body), "tagCreate"):
+			created = true
+			_, _ = io.WriteString(w, `{"data":{"tagCreate":{"id":"new"}}}`)
+		case strings.Contains(string(body), "aliases"):
+			_, _ = io.WriteString(w, namedReply("findTags", "tags"))
+		default:
+			_, _ = io.WriteString(w, namedReply("findTags", "tags", item("2", "fssXimport")))
+		}
+	})
+	id, err := cl.EnsureTag(context.Background(), "fss_import")
+	if err != nil || id != "new" || !created {
+		t.Fatalf("EnsureTag = (%q, %v), created=%v; want a new tag", id, err, created)
+	}
+}

@@ -110,7 +110,7 @@ func TestSaveSceneFilterDateRange(t *testing.T) {
 func TestSaveSceneFilterWritesTagsAsItems(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(
-		`{"data":{"findTags":{"tags":[{"id":"4"}]}}}`,
+		`{"data":{"findTags":{"tags":[{"id":"4","name":"HD Available"}]}}}`,
 		`{"data":{"findSavedFilters":[]}}`,
 		`{"data":{"saveFilter":{"id":"1"}}}`))
 	defer srv.Close()
