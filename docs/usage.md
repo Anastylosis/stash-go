@@ -248,7 +248,9 @@ Settable: `Title`, `Code`, `Details`, `Director`, `Date`, `Rating100`, `URLs`,
 The list fields (`URLs`, `TagIDs`, `PerformerIDs`, `GalleryIDs`, `StashIDs`) **replace** what
 is there rather than adding to it, so union them with the scene's current
 values first if that is what you mean. Being slices, they are omitted when nil
-and cannot express "clear this list" — use `Execute` for that.
+and cannot express "clear this list". `UpdateScene` therefore returns an error
+for a non-nil empty slice, rather than quietly doing nothing; clear a list with
+`ClearSceneFields` (or `SetSceneStashIDs` for stash ids).
 
 ### Cover images
 

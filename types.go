@@ -212,6 +212,11 @@ type StashID struct {
 // Pointer and slice fields are omitted when nil, so only what you set is
 // written. That is what makes a partial metadata push non-destructive — an
 // unset Title leaves the existing title alone rather than clearing it.
+//
+// For the same reason an empty list cannot clear anything, so
+// [Client.UpdateScene] rejects a non-nil empty slice instead of dropping it
+// silently. Leave a list nil to keep it; use [Client.ClearSceneFields] to empty
+// it.
 type SceneUpdate struct {
 	ID           string    `json:"id"`
 	Title        *string   `json:"title,omitempty"`

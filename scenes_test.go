@@ -652,3 +652,57 @@ func TestSceneIDsAreEmptyNotNil(t *testing.T) {
 		t.Errorf("PerformerIDs = %#v, want an empty non-nil slice", got)
 	}
 }
+
+// An empty non-nil list would be omitted from the request, so the clear the
+// caller meant would be dropped without a word. nil stays "leave it alone".
+func TestUpdateSceneRejectsEmptyListFields(t *testing.T) {
+	for _, tc := range []struct {
+		field    string
+		hint     string
+		empty    SceneUpdate
+		nilled   SceneUpdate
+		populate SceneUpdate
+	}{
+		{"urls", "ClearSceneFields", SceneUpdate{ID: "1", URLs: []string{}}, SceneUpdate{ID: "1", URLs: nil}, SceneUpdate{ID: "1", URLs: []string{"u"}}},
+		{"tag_ids", "ClearSceneFields", SceneUpdate{ID: "1", TagIDs: []string{}}, SceneUpdate{ID: "1", TagIDs: nil}, SceneUpdate{ID: "1", TagIDs: []string{"2"}}},
+		{"performer_ids", "ClearSceneFields", SceneUpdate{ID: "1", PerformerIDs: []string{}}, SceneUpdate{ID: "1", PerformerIDs: nil}, SceneUpdate{ID: "1", PerformerIDs: []string{"2"}}},
+		{"gallery_ids", "ClearSceneFields", SceneUpdate{ID: "1", GalleryIDs: []string{}}, SceneUpdate{ID: "1", GalleryIDs: nil}, SceneUpdate{ID: "1", GalleryIDs: []string{"2"}}},
+		{"stash_ids", "SetSceneStashIDs", SceneUpdate{ID: "1", StashIDs: []StashID{}}, SceneUpdate{ID: "1", StashIDs: nil}, SceneUpdate{ID: "1", StashIDs: []StashID{{Endpoint: "e", ID: "i"}}}},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			capt := &capture{}
+			srv := httptest.NewServer(capt.handler(`{"data":{"sceneUpdate":{"id":"1"}}}`))
+			defer srv.Close()
+			c := NewClient(srv.URL)
+
+			err := c.UpdateScene(context.Background(), tc.empty)
+			if err == nil {
+				t.Fatal("empty non-nil slice: want an error")
+			}
+			if !strings.Contains(err.Error(), tc.field) || !strings.Contains(err.Error(), tc.hint) {
+				t.Errorf("error %q should name %q and %q", err, tc.field, tc.hint)
+			}
+			if len(capt.reqs) != 0 {
+				t.Errorf("sent %d requests for a refused update", len(capt.reqs))
+			}
+
+			if err := c.UpdateScene(context.Background(), tc.nilled); err != nil {
+				t.Errorf("nil slice: %v", err)
+			}
+			if err := c.UpdateScene(context.Background(), tc.populate); err != nil {
+				t.Errorf("populated slice: %v", err)
+			}
+			if len(capt.reqs) != 2 {
+				t.Fatalf("sent %d requests, want 2", len(capt.reqs))
+			}
+			sent := capt.reqs[0].Variables["input"].(map[string]any)
+			if _, ok := sent[tc.field]; ok {
+				t.Errorf("nil %s was sent", tc.field)
+			}
+			sent = capt.reqs[1].Variables["input"].(map[string]any)
+			if _, ok := sent[tc.field]; !ok {
+				t.Errorf("populated %s was not sent", tc.field)
+			}
+		})
+	}
+}
