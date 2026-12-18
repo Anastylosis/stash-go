@@ -294,3 +294,10 @@ func (c *Client) DeleteStudios(ctx context.Context, ids ...string) error {
 	}
 	return nil
 }
+
+// FindAllStudios pages through every studio matching the filter.
+func (c *Client) FindAllStudios(ctx context.Context, filter StudioFilter, progress Progress) ([]Studio, error) {
+	return paginate(ctx, "studios", 100, progress, func(page, perPage int) ([]Studio, int, error) {
+		return c.FindStudios(ctx, filter, page, perPage)
+	})
+}

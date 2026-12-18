@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -337,6 +338,46 @@ func TestEveryFilterPassesCriteriaThrough(t *testing.T) {
 			b, _ := json.Marshal(capt.reqs[0].Variables[c.variable])
 			if string(b) != c.want {
 				t.Errorf("%s = %s, want %s", c.variable, b, c.want)
+			}
+		})
+	}
+}
+
+func TestFindAllPerformersStudiosAndTagsPage(t *testing.T) {
+	ctx := context.Background()
+	for _, c := range []struct {
+		name, root, list string
+		run              func(*Client) (int, error)
+	}{
+		{"performers", "findPerformers", "performers", func(cl *Client) (int, error) {
+			got, err := cl.FindAllPerformers(ctx, PerformerFilter{}, nil)
+			return len(got), err
+		}},
+		{"studios", "findStudios", "studios", func(cl *Client) (int, error) {
+			got, err := cl.FindAllStudios(ctx, StudioFilter{}, nil)
+			return len(got), err
+		}},
+		{"tags", "findTags", "tags", func(cl *Client) (int, error) {
+			got, err := cl.FindAllTags(ctx, TagFilter{}, nil)
+			return len(got), err
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			calls := 0
+			_, cl := server(t, func(w http.ResponseWriter, r *http.Request) {
+				calls++
+				items := make([]string, 100)
+				if calls == 2 {
+					items = items[:3]
+				}
+				for i := range items {
+					items[i] = `{"id":"x"}`
+				}
+				_, _ = w.Write([]byte(`{"data":{"` + c.root + `":{"count":103,"` + c.list + `":[` + strings.Join(items, ",") + `]}}}`))
+			})
+			n, err := c.run(cl)
+			if err != nil || n != 103 || calls != 2 {
+				t.Errorf("got %d in %d calls, err %v; want 103 in 2", n, calls, err)
 			}
 		})
 	}

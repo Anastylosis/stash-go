@@ -527,3 +527,10 @@ func (c *Client) MergePerformers(ctx context.Context, destinationID string, sour
 	}
 	return nil
 }
+
+// FindAllPerformers pages through every performer matching the filter.
+func (c *Client) FindAllPerformers(ctx context.Context, filter PerformerFilter, progress Progress) ([]Performer, error) {
+	return paginate(ctx, "performers", 100, progress, func(page, perPage int) ([]Performer, int, error) {
+		return c.FindPerformers(ctx, filter, page, perPage)
+	})
+}

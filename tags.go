@@ -289,3 +289,10 @@ func (c *Client) MergeTags(ctx context.Context, destinationID string, sourceIDs 
 	}
 	return nil
 }
+
+// FindAllTags pages through every tag matching the filter.
+func (c *Client) FindAllTags(ctx context.Context, filter TagFilter, progress Progress) ([]Tag, error) {
+	return paginate(ctx, "tags", 100, progress, func(page, perPage int) ([]Tag, int, error) {
+		return c.FindTags(ctx, filter, page, perPage)
+	})
+}

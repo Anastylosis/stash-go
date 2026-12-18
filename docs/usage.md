@@ -310,6 +310,12 @@ scenes, err := c.FindAllScenesSelecting(ctx, stash.SceneFilter{},
 `FindScenesSelecting` is the single-page form. As with any query, a field the
 server lacks fails the whole request.
 
+The same paging, filtered and with progress, exists for the other lists:
+`FindAllPerformers`, `FindAllStudios`, `FindAllTags`, `FindAllFiles` and
+`FindAllFolders`. (`AllPerformers` is Stash's unpaged `allPerformers`, one
+response for the whole list; Stash deprecates its studio and tag equivalents,
+so stash-go has none.)
+
 ## Writing scenes
 
 Only the fields you set are sent:
