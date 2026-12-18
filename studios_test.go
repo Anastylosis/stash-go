@@ -169,3 +169,25 @@ func TestClearStudioFieldsRejectsSomethingThatIsNotAField(t *testing.T) {
 		t.Errorf("clearing nothing should be a no-op, got %v", err)
 	}
 }
+
+func TestFindStudiosFiltersByNameAndAlias(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"findStudios":{"count":3,"studios":[{"id":"1","name":"Example"}]}}}`))
+	defer srv.Close()
+
+	got, count, err := NewClient(srv.URL).FindStudios(context.Background(), StudioFilter{NameContains: "ex", AliasContains: "alt"}, 1, 10)
+	if err != nil {
+		t.Fatalf("FindStudios: %v", err)
+	}
+	if count != 3 || len(got) != 1 || got[0].Name != "Example" {
+		t.Errorf("got %d of %d: %+v", len(got), count, got)
+	}
+	b, _ := json.Marshal(capt.reqs[0].Variables["studio_filter"])
+	if !strings.Contains(string(b), `"aliases":{"modifier":"INCLUDES","value":"alt"}`) ||
+		!strings.Contains(string(b), `"name":{"modifier":"INCLUDES","value":"ex"}`) {
+		t.Errorf("filter = %s", b)
+	}
+	if len(StudioFilter{}.criteria()) != 0 {
+		t.Error("an empty filter should filter nothing")
+	}
+}

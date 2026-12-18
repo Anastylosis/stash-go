@@ -183,3 +183,25 @@ func TestDeleteTagsSendsTheList(t *testing.T) {
 		t.Errorf("ids = %s", b)
 	}
 }
+
+func TestFindTagsFiltersByNameAndAlias(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"findTags":{"count":3,"tags":[{"id":"1","name":"Example"}]}}}`))
+	defer srv.Close()
+
+	got, count, err := NewClient(srv.URL).FindTags(context.Background(), TagFilter{NameContains: "ex", AliasContains: "alt"}, 1, 10)
+	if err != nil {
+		t.Fatalf("FindTags: %v", err)
+	}
+	if count != 3 || len(got) != 1 || got[0].Name != "Example" {
+		t.Errorf("got %d of %d: %+v", len(got), count, got)
+	}
+	b, _ := json.Marshal(capt.reqs[0].Variables["tag_filter"])
+	if !strings.Contains(string(b), `"aliases":{"modifier":"INCLUDES","value":"alt"}`) ||
+		!strings.Contains(string(b), `"name":{"modifier":"INCLUDES","value":"ex"}`) {
+		t.Errorf("filter = %s", b)
+	}
+	if len(TagFilter{}.criteria()) != 0 {
+		t.Error("an empty filter should filter nothing")
+	}
+}

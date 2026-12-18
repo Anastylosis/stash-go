@@ -118,6 +118,57 @@ func (c *Client) FindStudioByID(ctx context.Context, id string) (studio *Studio,
 	return result.FindStudio, true, nil
 }
 
+// StudioFilter narrows [Client.FindStudios]. The zero value matches every studio.
+type StudioFilter struct {
+	// NameContains matches anywhere in the name, case-insensitively.
+	NameContains string
+	// AliasContains matches anywhere in any alias, case-insensitively. Set
+	// with NameContains, both must match; search twice for either.
+	AliasContains string
+}
+
+func (f StudioFilter) criteria() map[string]any {
+	out := map[string]any{}
+	if f.NameContains != "" {
+		out["name"] = map[string]any{"value": f.NameContains, "modifier": "INCLUDES"}
+	}
+	if f.AliasContains != "" {
+		out["aliases"] = map[string]any{"value": f.AliasContains, "modifier": "INCLUDES"}
+	}
+	return out
+}
+
+// FindStudios returns one page of studios matching the filter plus the total
+// count. Pages are 1-based and sorted by name, so paging is stable. Matching
+// is by substring: check the name or alias of each result before treating it
+// as the one meant.
+func (c *Client) FindStudios(ctx context.Context, filter StudioFilter, page, perPage int) ([]Studio, int, error) {
+	data, err := c.do(ctx, graphqlRequest{
+		Query: `query($filter: FindFilterType, $studio_filter: StudioFilterType) {
+			findStudios(filter: $filter, studio_filter: $studio_filter) {
+				count studios {` + StudioFields + `} } }`,
+		Variables: map[string]any{
+			"filter": map[string]any{
+				"page": page, "per_page": perPage, "sort": "name", "direction": "ASC",
+			},
+			"studio_filter": filter.criteria(),
+		},
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("stash: finding studios: %w", err)
+	}
+	var result struct {
+		FindStudios struct {
+			Count   int      `json:"count"`
+			Studios []Studio `json:"studios"`
+		} `json:"findStudios"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, 0, fmt.Errorf("stash: decoding studios: %w", err)
+	}
+	return result.FindStudios.Studios, result.FindStudios.Count, nil
+}
+
 // Studios returns one page of studios plus the total count, sorted by name.
 func (c *Client) Studios(ctx context.Context, page, perPage int) ([]Studio, int, error) {
 	data, err := c.do(ctx, graphqlRequest{

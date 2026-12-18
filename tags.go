@@ -87,6 +87,57 @@ func (c *Client) FindTagByID(ctx context.Context, id string) (tag *Tag, found bo
 	return result.FindTag, true, nil
 }
 
+// TagFilter narrows [Client.FindTags]. The zero value matches every tag.
+type TagFilter struct {
+	// NameContains matches anywhere in the name, case-insensitively.
+	NameContains string
+	// AliasContains matches anywhere in any alias, case-insensitively. Set
+	// with NameContains, both must match; search twice for either.
+	AliasContains string
+}
+
+func (f TagFilter) criteria() map[string]any {
+	out := map[string]any{}
+	if f.NameContains != "" {
+		out["name"] = map[string]any{"value": f.NameContains, "modifier": "INCLUDES"}
+	}
+	if f.AliasContains != "" {
+		out["aliases"] = map[string]any{"value": f.AliasContains, "modifier": "INCLUDES"}
+	}
+	return out
+}
+
+// FindTags returns one page of tags matching the filter plus the total
+// count. Pages are 1-based and sorted by name, so paging is stable. Matching
+// is by substring: check the name or alias of each result before treating it
+// as the one meant.
+func (c *Client) FindTags(ctx context.Context, filter TagFilter, page, perPage int) ([]Tag, int, error) {
+	data, err := c.do(ctx, graphqlRequest{
+		Query: `query($filter: FindFilterType, $tag_filter: TagFilterType) {
+			findTags(filter: $filter, tag_filter: $tag_filter) {
+				count tags {` + TagFields + `} } }`,
+		Variables: map[string]any{
+			"filter": map[string]any{
+				"page": page, "per_page": perPage, "sort": "name", "direction": "ASC",
+			},
+			"tag_filter": filter.criteria(),
+		},
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("stash: finding tags: %w", err)
+	}
+	var result struct {
+		FindTags struct {
+			Count int   `json:"count"`
+			Tags  []Tag `json:"tags"`
+		} `json:"findTags"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return nil, 0, fmt.Errorf("stash: decoding tags: %w", err)
+	}
+	return result.FindTags.Tags, result.FindTags.Count, nil
+}
+
 // Tags returns one page of tags plus the total count, sorted by name.
 func (c *Client) Tags(ctx context.Context, page, perPage int) ([]Tag, int, error) {
 	data, err := c.do(ctx, graphqlRequest{

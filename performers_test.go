@@ -507,3 +507,10 @@ func TestFindPerformerByStashIDStopsAtTheLastPage(t *testing.T) {
 		t.Errorf("made %d requests, want 2", calls)
 	}
 }
+
+func TestPerformerFilterAlias(t *testing.T) {
+	got := PerformerFilter{AliasContains: "example"}.criteria()
+	if a := got["aliases"].(map[string]any); a["value"] != "example" || a["modifier"] != "INCLUDES" {
+		t.Errorf("aliases = %v", a)
+	}
+}

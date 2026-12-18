@@ -406,7 +406,14 @@ err = c.ClearStudioFields(ctx, id, "aliases")
 
 tag, found, err := c.FindTagByID(ctx, id)
 err = c.MergeTags(ctx, keepID, []string{foldedAwayID}, nil)
+
+studios, count, err := c.FindStudios(ctx, stash.StudioFilter{AliasContains: "example"}, 1, 50)
+tags, count, err := c.FindTags(ctx, stash.TagFilter{NameContains: "outdoor"}, 1, 50)
 ```
+
+`FindStudios` and `FindTags` match by substring, case-insensitively. A name
+and an alias set together must both match; to find "named or also known as",
+search twice. `FindStudio` and `FindTag` are the exact lookups.
 
 A studio or tag reached **through a scene** carries only `ID` and `Name`: the
 shared scene selection asks for no more, because a page of scenes should not
@@ -1102,6 +1109,9 @@ p, found, err := c.FindPerformerByID(ctx, id)
 list, count, err := c.FindPerformers(ctx,
     stash.PerformerFilter{Gender: "FEMALE", HasScenes: &no}, 1, 100)
 ```
+
+`PerformerFilter.AliasContains` searches aliases the way `NameContains`
+searches names.
 
 A performer reached through a scene carries only `ID`, `Name` and `Gender` —
 the shared scene selection asks for nothing more, because a page of scenes

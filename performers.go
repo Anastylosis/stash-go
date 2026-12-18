@@ -211,6 +211,9 @@ func (c *Client) FindPerformerByID(ctx context.Context, id string) (performer *P
 type PerformerFilter struct {
 	// NameContains matches anywhere in the name, case-insensitively.
 	NameContains string
+	// AliasContains matches anywhere in any alias, case-insensitively. Set
+	// with NameContains, both must match; search twice for either.
+	AliasContains string
 	// Gender is Stash's own vocabulary — "FEMALE", "MALE",
 	// "TRANSGENDER_FEMALE" and the rest.
 	Gender string
@@ -228,6 +231,9 @@ func (f PerformerFilter) criteria() map[string]any {
 	out := map[string]any{}
 	if f.NameContains != "" {
 		out["name"] = map[string]any{"value": f.NameContains, "modifier": "INCLUDES"}
+	}
+	if f.AliasContains != "" {
+		out["aliases"] = map[string]any{"value": f.AliasContains, "modifier": "INCLUDES"}
 	}
 	if f.Gender != "" {
 		out["gender"] = map[string]any{"value": f.Gender, "modifier": "EQUALS"}
