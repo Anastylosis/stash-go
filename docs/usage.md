@@ -6,7 +6,7 @@ import "github.com/Anastylosis/stash-go"
 
 The import path ends in `stash-go`; the package is `stash`.
 
-**Connecting** · [the client](#connecting) · [inside a plugin](#inside-a-stash-plugin) · [your HTTP client](#bring-your-own-http-client)
+**Connecting** · [the client](#connecting) · [inside a plugin](#inside-a-stash-plugin) · [your HTTP client](#bring-your-own-http-client) · [retrying](#retrying)
 
 **Scenes** · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [any criterion](#any-other-criterion) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
 
