@@ -126,9 +126,8 @@ type Client struct {
 	http     *http.Client
 	maxBytes int64
 
-	capsOnce sync.Once
-	caps     map[string]bool
-	capsErr  error
+	capsMu sync.Mutex
+	caps   map[string]bool // nil until an introspection succeeds
 }
 
 // Option configures a Client.
@@ -339,13 +338,28 @@ func (c *Client) Version(ctx context.Context) (string, error) {
 //
 //	if ok, _ := c.Supports(ctx, "captions"); ok { ... }
 //
-// The schema is fetched once per client and cached.
+// The schema is fetched once per client and cached. Only a successful fetch
+// is cached: a failed one — a cancelled context, a timeout, a server that was
+// still starting — is returned to that caller and the next call asks again.
+// The fetch runs outside the lock, so each caller waits on its own context
+// alone; callers racing on a cold cache may each introspect once.
 func (c *Client) Supports(ctx context.Context, field string) (bool, error) {
-	c.capsOnce.Do(func() { c.caps, c.capsErr = c.sceneFields(ctx) })
-	if c.capsErr != nil {
-		return false, c.capsErr
+	c.capsMu.Lock()
+	caps := c.caps
+	c.capsMu.Unlock()
+	if caps == nil {
+		fields, err := c.sceneFields(ctx)
+		if err != nil {
+			return false, err
+		}
+		c.capsMu.Lock()
+		if c.caps == nil {
+			c.caps = fields
+		}
+		caps = c.caps
+		c.capsMu.Unlock()
 	}
-	return c.caps[field], nil
+	return caps[field], nil
 }
 
 func (c *Client) sceneFields(ctx context.Context) (map[string]bool, error) {

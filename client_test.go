@@ -182,6 +182,49 @@ func TestSupportsIntrospectsOnceAndCaches(t *testing.T) {
 	}
 }
 
+// A failed introspection must not be cached: one cancelled first call would
+// otherwise make Supports fail for the life of the client.
+func TestSupportsRetriesAfterAFailure(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		if calls == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = io.WriteString(w, `{"data":{"__type":{"fields":[{"name":"id"},{"name":"captions"}]}}}`)
+	}))
+	defer srv.Close()
+	c := NewClient(srv.URL)
+
+	if _, err := c.Supports(context.Background(), "captions"); err == nil {
+		t.Fatal("first Supports succeeded against a 503, want an error")
+	}
+	ok, err := c.Supports(context.Background(), "captions")
+	if err != nil || !ok {
+		t.Fatalf("Supports after a failure = %v, %v; want true, nil", ok, err)
+	}
+	if _, err := c.Supports(context.Background(), "captions"); err != nil {
+		t.Fatalf("third Supports: %v", err)
+	}
+	if calls != 2 {
+		t.Errorf("introspected %d times, want 2 (the success should be cached)", calls)
+	}
+}
+
+func TestSupportsDoesNotCacheACancelledContext(t *testing.T) {
+	_, c := server(t, reply(`{"data":{"__type":{"fields":[{"name":"captions"}]}}}`))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := c.Supports(ctx, "captions"); err == nil {
+		t.Fatal("Supports with a cancelled context succeeded, want an error")
+	}
+	ok, err := c.Supports(context.Background(), "captions")
+	if err != nil || !ok {
+		t.Fatalf("Supports after a cancelled call = %v, %v; want true, nil", ok, err)
+	}
+}
+
 func TestExecuteReturnsRawData(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"anything":{"n":7}}}`))
 	data, err := c.Execute(context.Background(), `{ anything { n } }`, nil)
