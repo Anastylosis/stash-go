@@ -71,7 +71,7 @@ func (c *Client) SystemStatus(ctx context.Context) (SystemStatus, error) {
 
 // ServerVersion is the running build.
 type ServerVersion struct {
-	// Version is the release tag ("v0.31.1"), and is empty on a binary
+	// Version is the release tag ("v0.32.1"), and is empty on a binary
 	// built from source outside a release — where Hash is what identifies
 	// it.
 	Version   string `json:"version"`

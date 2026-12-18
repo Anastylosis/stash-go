@@ -70,8 +70,22 @@ error handling as the typed methods.
 
 ## Which Stash it works against
 
-**Stash 0.31.1 (schema 85).** That is what this targets, what the live suite
+**Stash 0.32.x (schema 86).** That is what this targets, what the live suite
 runs against, and the only version anything has been checked on.
+
+Each minor release of stash-go targets one minor release of Stash, for all of
+its patch releases:
+
+| stash-go | Stash | Schema |
+|---|---|---|
+| 1.0.x | 0.32.x | 86 |
+| 0.11.x | 0.31.x | 85 |
+
+When Stash ships a new minor release, stash-go follows with a new minor
+release targeting it (1.1.0 for Stash 0.33, and so on) — a minor and not a
+major, because the Go API stays compatible; what changes is the server it is
+checked against. A program stuck on an older Stash stays on the matching
+stash-go minor. See [docs/design.md](docs/design.md#versioning).
 
 Older servers are not supported. This is a deliberate simplification rather
 than an untested hedge: the selection sets name fields directly, and GraphQL

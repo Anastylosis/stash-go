@@ -1327,12 +1327,13 @@ studio.
 
 ## Which Stash this targets
 
-**This targets Stash 0.31.1, schema 85** — the version the live suite runs
+**This targets Stash 0.32.x, schema 86** — the version the live suite runs
 against, and the only one anything has been checked on. Older servers are not
 supported: the selection sets name fields directly, and a field the schema
-lacks fails the whole query rather than itself.
+lacks fails the whole query rather than itself. Which stash-go release goes
+with which Stash release is in the README's table.
 
-The wrapped calls do not probe for anything — they name what 0.31.1 has.
+The wrapped calls do not probe for anything — they name what 0.32 has.
 `Supports` is for the other direction: a query of your own, through `Execute`,
 against a field you are not sure of.
 

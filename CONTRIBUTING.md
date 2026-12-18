@@ -37,6 +37,7 @@ Before tagging, run the live suite against a real Stash — CI cannot, because
 there is no Stash on a runner:
 
 ```sh
+# against Stash 0.32.x, the target in the README's table
 STASH_URL=http://your-server:9999 STASH_API_KEY=… go test -tags integration ./...
 ```
 
@@ -62,7 +63,7 @@ written here would, and list it with its reason in
 [docs/design.md](docs/design.md#dependencies).
 
 **A field the server lacks fails the whole query**, not just that field. The
-target is one release — Stash 0.31.1 — so a new scene field goes in
+target is one release — Stash 0.32.x — so a new scene field goes in
 `SceneFields` if that server has it and it is cheap. There is no probe to hide
 behind any more, and adding one back is a decision about supporting a second
 server version, not about a field.

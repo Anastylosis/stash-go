@@ -92,7 +92,7 @@ out. Pinning support to one current release retired it. Captions in particular
 were behind an introspection probe and an opt-in option for exactly this
 reason; both are gone, and the field is simply in the set.
 
-**The target is Stash 0.31.1, schema 85** — the release this is built and
+**The target is Stash 0.32.x, schema 86** — the release this is built and
 tested against. Older servers are not supported and not worked around: a field
 this asks for by name may have been renamed or absent, and GraphQL fails the
 whole query rather than the field. `Supports` remains for a consumer that
@@ -155,9 +155,29 @@ policy of its own — in a package whose entire transport story is "pass your
 own `http.Client`". `Logs` reads the ring buffer the server already keeps.
 
 **It does not claim to support every Stash version.** Everything here is
-verified against 0.31.1, schema 85. Older servers are likely to work and are
+verified against 0.32.x, schema 86. Older servers are likely to work and are
 untested — see the version note in the README for why the hedge is real rather
 than boilerplate.
+
+## Versioning
+
+stash-go follows semver for its **Go API**, and pins **one Stash minor release**
+per stash-go minor release:
+
+- **Patch** (1.0.1): fixes, no new surface, same Stash target.
+- **Minor** (1.1.0): new surface, or a new Stash target. Retargeting is a
+  minor because callers' code keeps compiling; what moves is which server the
+  selection sets are written and checked against. A field Stash renamed is
+  absorbed inside stash-go, not passed on as a signature change.
+- **Major** (2.0.0): only for a Go API change that cannot be avoided, such as a
+  Stash change with no compatible way to express it.
+
+Stash patch releases do not change the schema in practice (the schema version
+moves with the database migrations of minor releases), so one target covers
+every 0.32.x. The README's table maps each stash-go minor to its Stash minor;
+on retargeting, the steps are: replace `testdata/schema/`, run the tests (the
+schema check lists every request the new schema rejects), fix, run the live
+suite against the new release, add the row.
 
 ## Pagination
 

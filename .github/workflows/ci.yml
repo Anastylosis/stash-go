@@ -49,3 +49,4 @@ jobs:
     with:
       url-env-var: STASH_URL
       api-key-env-var: STASH_API_KEY
+      stash-image: stashapp/stash:v0.32.1
