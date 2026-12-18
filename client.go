@@ -1,15 +1,8 @@
-// Package stash is a Go client for the GraphQL API of a running Stash server
-// (https://stashapp.cc).
-//
-// It has no dependencies outside the standard library, and it does not impose
-// an HTTP client: pass your own with [WithHTTPClient] to get whatever retry,
-// timeout and transport behaviour your program already uses.
+// Package stash is a Go client for the GraphQL API of a Stash server
+// (https://stashapp.cc). See README.md and docs/ for how to use it.
 //
 //	c := stash.NewClient("http://localhost:9999", stash.WithAPIKey(key))
 //	scenes, _, err := c.FindScenes(ctx, stash.SceneFilter{}, 1, 100)
-//
-// The server's schema varies by version. Ask before relying on a field that
-// older releases lack — see [Client.Supports].
 package stash
 
 import (
@@ -25,55 +18,36 @@ import (
 	"time"
 )
 
-// DefaultMaxResponseBytes caps how much of a response is read. A full page of
-// scenes with metadata is large, but a runaway server should not be able to
-// exhaust the caller's memory.
+// DefaultMaxResponseBytes caps how much of a response is read.
 const DefaultMaxResponseBytes = 50 << 20 // 50 MiB
 
-// Sentinel errors. Stash answers "no such performer" with an empty result set
-// rather than an error, so a typo in a filter is otherwise indistinguishable
-// from a filter that legitimately matched nothing.
+// Sentinel errors for a filter naming something that does not exist, which
+// Stash itself answers with an empty result.
 var (
-	// ErrPerformerNotFound means no performer has the requested name. Stash
-	// matches names exactly, so this is usually a typo or stray whitespace.
 	ErrPerformerNotFound = errors.New("stash: no such performer")
-	// ErrStudioNotFound means no studio has the requested name.
-	ErrStudioNotFound = errors.New("stash: no such studio")
-	// ErrTagNotFound means no tag has the requested name.
-	ErrTagNotFound = errors.New("stash: no such tag")
+	ErrStudioNotFound    = errors.New("stash: no such studio")
+	ErrTagNotFound       = errors.New("stash: no such tag")
 
-	// errTwoTagFilters is the one filter combination Stash cannot express:
-	// it takes a single tags criterion, so asking for both directions would
-	// silently keep only one.
-	errTwoTagFilters  = errors.New("stash: TagNames and ExcludeTagNames cannot both be set")
-	errTwoResolutions = errors.New("stash: only one of Resolution, ResolutionBelow and ResolutionAbove can be set")
-	// Stash splices the endpoint into its SQL unescaped.
+	// Stash takes a single tags criterion.
+	errTwoTagFilters   = errors.New("stash: TagNames and ExcludeTagNames cannot both be set")
+	errTwoResolutions  = errors.New("stash: only one of Resolution, ResolutionBelow and ResolutionAbove can be set")
 	errQuoteInEndpoint = errors.New("stash: a stash-box endpoint cannot contain a single quote")
 )
 
-// GraphQLError is one entry from a GraphQL `errors` array.
-//
-// Path and Extensions are kept because they are where a server says something
-// useful: Path names the field that failed, and Stash puts its own error codes
-// in Extensions. Flattening these to a string loses the machine-readable part
-// of the only structured error the API offers.
+// GraphQLError is one entry from a GraphQL errors array.
 type GraphQLError struct {
 	Message    string         `json:"message"`
 	Path       []any          `json:"path,omitempty"`
 	Extensions map[string]any `json:"extensions,omitempty"`
 }
 
-// APIError is one or more errors returned in a GraphQL response body. The
-// request itself succeeded at the HTTP level.
-//
-// Inspect Errors to distinguish a schema mismatch ("Cannot query field …")
-// from an authentication failure, rather than matching on error text.
+// APIError is one or more GraphQL errors in a response that succeeded at the
+// HTTP level.
 type APIError struct {
 	Errors []GraphQLError
 }
 
-// Messages returns just the message strings, for the common case where the
-// structure is not needed.
+// Messages returns the message strings.
 func (e *APIError) Messages() []string {
 	out := make([]string, len(e.Errors))
 	for i, item := range e.Errors {
@@ -85,8 +59,6 @@ func (e *APIError) Messages() []string {
 func (e *APIError) Error() string {
 	switch len(e.Errors) {
 	case 0:
-		// A response with an empty errors array is malformed; say so rather
-		// than returning a bare prefix that reads like a truncated message.
 		return "stash api: empty error array"
 	case 1:
 		return "stash api: " + e.Errors[0].Message
@@ -95,11 +67,7 @@ func (e *APIError) Error() string {
 	}
 }
 
-// HTTPError is a non-2xx response from the server.
-//
-// Body carries what the server actually said, truncated. Stash returns useful
-// text on an auth failure or a bad endpoint, and a bare status code sends the
-// reader to the server logs for something that was already in the response.
+// HTTPError is a non-2xx response; Body holds the start of what the server said.
 type HTTPError struct {
 	StatusCode int
 	Status     string
@@ -113,8 +81,6 @@ func (e *HTTPError) Error() string {
 	return "stash: unexpected status " + e.Status + ": " + e.Body
 }
 
-// maxErrorBody caps how much of a failing response is quoted back. Enough to
-// carry a real message, short enough to stay readable in a log line.
 const maxErrorBody = 2048
 
 // Client talks to one Stash server. It is safe for concurrent use.
@@ -133,27 +99,18 @@ type Client struct {
 // Option configures a Client.
 type Option func(*Client)
 
-// WithAPIKey authenticates as the given API key. Omit it for a Stash instance
-// with authentication disabled.
+// WithAPIKey authenticates as the given API key.
 func WithAPIKey(key string) Option {
 	return func(c *Client) { c.apiKey = key }
 }
 
-// WithCookie authenticates with a session cookie.
-//
-// Stash hands its plugin processes a session cookie in server_connection, and
-// a plugin has no API key unless the operator configured one. An API key takes
-// precedence when both are set: session cookies expire mid-run, which on a
-// long task fails partway through rather than at startup.
+// WithCookie authenticates with a session cookie; an API key takes precedence.
 func WithCookie(cookie *http.Cookie) Option {
 	return func(c *Client) { c.cookie = cookie }
 }
 
-// WithHTTPClient supplies the HTTP client used for every request, so retry,
-// backoff, proxying and timeouts stay under the caller's control.
-//
-// The default is a plain client with a 30s timeout and no retry. That timeout
-// caps every context deadline: for long calls, pass one with no Timeout.
+// WithHTTPClient supplies the HTTP client for every request. The default has a
+// 30s timeout, which caps every context deadline, and no retry.
 func WithHTTPClient(h *http.Client) Option {
 	return func(c *Client) {
 		if h != nil {
@@ -171,21 +128,15 @@ func WithMaxResponseBytes(n int64) Option {
 	}
 }
 
-// WithCaptions once asked the scene queries to include [Scene.Captions],
-// which they now always do.
+// WithCaptions is a no-op: captions are always selected.
 //
-// It survives as a no-op so that callers written against the option still
-// compile. There is nothing to opt into: the supported server has the field,
-// so it is in [SceneFields] with everything else.
-//
-// Deprecated: captions are always selected. Remove the option.
+// Deprecated: remove the option.
 func WithCaptions() Option {
 	return func(*Client) {}
 }
 
-// NewClient returns a client for the Stash server at baseURL, which is the
-// server root ("http://localhost:9999") — "/graphql" is appended. The endpoint
-// itself is accepted too, since that is the URL people copy.
+// NewClient returns a client for the Stash server at baseURL, the server root;
+// "/graphql" is appended unless already there.
 func NewClient(baseURL string, opts ...Option) *Client {
 	root := strings.TrimSuffix(strings.TrimSuffix(baseURL, "/"), "/graphql")
 	c := &Client{
@@ -210,10 +161,7 @@ type graphqlResponse struct {
 	Errors []GraphQLError  `json:"errors"`
 }
 
-// Execute runs a raw GraphQL query or mutation and returns the `data` object.
-//
-// Exported so callers can reach parts of the schema this package does not
-// wrap, without hand-rolling the transport, auth and error handling again.
+// Execute runs a raw GraphQL query or mutation and returns the data object.
 func (c *Client) Execute(ctx context.Context, query string, variables map[string]any) (json.RawMessage, error) {
 	return c.do(ctx, graphqlRequest{Query: query, Variables: variables})
 }
@@ -239,9 +187,7 @@ func (c *Client) do(ctx context.Context, gql graphqlRequest) (json.RawMessage, e
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		// Read a bounded amount rather than discarding it: Stash puts a real
-		// message here on auth failures and bad endpoints. Reading also lets
-		// the connection be reused.
+		// Keep the start of the body: Stash explains auth failures and bad endpoints there.
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
 		return nil, &HTTPError{
 			StatusCode: resp.StatusCode,
@@ -265,8 +211,7 @@ func (c *Client) do(ctx context.Context, gql graphqlRequest) (json.RawMessage, e
 	if len(gqlResp.Errors) > 0 {
 		items := make([]GraphQLError, len(gqlResp.Errors))
 		for i, e := range gqlResp.Errors {
-			// Some GraphQL middlewares echo the request back on auth failure.
-			// Never let the key reach a log line.
+			// Some middlewares echo the request back on auth failure.
 			e.Message = c.redactString(e.Message)
 			items[i] = e
 		}
@@ -275,9 +220,7 @@ func (c *Client) do(ctx context.Context, gql graphqlRequest) (json.RawMessage, e
 	return gqlResp.Data, nil
 }
 
-// authorize applies whichever credential the client was given. Stash accepts
-// the same two on its plain HTTP routes as on /graphql, so anything fetching
-// a download URL authenticates through here rather than rebuilding it.
+// authorize applies the client's credential, on /graphql and plain HTTP routes alike.
 func (c *Client) authorize(req *http.Request) {
 	switch {
 	case c.apiKey != "":
@@ -312,20 +255,8 @@ func (c *Client) Ping(ctx context.Context) error {
 	return nil
 }
 
-// Supports reports whether the server's schema has a named field on Scene.
-//
-// This exists because GraphQL fails the *whole* query when it is asked for a
-// field the schema lacks — one unknown field costs the entire response, not
-// just that field. Probing once is cheaper than discovering it mid-import
-// against an older server.
-//
-//	if ok, _ := c.Supports(ctx, "captions"); ok { ... }
-//
-// The schema is fetched once per client and cached. Only a successful fetch
-// is cached: a failed one — a cancelled context, a timeout, a server that was
-// still starting — is returned to that caller and the next call asks again.
-// The fetch runs outside the lock, so each caller waits on its own context
-// alone; callers racing on a cold cache may each introspect once.
+// Supports reports whether the server's schema has the named field on Scene.
+// Only a successful lookup is cached.
 func (c *Client) Supports(ctx context.Context, field string) (bool, error) {
 	c.capsMu.Lock()
 	caps := c.caps

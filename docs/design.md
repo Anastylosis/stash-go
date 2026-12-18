@@ -61,6 +61,10 @@ can appear inside `errors[].message`. Error strings get logged, printed to
 stderr, and pasted into issues. Every message is scrubbed before it leaves the
 client.
 
+A response is read up to `DefaultMaxResponseBytes` (overridable with
+`WithMaxResponseBytes`): a full page of scenes is large, but a runaway server
+should not exhaust the caller's memory.
+
 ## Schema capability probing
 
 GraphQL fails the **entire** query when it is asked for a field the schema does
@@ -70,7 +74,11 @@ a total failure with a message about the field, not about the version.
 `Supports` introspects `Scene`'s field list once per client and caches it, so a
 caller can ask before it commits to a selection set. The alternative — issue the
 query, parse the failure, retry without the field — is slower and guesses at
-error text.
+error text. Only a successful introspection is cached: a failed
+one (a cancelled context, a timeout, a server still starting) goes back to
+that caller and the next call asks again. The fetch runs outside the lock, so
+each caller waits on its own context alone, and callers racing on a cold cache
+may each introspect once.
 
 ## One selection set, and where it stops
 

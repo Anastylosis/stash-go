@@ -88,7 +88,8 @@ It is true for a timeout (including the HTTP client's own), HTTP 429, 502,
 lost a race with another writer, which Stash already retries for a few
 seconds itself before giving up. It is false for a cancelled context, for
 GraphQL errors such as a constraint violation or an unknown field, and for any
-other HTTP status. Stash sends no error codes, so the lock is recognised by its
+other HTTP status. Stash's resolver errors carry no codes (only validation
+and parse failures do), so the lock is recognised by its
 message, in one place, here.
 
 A timeout from the caller's own context is also reported retryable, because
@@ -1551,5 +1552,11 @@ case errors.As(err, &apiErr):
 }
 ```
 
-Branch on the type rather than the message text. The API key is stripped from
-error strings before they leave the client, so these are safe to log.
+Branch on the type rather than the message text. `extensions.code` is set by
+Stash's GraphQL layer for validation and parse failures
+(`GRAPHQL_VALIDATION_FAILED`, `GRAPHQL_PARSE_FAILED`); errors from a resolver
+carry only a message and the failing `path`. `HTTPError.Body` keeps the start
+of what the server said, which on an auth failure or a wrong endpoint is the
+useful part. The API key is stripped from error strings before they leave the
+client, so these are safe to log. `IsRetryable` sorts the transient ones from
+the rest ([Retrying](#retrying)).
