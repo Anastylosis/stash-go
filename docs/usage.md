@@ -68,6 +68,33 @@ defer cancel()
 candidates, err := c.ScrapeMultiScenes(ctx, endpoint, batch)
 ```
 
+### Retrying
+
+The library never retries; `IsRetryable` says whether an error is worth
+retrying unchanged:
+
+```go
+for attempt := 0; ; attempt++ {
+    err = c.UpdateTag(ctx, update)
+    if err == nil || !stash.IsRetryable(err) || ctx.Err() != nil || attempt == 4 {
+        break
+    }
+    time.Sleep(time.Duration(attempt+1) * time.Second)
+}
+```
+
+It is true for a timeout (including the HTTP client's own), HTTP 429, 502,
+503 and 504, and Stash's SQLite answering `database is locked` — a write that
+lost a race with another writer, which Stash already retries for a few
+seconds itself before giving up. It is false for a cancelled context, for
+GraphQL errors such as a constraint violation or an unknown field, and for any
+other HTTP status. Stash sends no error codes, so the lock is recognised by its
+message, in one place, here.
+
+A timeout from the caller's own context is also reported retryable, because
+Go reports it the same way as the HTTP client's; check `ctx.Err()` before
+retrying, as above.
+
 ## Reading scenes
 
 ```go
