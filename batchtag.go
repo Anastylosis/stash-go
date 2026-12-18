@@ -44,6 +44,10 @@ type BatchTagOptions struct {
 	// the box's, not Stash's: "name", "aliases", "description", "image".
 	ExcludeFields []string
 
+	// MergeFields adds the box's values to the stored ones instead of
+	// replacing them. Stash honours "aliases" and "urls".
+	MergeFields []string
+
 	// CreateParent creates a missing parent studio rather than leaving the
 	// studio unparented. Only meaningful for [BatchTagStudios].
 	CreateParent bool
@@ -87,6 +91,9 @@ func (c *Client) StashBoxBatchTag(ctx context.Context, target BatchTagTarget, op
 	}
 	if len(opts.ExcludeFields) > 0 {
 		input["exclude_fields"] = opts.ExcludeFields
+	}
+	if len(opts.MergeFields) > 0 {
+		input["merge_fields"] = opts.MergeFields
 	}
 
 	data, err := c.do(ctx, graphqlRequest{

@@ -473,17 +473,17 @@ func TestReloadScrapersPinsTheRequest(t *testing.T) {
 func TestScrapedSceneCarriesFingerprints(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(`{"data":{"scrapeMultiScenes":[[{"title":"First",
-		"fingerprints":[{"algorithm":"OSHASH","hash":"abc","duration":1800},{"algorithm":"PHASH","hash":"def","duration":1799}]}]]}}`))
+		"fingerprints":[{"algorithm":"OSHASH","hash":"abc","duration":1800,"submissions":3},{"algorithm":"PHASH","hash":"def","duration":1799}]}]]}}`))
 	defer srv.Close()
 	got, err := NewClient(srv.URL).ScrapeMultiScenes(context.Background(), "https://box.test/graphql", []string{"1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	fps := got[0][0].Fingerprints
-	if len(fps) != 2 || fps[0] != (ScrapedFingerprint{Algorithm: "OSHASH", Hash: "abc", Duration: 1800}) {
+	if len(fps) != 2 || fps[0] != (ScrapedFingerprint{Algorithm: "OSHASH", Hash: "abc", Duration: 1800, Submissions: 3}) {
 		t.Errorf("fingerprints = %+v", fps)
 	}
-	if !strings.Contains(capt.reqs[0].Query, "fingerprints { algorithm hash duration }") {
+	if !strings.Contains(capt.reqs[0].Query, "fingerprints { algorithm hash duration submissions }") {
 		t.Error("the query does not ask for fingerprints")
 	}
 }

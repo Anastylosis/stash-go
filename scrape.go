@@ -152,11 +152,12 @@ type ScrapedScene struct {
 
 // ScrapedFingerprint is a fingerprint on a stash-box scene. Algorithm is
 // "MD5", "OSHASH" or "PHASH"; Duration is in seconds, as the submitter's
-// file reported it.
+// file reported it; Submissions is how many users submitted it.
 type ScrapedFingerprint struct {
-	Algorithm string `json:"algorithm"`
-	Hash      string `json:"hash"`
-	Duration  int    `json:"duration"`
+	Algorithm   string `json:"algorithm"`
+	Hash        string `json:"hash"`
+	Duration    int    `json:"duration"`
+	Submissions int    `json:"submissions"`
 }
 
 // ScrapedStudio is a studio as a scraper describes one. StoredID is set when
@@ -266,7 +267,7 @@ const scrapedSceneFields = `
 	studio { name stored_id remote_site_id url }
 	performers { name gender remote_site_id stored_id images country birthdate }
 	tags { name stored_id }
-	fingerprints { algorithm hash duration }`
+	fingerprints { algorithm hash duration submissions }`
 
 func (c *Client) scrapeScenes(ctx context.Context, endpoint string, input map[string]any, what string) ([]ScrapedScene, error) {
 	data, err := c.do(ctx, graphqlRequest{

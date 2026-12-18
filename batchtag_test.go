@@ -55,6 +55,7 @@ func TestStashBoxBatchTagSendsTheJob(t *testing.T) {
 		Endpoint:      "https://x.test/graphql",
 		IDs:           []string{"1", "2"},
 		ExcludeFields: []string{"name", "aliases"},
+		MergeFields:   []string{"urls"},
 	})
 	if err != nil {
 		t.Fatalf("StashBoxBatchTag: %v", err)
@@ -81,5 +82,11 @@ func TestStashBoxBatchTagSendsTheJob(t *testing.T) {
 	}
 	if fields, _ := in["exclude_fields"].([]any); len(fields) != 2 {
 		t.Errorf("exclude_fields = %v", in["exclude_fields"])
+	}
+	if fields, _ := in["merge_fields"].([]any); len(fields) != 1 || fields[0] != "urls" {
+		t.Errorf("merge_fields = %v", in["merge_fields"])
+	}
+	if in["createParent"] != false {
+		t.Errorf("createParent = %v, want an explicit false", in["createParent"])
 	}
 }

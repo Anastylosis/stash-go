@@ -1305,6 +1305,26 @@ has it.
 sometimes with a unit attached, aliases arrive comma-separated where the input
 wants a list, and the first image is the one to keep.
 
+### Batch tagging against a stash-box
+
+```go
+job, err := c.StashBoxBatchTag(ctx, stash.BatchTagPerformers, stash.BatchTagOptions{
+    Endpoint:      boxes[0].Endpoint,
+    IDs:           performerIDs,           // empty: every performer
+    ExcludeFields: []string{"image"},      // never written
+    MergeFields:   []string{"aliases", "urls"}, // added to, not replaced
+})
+```
+
+Stash's own batch tagger, run as a job (follow it with `FindJob`). It matches
+each entity against the box and writes back the stash id and every field not
+excluded; nothing is reviewable in advance, so on a library that trusts its
+own data, exclude everything but the stash id. `MergeFields` adds the box's
+aliases and URLs to the stored ones instead of replacing them. `Refresh`
+revisits entities that already carry a stash id for that box; without it a
+repeat run is cheap. `CreateParent` (studios only) creates a missing parent
+studio.
+
 ## Which Stash this targets
 
 **This targets Stash 0.31.1, schema 85** — the version the live suite runs
