@@ -48,3 +48,16 @@ stash.PerformerUpdate{ID: id, CareerStart: &start, CareerEnd: &end}
 `ScrapedPerformer.Input` fills them from the scraper's `career_start` and
 `career_end`, falling back to splitting `CareerLength` the way Stash does for
 scrapers that only send that. `ScrapedPerformer.CareerLength` is still read.
+
+### Behaviour: `Clear*Fields` send `null`, not `""`
+
+`ClearSceneFields`, `ClearPerformerFields`, `ClearStudioFields` and
+`ClearTagFields` now send `null` for every field that is not a list (lists
+still go as `[]`). Stash stores that as NULL; before, string fields were set
+to an empty string. Fields that could not be cleared at all before —
+`rating100`, `height_cm`, `weight`, `parent_id`, `child_ids` — now can.
+
+Clearing a boolean (`favorite`, `organized`, `ignore_auto_tag`) is now an
+error; set it to `false` with the update type instead. Reading back through
+stash-go shows no difference: a NULL string decodes into a Go `string` as
+`""`. Only code reading Stash's database or raw JSON would see `null`.

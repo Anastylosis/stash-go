@@ -198,10 +198,9 @@ func (c *Client) tagMutation(ctx context.Context, mutation, inputType string, in
 	return result[mutation].ID, nil
 }
 
-// ClearTagFields empties the named fields, which [TagInput] cannot.
+// ClearTagFields empties the named TagUpdateInput fields.
 func (c *Client) ClearTagFields(ctx context.Context, id string, fields ...string) error {
-	return c.clearFields(ctx, "tagUpdate", "TagUpdateInput", id, fields,
-		map[string]bool{"aliases": true, "parent_ids": true, "child_ids": true, "stash_ids": true})
+	return c.clearFields(ctx, "tagUpdate", "TagUpdateInput", id, fields, tagLists)
 }
 
 // DeleteTag removes a tag. Scenes carrying it simply lose it.

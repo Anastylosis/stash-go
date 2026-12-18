@@ -417,43 +417,10 @@ func (c *Client) UpdatePerformer(ctx context.Context, update PerformerUpdate) er
 	return nil
 }
 
-// ClearPerformerFields empties the named fields, which [PerformerUpdate]
-// cannot: it omits what is unset so that a partial update is safe, and that
-// makes "" indistinguishable from "leave it".
-//
-// Names are the PerformerUpdateInput field names — "birthdate", "details",
-// "alias_list", "measurements". A name Stash does not know fails the whole
-// mutation rather than being ignored.
+// ClearPerformerFields empties the named PerformerUpdateInput fields
+// ("birthdate", "height_cm", "alias_list" …), which [PerformerUpdate] cannot.
 func (c *Client) ClearPerformerFields(ctx context.Context, id string, fields ...string) error {
-	if id == "" {
-		return fmt.Errorf("stash: clearing performer fields: no id")
-	}
-	if len(fields) == 0 {
-		return nil
-	}
-	in := map[string]any{"id": id}
-	for _, f := range fields {
-		if !isFieldName(f) {
-			return fmt.Errorf("stash: clearing performer fields: %q is not a field name", f)
-		}
-		// The list-valued fields want an empty list; everything else an
-		// empty string. Sending "" for a list is a type error, and sending
-		// [] for a string is too.
-		switch f {
-		case "alias_list", "urls", "tag_ids", "stash_ids":
-			in[f] = []any{}
-		default:
-			in[f] = ""
-		}
-	}
-	_, err := c.do(ctx, graphqlRequest{
-		Query:     `mutation($input: PerformerUpdateInput!) { performerUpdate(input: $input) { id } }`,
-		Variables: map[string]any{"input": in},
-	})
-	if err != nil {
-		return fmt.Errorf("stash: clearing fields on performer %s: %w", id, err)
-	}
-	return nil
+	return c.clearFields(ctx, "performerUpdate", "PerformerUpdateInput", id, fields, performerLists)
 }
 
 // DeletePerformer removes a performer.

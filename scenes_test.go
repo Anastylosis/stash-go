@@ -504,8 +504,8 @@ func TestClearSceneFieldsSendsTheRightEmptyValue(t *testing.T) {
 		t.Fatalf("ClearSceneFields: %v", err)
 	}
 	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
-	if !strings.Contains(string(b), `"title":""`) {
-		t.Errorf("input = %s, want an empty title", b)
+	if !strings.Contains(string(b), `"title":null`) {
+		t.Errorf("input = %s, want a null title", b)
 	}
 	if !strings.Contains(string(b), `"urls":[]`) {
 		t.Errorf("input = %s, want an empty list for urls", b)
@@ -728,7 +728,7 @@ func TestUpdateSceneRejectsEmptyListFields(t *testing.T) {
 
 // An empty string is not a valid ID, so the studio is unset with null; the
 // string fields keep sending "".
-func TestClearSceneFieldsSendsNullForStudioAndRating(t *testing.T) {
+func TestClearSceneFieldsSendsNullForScalars(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(`{"data":{"sceneUpdate":{"id":"1"}}}`))
 	defer srv.Close()
@@ -737,7 +737,7 @@ func TestClearSceneFieldsSendsNullForStudioAndRating(t *testing.T) {
 		t.Fatalf("ClearSceneFields: %v", err)
 	}
 	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
-	if want := `{"id":"1","rating100":null,"studio_id":null,"title":""}`; string(b) != want {
+	if want := `{"id":"1","rating100":null,"studio_id":null,"title":null}`; string(b) != want {
 		t.Errorf("input = %s, want %s", b, want)
 	}
 }

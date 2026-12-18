@@ -203,13 +203,15 @@ func TestClearPerformerFieldsSendsTheRightEmptyValue(t *testing.T) {
 	srv := httptest.NewServer(capt.handler(`{"data":{"performerUpdate":{"id":"1"}}}`))
 	defer srv.Close()
 
-	err := NewClient(srv.URL).ClearPerformerFields(context.Background(), "1", "birthdate", "alias_list")
+	err := NewClient(srv.URL).ClearPerformerFields(context.Background(), "1", "birthdate", "height_cm", "weight", "rating100", "alias_list")
 	if err != nil {
 		t.Fatalf("ClearPerformerFields: %v", err)
 	}
 	in := inputOf(t, capt.reqs[0])
-	if in["birthdate"] != "" {
-		t.Errorf("birthdate = %#v, want an empty string", in["birthdate"])
+	for _, f := range []string{"birthdate", "height_cm", "weight", "rating100"} {
+		if v, ok := in[f]; !ok || v != nil {
+			t.Errorf("%s = %#v, want null", f, v)
+		}
 	}
 	// A list wants a list; sending "" for one is a type error.
 	list, ok := in["alias_list"].([]any)
@@ -229,6 +231,13 @@ func TestClearPerformerFieldsRefusesAnythingButAFieldName(t *testing.T) {
 	}
 	if err := c.ClearPerformerFields(context.Background(), "1"); err != nil {
 		t.Errorf("clearing nothing should be a no-op, got %v", err)
+	}
+}
+
+func TestClearPerformerFieldsRefusesABoolean(t *testing.T) {
+	_, c := server(t, reply(`{"data":{}}`))
+	if err := c.ClearPerformerFields(context.Background(), "1", "favorite"); err == nil || !strings.Contains(err.Error(), "false") {
+		t.Errorf("err = %v, want a refusal pointing at false", err)
 	}
 }
 

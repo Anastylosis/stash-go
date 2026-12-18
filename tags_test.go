@@ -89,7 +89,7 @@ func TestClearTagFieldsPicksTheRightEmptyValue(t *testing.T) {
 		t.Fatalf("ClearTagFields: %v", err)
 	}
 	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
-	if !strings.Contains(string(b), `"description":""`) || !strings.Contains(string(b), `"aliases":[]`) {
+	if string(b) != `{"aliases":[],"description":null,"id":"5"}` {
 		t.Errorf("input = %s", b)
 	}
 }

@@ -127,7 +127,8 @@ empty non-nil slice (`TagIDs: []string{}`): it would be omitted and the list
 left alone, so use `ClearSceneFields(ctx, id, "tag_ids")` to clear one.
 
 `ClearPerformerFields`, `ClearStudioFields` and `ClearTagFields` do the same
-for the others, sending the empty value each field's type wants.
+for the others: lists go as `[]`, everything else as `null`, so ratings,
+heights and parents clear too.
 
 **List fields replace rather than add.** `SceneUpdate.TagIDs` overwrites a
 scene's tags, so adding one through it means a read-modify-write that loses

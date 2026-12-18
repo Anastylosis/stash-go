@@ -239,10 +239,9 @@ func (c *Client) studioMutation(ctx context.Context, mutation, inputType string,
 	return result[mutation].ID, nil
 }
 
-// ClearStudioFields empties the named fields, which [StudioInput] cannot.
+// ClearStudioFields empties the named StudioUpdateInput fields.
 func (c *Client) ClearStudioFields(ctx context.Context, id string, fields ...string) error {
-	return c.clearFields(ctx, "studioUpdate", "StudioUpdateInput", id, fields,
-		map[string]bool{"aliases": true, "urls": true, "tag_ids": true, "stash_ids": true})
+	return c.clearFields(ctx, "studioUpdate", "StudioUpdateInput", id, fields, studioLists)
 }
 
 // DeleteStudio removes a studio. Its scenes are not touched; they lose the
@@ -273,36 +272,6 @@ func (c *Client) DeleteStudios(ctx context.Context, ids ...string) error {
 	})
 	if err != nil {
 		return fmt.Errorf("stash: deleting %d studios: %w", len(ids), err)
-	}
-	return nil
-}
-
-// clearFields is the shared body of the ClearXFields calls: the field is
-// always sent, with the empty value its type wants.
-func (c *Client) clearFields(ctx context.Context, mutation, inputType, id string, fields []string, lists map[string]bool) error {
-	if id == "" {
-		return fmt.Errorf("stash: %s: no id", mutation)
-	}
-	if len(fields) == 0 {
-		return nil
-	}
-	in := map[string]any{"id": id}
-	for _, f := range fields {
-		if !isFieldName(f) {
-			return fmt.Errorf("stash: %s: %q is not a field name", mutation, f)
-		}
-		if lists[f] {
-			in[f] = []any{}
-		} else {
-			in[f] = ""
-		}
-	}
-	_, err := c.do(ctx, graphqlRequest{
-		Query:     `mutation($input: ` + inputType + `!) { ` + mutation + `(input: $input) { id } }`,
-		Variables: map[string]any{"input": in},
-	})
-	if err != nil {
-		return fmt.Errorf("stash: clearing fields on %s: %w", id, err)
 	}
 	return nil
 }

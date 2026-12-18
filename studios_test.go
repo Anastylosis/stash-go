@@ -106,11 +106,11 @@ func TestClearStudioFieldsPicksTheRightEmptyValue(t *testing.T) {
 	srv := httptest.NewServer(capt.handler(`{"data":{"studioUpdate":{"id":"3"}}}`))
 	defer srv.Close()
 
-	if err := NewClient(srv.URL).ClearStudioFields(context.Background(), "3", "details", "aliases"); err != nil {
+	if err := NewClient(srv.URL).ClearStudioFields(context.Background(), "3", "details", "aliases", "child_ids", "parent_id"); err != nil {
 		t.Fatalf("ClearStudioFields: %v", err)
 	}
 	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
-	if !strings.Contains(string(b), `"details":""`) || !strings.Contains(string(b), `"aliases":[]`) {
+	if string(b) != `{"aliases":[],"child_ids":[],"details":null,"id":"3","parent_id":null}` {
 		t.Errorf("input = %s", b)
 	}
 }

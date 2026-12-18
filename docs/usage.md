@@ -8,7 +8,7 @@ The import path ends in `stash-go`; the package is `stash`.
 
 **Connecting** · [the client](#connecting) · [inside a plugin](#inside-a-stash-plugin) · [your HTTP client](#bring-your-own-http-client)
 
-**Scenes** · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a list](#clearing-a-list) · [media URLs](#media-the-api-will-not-hand-over)
+**Scenes** · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
 
 **People and places** · [tags, performers, studios](#tags-performers-and-studios) · [performer details](#performers-and-where-their-details-come-from) · [reading and changing](#reading-changing-and-removing-them) · [deleting and merging](#deleting-and-merging) · [find by stash id](#find-by-stash-id-not-by-name) · [studios and tags](#studios-and-tags)
 
@@ -608,20 +608,32 @@ fields (gender, measurements, rating, details and the rest), which overwrite
 every entity named with one value; and clearing a studio's parent, which the
 bulk input has no way to say — `ClearStudioFields` does it for one studio.
 
-### Clearing a list
+### Clearing a field
 
-`SceneUpdate` omits empty fields, which is what makes a partial update safe —
-an unset field leaves the stored value alone. The cost is that it cannot clear
-a list: an empty `StashIDs` is indistinguishable from "do not touch the stash
-ids", so removing the last one silently does nothing.
+`SceneUpdate` and the other update types omit what is unset, which is what
+makes a partial update safe — and why they cannot empty anything: an empty
+value and "leave it alone" look the same on the wire. Clearing is a separate
+call per type, taking the input's own field names:
 
 ```go
-err := c.SetSceneStashIDs(ctx, sceneID, nil)   // actually clears them
+err := c.ClearSceneFields(ctx, id, "date", "studio_id", "rating100", "tag_ids")
+err = c.ClearPerformerFields(ctx, id, "birthdate", "height_cm", "alias_list")
+err = c.ClearStudioFields(ctx, id, "parent_id", "child_ids")
+err = c.ClearTagFields(ctx, id, "description", "parent_ids")
+err = c.SetSceneStashIDs(ctx, sceneID, nil) // stash ids, same effect
 ```
 
-`ClearSceneFields` also unsets a scene's studio (`"studio_id"`) and rating
-(`"rating100"`), sending an explicit `null` for them because an empty string is
-neither a valid ID nor an Int.
+What goes on the wire follows Stash's own handling of update input:
+
+- **Lists** (`urls`, `tag_ids`, `aliases`, `child_ids` …) are sent as `[]`.
+- **Everything else** is sent as `null`, which Stash stores as NULL — for
+  strings, dates, numbers and ids alike. (An empty string would store an
+  empty string, and is not a valid number, id or, for a date, any different.)
+- **Booleans** (`favorite`, `organized`, `ignore_auto_tag`) are refused: they
+  have no empty state. Set them to false with the update type.
+
+A name the input type does not have fails the whole mutation rather than
+being ignored, so the request fails loudly on a typo.
 
 ## Deduplication, deletion and files
 
@@ -1149,7 +1161,7 @@ err := c.UpdatePerformer(ctx, stash.PerformerUpdate{ID: id, Details: &details})
 The pointers are what separate "set this to zero" from "leave it alone" — a
 `Rating100` of 0 and a `Favorite` of false are real values, not absences. And
 as with scenes, a partial update cannot *empty* a field, because empty and
-absent look identical on the wire:
+absent look identical on the wire — see [Clearing a field](#clearing-a-field):
 
 ```go
 err := c.ClearPerformerFields(ctx, id, "birthdate", "alias_list")
