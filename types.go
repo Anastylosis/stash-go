@@ -157,9 +157,10 @@ type Tag struct {
 // Performer attached to a scene.
 // Performer as returned by the performer queries.
 //
-// A performer reached through a scene carries only ID and Name: the shared
-// scene selection asks for nothing more, because a page of scenes would
-// otherwise drag a full performer record along for every credit.
+// A performer reached through a scene carries only ID, Name and Gender: the
+// shared scene selection asks for nothing more, because a page of scenes would
+// otherwise drag a full performer record along for every credit. Gender is
+// there so a rule can skip credits without a lookup each.
 // [Client.FindPerformerByID] and [Client.FindPerformers] fill the rest in.
 type Performer struct {
 	ID             string `json:"id"`

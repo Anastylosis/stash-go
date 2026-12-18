@@ -44,7 +44,7 @@ const SceneFields = `
     fingerprints { type value }
   }
   tags { id name }
-  performers { id name }
+  performers { id name gender }
   studio { id name }
   stash_ids { endpoint stash_id }
   galleries { id title }

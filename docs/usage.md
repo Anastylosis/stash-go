@@ -1080,10 +1080,11 @@ list, count, err := c.FindPerformers(ctx,
     stash.PerformerFilter{Gender: "FEMALE", HasScenes: &no}, 1, 100)
 ```
 
-A performer reached through a scene carries only `ID` and `Name` — the shared
-scene selection asks for nothing more, because a page of scenes would
-otherwise drag a full record along for every credit. These two fill the rest
-in.
+A performer reached through a scene carries only `ID`, `Name` and `Gender` —
+the shared scene selection asks for nothing more, because a page of scenes
+would otherwise drag a full record along for every credit. Gender is there so
+that a rule leaving some credits out can be applied to a page of scenes
+without a lookup per performer. These two fill the rest in.
 
 `AllPerformers` is Stash's `allPerformers`: every performer in one response,
 unpaged. It is for a small library; on thousands of performers the response can

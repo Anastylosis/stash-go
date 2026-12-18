@@ -722,3 +722,9 @@ func TestClearSceneFieldsSendsNullForStudioAndRating(t *testing.T) {
 		t.Errorf("input = %s, want %s", b, want)
 	}
 }
+
+func TestSceneSelectionAsksForPerformerGender(t *testing.T) {
+	if !strings.Contains(SceneFields, "performers { id name gender }") {
+		t.Error("SceneFields no longer asks for each performer's gender")
+	}
+}
