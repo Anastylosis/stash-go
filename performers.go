@@ -239,6 +239,10 @@ type PerformerFilter struct {
 	// HasScenes selects performers with at least one scene (true) or none
 	// (false). Performers with none are usually leftovers.
 	HasScenes *bool
+
+	// Criteria is merged into the criteria last, overriding a typed field on
+	// the same key: any criterion of Stash's PerformerFilterType, in its own notation.
+	Criteria map[string]any
 }
 
 func (f PerformerFilter) criteria() map[string]any {
@@ -271,6 +275,7 @@ func (f PerformerFilter) criteria() map[string]any {
 		}
 		out["scene_count"] = map[string]any{"value": 0, "modifier": modifier}
 	}
+	mergeCriteria(out, f.Criteria)
 	return out
 }
 

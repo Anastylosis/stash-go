@@ -150,6 +150,10 @@ type StudioFilter struct {
 	// AliasContains matches anywhere in any alias, case-insensitively. Set
 	// with NameContains, both must match; search twice for either.
 	AliasContains string
+
+	// Criteria is merged into the criteria last, overriding a typed field on
+	// the same key: any criterion of Stash's StudioFilterType, in its own notation.
+	Criteria map[string]any
 }
 
 func (f StudioFilter) criteria() map[string]any {
@@ -160,6 +164,7 @@ func (f StudioFilter) criteria() map[string]any {
 	if f.AliasContains != "" {
 		out["aliases"] = map[string]any{"value": f.AliasContains, "modifier": "INCLUDES"}
 	}
+	mergeCriteria(out, f.Criteria)
 	return out
 }
 

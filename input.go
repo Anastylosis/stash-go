@@ -70,3 +70,9 @@ func (u CustomFieldsUpdate) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(m)
 }
+
+func mergeCriteria(out, extra map[string]any) {
+	for k, v := range extra {
+		out[k] = v
+	}
+}

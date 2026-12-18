@@ -348,4 +348,8 @@ type SceneFilter struct {
 	// Remember the newest updated_at seen and pass it next time to mirror
 	// a library incrementally.
 	UpdatedAfter string `json:"-"`
+
+	// Criteria is merged into the criteria last, overriding a typed field on
+	// the same key: any criterion of Stash's SceneFilterType, in its own notation.
+	Criteria map[string]any `json:"-"`
 }

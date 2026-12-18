@@ -287,3 +287,57 @@ func TestFindSavedFilterByIDMissingIsNotAnError(t *testing.T) {
 		t.Error("no id: want an error")
 	}
 }
+
+// Criteria reaches every criterion the typed fields do not, and wins over a
+// typed field on the same key.
+func TestEveryFilterPassesCriteriaThrough(t *testing.T) {
+	ctx := context.Background()
+	organized := true
+	for _, c := range []struct {
+		name, variable string
+		run            func(*Client) error
+		want           string
+	}{
+		{"scenes", "scene_filter", func(cl *Client) error {
+			_, _, err := cl.FindScenes(ctx, SceneFilter{Organized: &organized, Criteria: map[string]any{
+				"organized":       false,
+				"production_date": map[string]any{"value": "2020-01-01", "modifier": "GREATER_THAN"},
+			}}, 1, 10)
+			return err
+		}, `{"organized":false,"production_date":{"modifier":"GREATER_THAN","value":"2020-01-01"}}`},
+		{"performers", "performer_filter", func(cl *Client) error {
+			_, _, err := cl.FindPerformers(ctx, PerformerFilter{Criteria: map[string]any{"penis_length": map[string]any{"value": 10, "modifier": "GREATER_THAN"}}}, 1, 10)
+			return err
+		}, `{"penis_length":{"modifier":"GREATER_THAN","value":10}}`},
+		{"studios", "studio_filter", func(cl *Client) error {
+			_, _, err := cl.FindStudios(ctx, StudioFilter{Criteria: map[string]any{"organized": true}}, 1, 10)
+			return err
+		}, `{"organized":true}`},
+		{"tags", "tag_filter", func(cl *Client) error {
+			_, _, err := cl.FindTags(ctx, TagFilter{Criteria: map[string]any{"scene_count": map[string]any{"value": 5, "modifier": "GREATER_THAN", "depth": -1}}}, 1, 10)
+			return err
+		}, `{"scene_count":{"depth":-1,"modifier":"GREATER_THAN","value":5}}`},
+		{"files", "file_filter", func(cl *Client) error {
+			_, _, err := cl.FindFiles(ctx, FileFilter{Criteria: map[string]any{"duplicated": map[string]any{"phash": true}}}, 1, 10)
+			return err
+		}, `{"duplicated":{"phash":true}}`},
+		{"folders", "folder_filter", func(cl *Client) error {
+			_, _, err := cl.FindFolders(ctx, FolderFilter{Criteria: map[string]any{"basename": map[string]any{"value": "x", "modifier": "EQUALS"}}}, 1, 10)
+			return err
+		}, `{"basename":{"modifier":"EQUALS","value":"x"}}`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			capt := &capture{}
+			srv := httptest.NewServer(capt.handler(`{"data":{}}`))
+			defer srv.Close()
+			_ = c.run(NewClient(srv.URL))
+			if len(capt.reqs) != 1 {
+				t.Fatalf("sent %d requests", len(capt.reqs))
+			}
+			b, _ := json.Marshal(capt.reqs[0].Variables[c.variable])
+			if string(b) != c.want {
+				t.Errorf("%s = %s, want %s", c.variable, b, c.want)
+			}
+		})
+	}
+}

@@ -8,7 +8,7 @@ The import path ends in `stash-go`; the package is `stash`.
 
 **Connecting** · [the client](#connecting) · [inside a plugin](#inside-a-stash-plugin) · [your HTTP client](#bring-your-own-http-client)
 
-**Scenes** · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
+**Scenes** · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [any criterion](#any-other-criterion) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
 
 **People and places** · [tags, performers, studios](#tags-performers-and-studios) · [performer details](#performers-and-where-their-details-come-from) · [reading and changing](#reading-changing-and-removing-them) · [deleting and merging](#deleting-and-merging) · [find by stash id](#find-by-stash-id-not-by-name) · [studios and tags](#studios-and-tags)
 
@@ -219,6 +219,32 @@ scenes, _, err := c.FindScenes(ctx, stash.SceneFilter{
 `group`. The resolution fields compare the video's smaller side with one of
 Stash's bands (`STANDARD` is 480p, `FULL_HD` 1080p, `FOUR_K` 2160p);
 `ResolutionBelow` and `ResolutionAbove` mean wholly outside the band.
+
+### Any other criterion
+
+The typed fields cover the common questions. Every other criterion Stash has
+goes in `Criteria`, in Stash's own notation (the `SceneFilterType`,
+`PerformerFilterType`, … input types of its schema). It exists on
+`SceneFilter`, `PerformerFilter`, `StudioFilter`, `TagFilter`, `FileFilter` and
+`FolderFilter`:
+
+```go
+scenes, _, err := c.FindScenes(ctx, stash.SceneFilter{
+    StudioName: "Example",
+    Criteria: map[string]any{
+        "production_date": map[string]any{"value": "2020-01-01", "modifier": "GREATER_THAN"},
+        "interactive":     true,
+    },
+}, 1, 100)
+
+tags, _, err := c.FindTags(ctx, stash.TagFilter{Criteria: map[string]any{
+    "scene_count": map[string]any{"value": 5, "modifier": "GREATER_THAN", "depth": -1},
+}}, 1, 50)
+```
+
+`Criteria` is merged last, so a key there replaces the same key a typed field
+produced. Because it is part of the scene filter, it also goes into saved
+filters made from one.
 
 ### Scenes with more than one file
 

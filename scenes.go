@@ -312,6 +312,7 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 		sceneFilter["file_count"] = map[string]any{"value": 1, "modifier": modifier}
 	}
 
+	mergeCriteria(sceneFilter, filter.Criteria)
 	return sceneFilter, nil
 }
 

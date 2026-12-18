@@ -49,6 +49,10 @@ type FileFilter struct {
 	// (false) — the second is how files a scan found but nothing uses are
 	// listed.
 	HasScenes *bool
+
+	// Criteria is merged into the criteria last, overriding a typed field on
+	// the same key: any criterion of Stash's FileFilterType, in its own notation.
+	Criteria map[string]any
 }
 
 func (f FileFilter) criteria() map[string]any {
@@ -69,6 +73,7 @@ func (f FileFilter) criteria() map[string]any {
 		}
 		out["scene_count"] = map[string]any{"value": 0, "modifier": modifier}
 	}
+	mergeCriteria(out, f.Criteria)
 	return out
 }
 
@@ -83,6 +88,10 @@ type FolderFilter struct {
 	// anywhere beneath them when Recursive is set.
 	ParentFolderIDs []string
 	Recursive       bool
+
+	// Criteria is merged into the criteria last, overriding a typed field on
+	// the same key: any criterion of Stash's FolderFilterType, in its own notation.
+	Criteria map[string]any
 }
 
 func (f FolderFilter) criteria() map[string]any {
@@ -96,6 +105,7 @@ func (f FolderFilter) criteria() map[string]any {
 	if len(f.ParentFolderIDs) > 0 {
 		out["parent_folder"] = parentFolderCriterion(f.ParentFolderIDs, f.Recursive)
 	}
+	mergeCriteria(out, f.Criteria)
 	return out
 }
 
