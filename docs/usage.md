@@ -642,7 +642,7 @@ similarity.
 Similarity is the other call:
 
 ```go
-groups, err := c.FindDuplicateScenes(ctx, 4, 1.0)
+groups, err := c.FindDuplicateScenes(ctx, 4, 1.0, nil)
 ```
 
 The server groups scenes by perceptual hash and hands back each group whole.
@@ -656,6 +656,10 @@ half of the test — phashes collide across unrelated videos often enough to
 matter, but a collision that also agrees on length rarely does. Leave it out
 and nothing fails; you simply get a much noisier answer. Pass a negative value
 to mean it deliberately.
+
+The last argument narrows the search to the scenes a `SceneFilter`
+selects (see [Filtering](#filtering)) — one studio, say, or only unorganized scenes; `nil` searches the
+whole library.
 
 When the question is about paths rather than hashes:
 

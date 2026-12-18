@@ -82,3 +82,4 @@ short.
 - [docs/usage.md](docs/usage.md) — the API and how to use it
 - [docs/design.md](docs/design.md) — why the client is shaped this way
 - [docs/testing.md](docs/testing.md) — how the tests check requests against Stash's schema
+- [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md) — what a v0.11 caller changes for v1

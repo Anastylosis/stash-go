@@ -701,7 +701,7 @@ func TestLiveFindDuplicateScenes(t *testing.T) {
 
 	// distance 0 with a tight duration window is the cheapest form of the
 	// query and the least likely to return anything surprising.
-	groups, err := c.FindDuplicateScenes(context.Background(), 0, 1)
+	groups, err := c.FindDuplicateScenes(context.Background(), 0, 1, nil)
 	if err != nil {
 		t.Fatalf("FindDuplicateScenes: %v", err)
 	}

@@ -552,12 +552,22 @@ func (c *Client) ClearSceneFields(ctx context.Context, id string, fields ...stri
 // full selection set — on a large library that is megabytes. There is no
 // paged form of this query: Stash computes the grouping in one pass and has
 // nowhere to hold it between calls.
-func (c *Client) FindDuplicateScenes(ctx context.Context, distance int, durationDiff float64) ([][]Scene, error) {
+//
+// filter limits the search to the scenes it selects; nil searches the library.
+func (c *Client) FindDuplicateScenes(ctx context.Context, distance int, durationDiff float64, filter *SceneFilter) ([][]Scene, error) {
+	vars := map[string]any{"distance": distance, "duration_diff": durationDiff}
+	if filter != nil {
+		criteria, err := c.SceneFilterCriteria(ctx, *filter)
+		if err != nil {
+			return nil, fmt.Errorf("stash: finding duplicate scenes: %w", err)
+		}
+		vars["scene_filter"] = criteria
+	}
 	data, err := c.do(ctx, graphqlRequest{
-		Query: `query($distance: Int, $duration_diff: Float) {
-			findDuplicateScenes(distance: $distance, duration_diff: $duration_diff) {` +
+		Query: `query($distance: Int, $duration_diff: Float, $scene_filter: SceneFilterType) {
+			findDuplicateScenes(distance: $distance, duration_diff: $duration_diff, scene_filter: $scene_filter) {` +
 			SceneFields + ` } }`,
-		Variables: map[string]any{"distance": distance, "duration_diff": durationDiff},
+		Variables: vars,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("stash: finding duplicate scenes: %w", err)

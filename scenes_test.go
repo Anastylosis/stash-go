@@ -530,7 +530,7 @@ func TestFindDuplicateScenesGroupsScenes(t *testing.T) {
 	]}}`))
 	defer srv.Close()
 
-	groups, err := NewClient(srv.URL).FindDuplicateScenes(context.Background(), 4, 1.0)
+	groups, err := NewClient(srv.URL).FindDuplicateScenes(context.Background(), 4, 1.0, nil)
 	if err != nil {
 		t.Fatalf("FindDuplicateScenes: %v", err)
 	}
@@ -558,9 +558,27 @@ func TestFindDuplicateScenesGroupsScenes(t *testing.T) {
 	}
 }
 
+func TestFindDuplicateScenesWithinAFilter(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"findDuplicateScenes":[]}}`))
+	defer srv.Close()
+
+	organized := false
+	if _, err := NewClient(srv.URL).FindDuplicateScenes(context.Background(), 4, 1, &SceneFilter{Organized: &organized}); err != nil {
+		t.Fatalf("FindDuplicateScenes: %v", err)
+	}
+	b, _ := json.Marshal(capt.reqs[0].Variables["scene_filter"])
+	if string(b) != `{"organized":false}` {
+		t.Errorf("scene_filter = %s", b)
+	}
+	if _, ok := capt.reqs[0].Variables["scene_filter"]; !ok {
+		t.Error("no scene_filter sent")
+	}
+}
+
 func TestFindDuplicateScenesEmptyLibrary(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findDuplicateScenes":[]}}`))
-	groups, err := c.FindDuplicateScenes(context.Background(), 0, 0)
+	groups, err := c.FindDuplicateScenes(context.Background(), 0, 0, nil)
 	if err != nil {
 		t.Fatalf("FindDuplicateScenes: %v", err)
 	}
