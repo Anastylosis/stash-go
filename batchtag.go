@@ -77,6 +77,7 @@ func (c *Client) StashBoxBatchTag(ctx context.Context, target BatchTagTarget, op
 	input := map[string]any{
 		"stash_box_endpoint": opts.Endpoint,
 		"refresh":            opts.Refresh,
+		"createParent":       opts.CreateParent,
 	}
 	if len(opts.IDs) > 0 {
 		input["ids"] = opts.IDs
@@ -86,9 +87,6 @@ func (c *Client) StashBoxBatchTag(ctx context.Context, target BatchTagTarget, op
 	}
 	if len(opts.ExcludeFields) > 0 {
 		input["exclude_fields"] = opts.ExcludeFields
-	}
-	if opts.CreateParent {
-		input["createParent"] = true
 	}
 
 	data, err := c.do(ctx, graphqlRequest{
