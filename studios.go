@@ -12,17 +12,20 @@ import (
 // [Performer] does: the shared scene selection asks for no more, because a
 // page of scenes should not drag a full record along for each one.
 type Studio struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	URLs         []string  `json:"urls"`
-	Details      string    `json:"details"`
-	Aliases      []string  `json:"aliases"`
-	Rating100    *int      `json:"rating100"`
-	Favorite     bool      `json:"favorite"`
-	ImagePath    string    `json:"image_path"`
-	SceneCount   int       `json:"scene_count"`
-	StashIDs     []StashID `json:"stash_ids"`
-	ParentStudio *Studio   `json:"parent_studio"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	URLs       []string `json:"urls"`
+	Details    string   `json:"details"`
+	Aliases    []string `json:"aliases"`
+	Rating100  *int     `json:"rating100"`
+	Favorite   bool     `json:"favorite"`
+	ImagePath  string   `json:"image_path"`
+	SceneCount int      `json:"scene_count"`
+	// OCounter (scenes and images) and SceneMarkerCount count this studio alone, not its children.
+	OCounter         int       `json:"o_counter"`
+	SceneMarkerCount int       `json:"scene_marker_count"`
+	StashIDs         []StashID `json:"stash_ids"`
+	ParentStudio     *Studio   `json:"parent_studio"`
 }
 
 // StudioFields is the selection the studio queries use. Exported for the same
@@ -33,6 +36,7 @@ type Studio struct {
 // it. parent_studio is one level deep for the same reason.
 const StudioFields = `
 	id name urls details aliases rating100 favorite image_path scene_count
+	o_counter scene_marker_count
 	stash_ids { endpoint stash_id }
 	parent_studio { id name }`
 
@@ -47,6 +51,9 @@ type StudioInput struct {
 
 	Details  string
 	ParentID string
+	// ChildIDs replaces the children: listed studios move under this one, and a
+	// current child left out loses its parent.
+	ChildIDs []string
 	Aliases  []string
 	URLs     []string
 	TagIDs   []string
@@ -77,6 +84,9 @@ func (s StudioInput) fields() map[string]any {
 	}
 	if len(s.URLs) > 0 {
 		in["urls"] = s.URLs
+	}
+	if len(s.ChildIDs) > 0 {
+		in["child_ids"] = s.ChildIDs
 	}
 	if len(s.TagIDs) > 0 {
 		in["tag_ids"] = s.TagIDs

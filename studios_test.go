@@ -11,6 +11,7 @@ import (
 func TestFindStudioByIDDecodes(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findStudio":{
 		"id":"3","name":"Example Studio","details":"A studio.","scene_count":42,
+		"o_counter":7,"scene_marker_count":5,
 		"urls":["https://example.test"],"aliases":["Example"],
 		"stash_ids":[{"endpoint":"https://example.test/graphql","stash_id":"abc"}],
 		"parent_studio":{"id":"1","name":"Parent"}}}}`))
@@ -19,7 +20,7 @@ func TestFindStudioByIDDecodes(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("FindStudioByID: %v, found=%v", err, found)
 	}
-	if s.SceneCount != 42 || s.ParentStudio == nil || s.ParentStudio.Name != "Parent" {
+	if s.SceneCount != 42 || s.OCounter != 7 || s.SceneMarkerCount != 5 || s.ParentStudio == nil || s.ParentStudio.Name != "Parent" {
 		t.Errorf("studio = %+v", s)
 	}
 	if len(s.StashIDs) != 1 {
@@ -51,6 +52,21 @@ func TestUpdateStudioSendsOnlyWhatIsSet(t *testing.T) {
 	_ = json.Unmarshal(b, &in)
 	if len(in) != 2 || in["id"] != "3" || in["details"] != "Only this." {
 		t.Errorf("input = %v", in)
+	}
+}
+
+func TestUpdateStudioSendsChildIDs(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"studioUpdate":{"id":"3"}}}`))
+	defer srv.Close()
+
+	if err := NewClient(srv.URL).UpdateStudio(context.Background(),
+		StudioInput{ID: "3", ChildIDs: []string{"4", "5"}}); err != nil {
+		t.Fatalf("UpdateStudio: %v", err)
+	}
+	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
+	if string(b) != `{"child_ids":["4","5"],"id":"3"}` {
+		t.Errorf("input = %s", b)
 	}
 }
 
