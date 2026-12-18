@@ -723,6 +723,100 @@ func TestClearSceneFieldsSendsNullForStudioAndRating(t *testing.T) {
 	}
 }
 
+func TestSceneFilterStashIDEndpoint(t *testing.T) {
+	_, c := server(t, reply(`{"data":{}}`))
+	ctx := context.Background()
+	no := false
+
+	got, err := c.SceneFilterCriteria(ctx, SceneFilter{HasStashID: &no, StashIDEndpoint: "https://box.test/graphql"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	crit := got["stash_id_endpoint"].(map[string]any)
+	if crit["modifier"] != "IS_NULL" || crit["endpoint"] != "https://box.test/graphql" {
+		t.Errorf("stash_id_endpoint = %v", crit)
+	}
+
+	got, _ = c.SceneFilterCriteria(ctx, SceneFilter{StashIDEndpoint: "https://box.test/graphql"})
+	if _, ok := got["stash_id_endpoint"]; ok {
+		t.Errorf("an endpoint without HasStashID sent %v", got)
+	}
+
+	if _, err := c.SceneFilterCriteria(ctx, SceneFilter{HasStashID: &no, StashIDEndpoint: "x' OR '1'='1"}); !errors.Is(err, errQuoteInEndpoint) {
+		t.Errorf("quoted endpoint: err = %v", err)
+	}
+}
+
+func TestSceneFilterTitleAndMissing(t *testing.T) {
+	_, c := server(t, reply(`{"data":{}}`))
+	got, err := c.SceneFilterCriteria(context.Background(), SceneFilter{TitleContains: "beach", Missing: "date"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if title := got["title"].(map[string]any); title["value"] != "beach" || title["modifier"] != "INCLUDES" {
+		t.Errorf("title = %v", title)
+	}
+	if got["is_missing"] != "date" {
+		t.Errorf("is_missing = %v", got["is_missing"])
+	}
+}
+
+func TestSceneFilterResolution(t *testing.T) {
+	_, c := server(t, reply(`{"data":{}}`))
+	ctx := context.Background()
+	for _, tc := range []struct {
+		filter   SceneFilter
+		modifier string
+	}{
+		{SceneFilter{Resolution: "FULL_HD"}, "EQUALS"},
+		{SceneFilter{ResolutionBelow: "FULL_HD"}, "LESS_THAN"},
+		{SceneFilter{ResolutionAbove: "FULL_HD"}, "GREATER_THAN"},
+	} {
+		got, err := c.SceneFilterCriteria(ctx, tc.filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		crit := got["resolution"].(map[string]any)
+		if crit["value"] != "FULL_HD" || crit["modifier"] != tc.modifier {
+			t.Errorf("%+v: resolution = %v", tc.filter, crit)
+		}
+	}
+	if _, err := c.SceneFilterCriteria(ctx, SceneFilter{Resolution: "FULL_HD", ResolutionBelow: "FOUR_K"}); !errors.Is(err, errTwoResolutions) {
+		t.Errorf("two resolutions: err = %v", err)
+	}
+}
+
+// The bounds are inclusive, and Stash's one-sided comparisons are strict, so
+// a lone bound has to move by one second.
+func TestSceneFilterDuration(t *testing.T) {
+	_, c := server(t, reply(`{"data":{}}`))
+	ctx := context.Background()
+	for _, tc := range []struct {
+		filter SceneFilter
+		want   map[string]any
+	}{
+		{SceneFilter{DurationMin: 600}, map[string]any{"value": 599, "modifier": "GREATER_THAN"}},
+		{SceneFilter{DurationMax: 600}, map[string]any{"value": 601, "modifier": "LESS_THAN"}},
+		{SceneFilter{DurationMin: 300, DurationMax: 600}, map[string]any{"value": 300, "value2": 600, "modifier": "BETWEEN"}},
+	} {
+		got, err := c.SceneFilterCriteria(ctx, tc.filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		crit := got["duration"].(map[string]any)
+		for k, v := range tc.want {
+			if crit[k] != v {
+				t.Errorf("%+v: duration = %v, want %v", tc.filter, crit, tc.want)
+				break
+			}
+		}
+	}
+	got, _ := c.SceneFilterCriteria(ctx, SceneFilter{})
+	if _, ok := got["duration"]; ok {
+		t.Errorf("an empty filter sent duration %v", got["duration"])
+	}
+}
+
 func TestSceneSelectionAsksForPerformerGender(t *testing.T) {
 	if !strings.Contains(SceneFields, "performers { id name gender }") {
 		t.Error("SceneFields no longer asks for each performer's gender")

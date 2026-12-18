@@ -263,6 +263,29 @@ type SceneFilter struct {
 	// stash-box metadata. Nil means "either".
 	HasStashID *bool `json:"-"`
 
+	// StashIDEndpoint narrows HasStashID to one stash-box. Ignored without
+	// HasStashID.
+	StashIDEndpoint string `json:"-"`
+
+	// TitleContains matches anywhere in the title, case-insensitively.
+	TitleContains string `json:"-"`
+
+	// Missing is one of Stash's is_missing names: "date", "studio",
+	// "stash_id", "phash" and so on.
+	Missing string `json:"-"`
+
+	// Resolution, ResolutionBelow and ResolutionAbove compare against one of
+	// Stash's bands ("STANDARD", "FULL_HD", "FOUR_K" …): inside it, wholly
+	// below or wholly above. Stash takes one, so set at most one.
+	Resolution      string `json:"-"`
+	ResolutionBelow string `json:"-"`
+	ResolutionAbove string `json:"-"`
+
+	// DurationMin and DurationMax bound the length in whole seconds,
+	// inclusive at both ends. Zero means unbounded.
+	DurationMin int `json:"-"`
+	DurationMax int `json:"-"`
+
 	// PathContains matches scenes whose file path contains this substring.
 	PathContains string `json:"-"`
 

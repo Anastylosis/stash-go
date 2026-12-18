@@ -186,6 +186,29 @@ no := false
 scenes, _, err := c.FindScenes(ctx, stash.SceneFilter{HasStashID: &no}, 1, 100)
 ```
 
+`StashIDEndpoint` narrows that to one stash-box, so `false` means "nothing from
+this box", whatever other boxes have said. It does nothing without
+`HasStashID`. Stash splices the endpoint into its SQL unquoted, so an endpoint
+containing `'` is refused.
+
+The rest of the scene filter:
+
+```go
+scenes, _, err := c.FindScenes(ctx, stash.SceneFilter{
+    TitleContains:   "beach",
+    Missing:         "date",      // Stash's is_missing names
+    ResolutionBelow: "FULL_HD",   // or Resolution, ResolutionAbove: one of the three
+    DurationMin:     300,         // whole seconds, inclusive
+    DurationMax:     3600,
+}, 1, 100)
+```
+
+`Missing` takes one of `title`, `code`, `details`, `director`, `date`, `url`,
+`studio`, `performers`, `tags`, `stash_id`, `phash`, `cover`, `galleries` or
+`group`. The resolution fields compare the video's smaller side with one of
+Stash's bands (`STANDARD` is 480p, `FULL_HD` 1080p, `FOUR_K` 2160p);
+`ResolutionBelow` and `ResolutionAbove` mean wholly outside the band.
+
 ### Scenes with more than one file
 
 ```go

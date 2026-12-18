@@ -45,7 +45,10 @@ var (
 	// errTwoTagFilters is the one filter combination Stash cannot express:
 	// it takes a single tags criterion, so asking for both directions would
 	// silently keep only one.
-	errTwoTagFilters = errors.New("stash: TagNames and ExcludeTagNames cannot both be set")
+	errTwoTagFilters  = errors.New("stash: TagNames and ExcludeTagNames cannot both be set")
+	errTwoResolutions = errors.New("stash: only one of Resolution, ResolutionBelow and ResolutionAbove can be set")
+	// Stash splices the endpoint into its SQL unescaped.
+	errQuoteInEndpoint = errors.New("stash: a stash-box endpoint cannot contain a single quote")
 )
 
 // GraphQLError is one entry from a GraphQL `errors` array.

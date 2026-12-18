@@ -110,7 +110,53 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 		if *filter.HasStashID {
 			modifier = "NOT_NULL"
 		}
-		sceneFilter["stash_id_endpoint"] = map[string]any{"modifier": modifier}
+		criterion := map[string]any{"modifier": modifier}
+		if filter.StashIDEndpoint != "" {
+			if strings.Contains(filter.StashIDEndpoint, "'") {
+				return nil, errQuoteInEndpoint
+			}
+			criterion["endpoint"] = filter.StashIDEndpoint
+		}
+		sceneFilter["stash_id_endpoint"] = criterion
+	}
+
+	if filter.TitleContains != "" {
+		sceneFilter["title"] = map[string]any{"value": filter.TitleContains, "modifier": "INCLUDES"}
+	}
+
+	if filter.Missing != "" {
+		sceneFilter["is_missing"] = filter.Missing
+	}
+
+	var resolutions []map[string]any
+	for _, r := range []struct{ value, modifier string }{
+		{filter.Resolution, "EQUALS"},
+		{filter.ResolutionBelow, "LESS_THAN"},
+		{filter.ResolutionAbove, "GREATER_THAN"},
+	} {
+		if r.value != "" {
+			resolutions = append(resolutions, map[string]any{"value": r.value, "modifier": r.modifier})
+		}
+	}
+	switch len(resolutions) {
+	case 0:
+	case 1:
+		sceneFilter["resolution"] = resolutions[0]
+	default:
+		return nil, errTwoResolutions
+	}
+
+	// Stash compares whole seconds with BETWEEN, which is inclusive; the
+	// one-sided forms are strict, hence the off-by-one.
+	switch {
+	case filter.DurationMin > 0 && filter.DurationMax > 0:
+		sceneFilter["duration"] = map[string]any{
+			"value": filter.DurationMin, "value2": filter.DurationMax, "modifier": "BETWEEN",
+		}
+	case filter.DurationMin > 0:
+		sceneFilter["duration"] = map[string]any{"value": filter.DurationMin - 1, "modifier": "GREATER_THAN"}
+	case filter.DurationMax > 0:
+		sceneFilter["duration"] = map[string]any{"value": filter.DurationMax + 1, "modifier": "LESS_THAN"}
 	}
 
 	if filter.PerformerName != "" {
