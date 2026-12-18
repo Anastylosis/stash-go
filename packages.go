@@ -164,8 +164,12 @@ func (c *Client) packageJob(ctx context.Context, mutation string, t PackageType,
 			return "", fmt.Errorf("stash: %s: package spec needs both an id and a sourceURL, got %+v", mutation, s)
 		}
 	}
+	list := "[PackageSpecInput!]!"
+	if mutation == "updatePackages" {
+		list = "[PackageSpecInput!]"
+	}
 	data, err := c.do(ctx, graphqlRequest{
-		Query: `mutation($type: PackageType!, $packages: [PackageSpecInput!]!) { ` +
+		Query: `mutation($type: PackageType!, $packages: ` + list + `) { ` +
 			mutation + `(type: $type, packages: $packages) }`,
 		Variables: map[string]any{"type": string(t), "packages": specs},
 	})
