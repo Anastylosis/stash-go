@@ -8,33 +8,15 @@ import (
 	"strings"
 )
 
-// MergeOptions says what a merge carries across besides the files.
-//
-// Both default to false, which is Stash's own default and discards the
-// sources' watch history. A deduplicating tool usually wants both: the copy
-// being kept is the same content, so the times it was watched belong to it.
+// MergeOptions says what a merge carries across besides the files. Both default
+// to false, as in Stash, which discards the sources' watch history.
 type MergeOptions struct {
-	// PlayHistory folds the sources' play timestamps into the
-	// destination's.
 	PlayHistory bool
-	// OHistory folds the sources' o timestamps into the destination's.
-	OHistory bool
+	OHistory    bool
 }
 
-// MergeScenes folds the source scenes into the destination and deletes them,
-// moving their files across.
-//
-// The destination keeps its own metadata; values is applied to it as part of
-// the merge, which is where a source's better title or date goes — afterwards
-// the sources are gone and there is nothing left to copy from. Stash does not
-// union metadata by itself, so values is the whole of what survives from a
-// source: compute it before calling.
-//
-// This deletes database records, not files on disk: the sources' files are
-// reattached to the destination. Deleting a file is [Client.DeleteScene] with
-// DeleteFile set, or [Client.DeleteFiles].
-//
-// Not reversible.
+// MergeScenes folds the sources into the destination, moving their files, and
+// deletes them; values is applied to the destination. Not reversible.
 func (c *Client) MergeScenes(ctx context.Context, destinationID string, sourceIDs []string, values *SceneUpdate, opts MergeOptions) error {
 	if destinationID == "" {
 		return fmt.Errorf("stash: merging scenes: no destination")
@@ -70,24 +52,14 @@ func (c *Client) MergeScenes(ctx context.Context, destinationID string, sourceID
 	return nil
 }
 
-// DeleteOptions says how far a scene deletion reaches.
-//
-// Every field defaults to false, which removes only the scene record and
-// leaves the video where it is. That is the recoverable choice: a scan finds
-// the file again. The others are not.
+// DeleteOptions says how far a scene deletion reaches. The zero value removes
+// only the scene record.
 type DeleteOptions struct {
-	// DeleteFile removes the video from disk. There is no undo, and Stash
-	// does not move it to a wastebasket.
+	// DeleteFile removes the video from disk, permanently.
 	DeleteFile bool
-	// DeleteGenerated removes the sprites, previews and covers Stash made
-	// for it. Those can be regenerated from the video, so this is only
-	// destructive alongside DeleteFile.
+	// DeleteGenerated removes the sprites, previews and covers made for it.
 	DeleteGenerated bool
-	// DestroyFileEntry removes the file's row as well as the scene's. Without
-	// it Stash remembers the file and will not re-add it on the next scan,
-	// which is what you want when deleting a duplicate whose video is still
-	// on disk under another scene — and what you do not want when the file
-	// is gone and you may restore it later.
+	// DestroyFileEntry forgets the file record too, so a rescan re-adds the file.
 	DestroyFileEntry bool
 }
 
@@ -100,9 +72,6 @@ func (o DeleteOptions) fields() map[string]any {
 }
 
 // DeleteScene removes one scene.
-//
-// With a zero [DeleteOptions] this removes the database record only and the
-// video stays on disk. Set DeleteFile and the video is deleted, permanently.
 func (c *Client) DeleteScene(ctx context.Context, id string, opts DeleteOptions) error {
 	if id == "" {
 		return fmt.Errorf("stash: deleting scene: no id")
@@ -119,8 +88,7 @@ func (c *Client) DeleteScene(ctx context.Context, id string, opts DeleteOptions)
 	return nil
 }
 
-// DeleteScenes removes several scenes in one request, on the same terms as
-// [Client.DeleteScene].
+// DeleteScenes removes several scenes in one request.
 func (c *Client) DeleteScenes(ctx context.Context, ids []string, opts DeleteOptions) error {
 	if len(ids) == 0 {
 		return nil
@@ -142,17 +110,8 @@ func (c *Client) DeleteScenes(ctx context.Context, ids []string, opts DeleteOpti
 	return nil
 }
 
-// SetPrimaryFile chooses which of a scene's files is the primary one — the
-// file Stash streams, and the one whose resolution and codec the scene
-// reports as its own.
-//
-// This is not [Client.AssignFile]: that moves a file between scenes, while
-// this reorders the files a scene already has. A scene left with several
-// files after a merge is the usual reason to call it, picking the best of
-// them before the rest are destroyed.
-//
-// The file must already belong to the scene; Stash rejects the update
-// otherwise.
+// SetPrimaryFile chooses which of a scene's files it streams and reports as its
+// own. The file must already belong to the scene.
 func (c *Client) SetPrimaryFile(ctx context.Context, sceneID, fileID string) error {
 	if sceneID == "" || fileID == "" {
 		return fmt.Errorf("stash: setting the primary file: a scene id and a file id are both required")
@@ -163,11 +122,7 @@ func (c *Client) SetPrimaryFile(ctx context.Context, sceneID, fileID string) err
 	return nil
 }
 
-// AssignFile attaches an existing file to a scene, moving it from whatever
-// scene held it.
-//
-// This is how a file that Stash matched to the wrong scene is put right
-// without deleting anything.
+// AssignFile moves an existing file to a scene.
 func (c *Client) AssignFile(ctx context.Context, sceneID, fileID string) error {
 	if sceneID == "" || fileID == "" {
 		return fmt.Errorf("stash: assigning a file: a scene id and a file id are both required")
@@ -184,22 +139,15 @@ func (c *Client) AssignFile(ctx context.Context, sceneID, fileID string) error {
 	return nil
 }
 
-// MoveTarget says where [Client.MoveFiles] should put them: a folder Stash
-// already knows by id, or a path, and optionally a new name.
-//
-// Renaming one file at a time is what Basename is for; moving several with a
-// Basename set would give them all the same name, so it is refused.
+// MoveTarget is where [Client.MoveFiles] puts files: a folder by id or a path,
+// and optionally a new name for a single file.
 type MoveTarget struct {
 	FolderID string
 	Folder   string
 	Basename string
 }
 
-// MoveFiles moves files on disk and updates Stash to match.
-//
-// This is a real move: the video changes place in the filesystem. Stash needs
-// the destination to be inside a configured library path, or it will refuse
-// rather than move a file somewhere it cannot see.
+// MoveFiles moves files on disk, inside a library path, and updates Stash.
 func (c *Client) MoveFiles(ctx context.Context, fileIDs []string, to MoveTarget) error {
 	if len(fileIDs) == 0 {
 		return nil
@@ -231,11 +179,6 @@ func (c *Client) MoveFiles(ctx context.Context, fileIDs []string, to MoveTarget)
 }
 
 // DeleteFiles deletes the files from disk and removes their records.
-//
-// Permanent, and it says so plainly because the name does not distinguish
-// itself from [Client.DestroyFiles]: this one is "delete these videos".
-// Stash offers both mutations and they are not synonyms — the other keeps
-// the file.
 func (c *Client) DeleteFiles(ctx context.Context, fileIDs ...string) error {
 	if len(fileIDs) == 0 {
 		return nil
@@ -250,16 +193,8 @@ func (c *Client) DeleteFiles(ctx context.Context, fileIDs ...string) error {
 	return nil
 }
 
-// DestroyFiles removes the files' records from the database and leaves the
-// videos on disk.
-//
-// This is the reversible one, and the name is the opposite way round from
-// what that suggests: Stash's own description is "deletes file entries from
-// the database without deleting the files from the filesystem". A later scan
-// finds the files again and re-adds them, so this un-does itself unless the
-// files are moved out of a library path first.
-//
-// [Client.DeleteFiles] is the one that deletes the video.
+// DestroyFiles removes the files' records and leaves them on disk; the next
+// scan re-adds them.
 func (c *Client) DestroyFiles(ctx context.Context, fileIDs ...string) error {
 	if len(fileIDs) == 0 {
 		return nil
@@ -274,17 +209,12 @@ func (c *Client) DestroyFiles(ctx context.Context, fileIDs ...string) error {
 	return nil
 }
 
-// FindSceneByHash finds the scene holding a file with this fingerprint.
-//
-// Exact, unlike matching on a title or a path: the hash names one file. Which
-// algorithm to pass depends on what the library has — "oshash" is computed on
-// every scan, "phash" only when generated.
+// FindSceneByHash finds the scene holding a file with this fingerprint
+// ("oshash", "md5" or "checksum").
 func (c *Client) FindSceneByHash(ctx context.Context, algorithm, hash string) (scene *Scene, found bool, err error) {
 	if algorithm == "" || hash == "" {
 		return nil, false, fmt.Errorf("stash: finding scene by hash: an algorithm and a hash are both required")
 	}
-	// The input names one field per algorithm rather than taking the name as
-	// a value, so the field is chosen here.
 	field := map[string]string{"oshash": "oshash", "checksum": "checksum", "md5": "checksum"}[algorithm]
 	if field == "" {
 		return nil, false, fmt.Errorf("stash: finding scene by hash: %q is not oshash or checksum", algorithm)
@@ -310,13 +240,8 @@ func (c *Client) FindSceneByHash(ctx context.Context, algorithm, hash string) (s
 	return result.FindSceneByHash, true, nil
 }
 
-// FindScenesByPathRegex finds scenes whose file path matches a regular
-// expression, one page at a time, and reports the total match count.
-//
-// The pattern is evaluated by the server, in Go's regexp syntax, against the
-// full path. This is the call for questions a filter cannot ask — "which
-// scenes still live under the old naming scheme" — where [SceneFilter]'s
-// PathContains only does a substring.
+// FindScenesByPathRegex finds scenes whose path matches a Go regular
+// expression, evaluated by the server.
 func (c *Client) FindScenesByPathRegex(ctx context.Context, pattern string, page, perPage int) ([]Scene, int, error) {
 	if pattern == "" {
 		return nil, 0, fmt.Errorf("stash: finding scenes by path: no pattern")
@@ -343,8 +268,7 @@ func (c *Client) FindScenesByPathRegex(ctx context.Context, pattern string, page
 	return result.Found.Scenes, result.Found.Count, nil
 }
 
-// FileFields is the selection set [File] decodes from, exported for the same
-// reason as [SceneFields].
+// FileFields is the selection set [File] decodes from.
 const FileFields = `
   id
   basename
@@ -363,11 +287,7 @@ const FileFields = `
     bit_rate
   }`
 
-// FindFileByPath looks up one file by its path on disk.
-//
-// The path must be exactly as Stash stored it, separators included — on a
-// Windows server that means backslashes. found is false when no such file is
-// known, which is not an error.
+// FindFileByPath looks up one file by its path exactly as Stash stored it.
 func (c *Client) FindFileByPath(ctx context.Context, path string) (file *File, found bool, err error) {
 	if path == "" {
 		return nil, false, fmt.Errorf("stash: finding file: no path")
@@ -375,8 +295,7 @@ func (c *Client) FindFileByPath(ctx context.Context, path string) (file *File, f
 	return c.findFile(ctx, "path", path)
 }
 
-// FindFile looks up one file by id. found is false when there is no such file,
-// which is not an error.
+// FindFile looks up one file by id.
 func (c *Client) FindFile(ctx context.Context, id string) (file *File, found bool, err error) {
 	if id == "" {
 		return nil, false, fmt.Errorf("stash: finding file: no id")
@@ -413,16 +332,8 @@ func (c *Client) findFile(ctx context.Context, by, value string) (*File, bool, e
 	return result.FindFile, true, nil
 }
 
-// isFileNotFound reports the errors findFile raises for a file that simply is
-// not there.
-//
-// Unlike findScene, findFile is declared non-null, so Stash cannot answer
-// "no such file" with a null and raises an error instead. A lookup by path says
-// "file not found"; one by id leaks the database's "no rows" instead. Matching
-// the message is the only way to tell that apart from a real failure, so both
-// are matched whole: anything else, including a differently worded not-found
-// from a future version, stays an error rather than being silently reported as
-// absent.
+// isFileNotFound recognises the two messages Stash uses for a missing file;
+// see docs/usage.md#files-directly.
 func isFileNotFound(err error) bool {
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) || len(apiErr.Errors) != 1 {
@@ -434,9 +345,6 @@ func isFileNotFound(err error) bool {
 }
 
 // SetFingerprints replaces a file's fingerprints.
-//
-// Replaces, not merges: a hash the file had and this call omits is dropped.
-// Read the file first and append if you mean to add one.
 func (c *Client) SetFingerprints(ctx context.Context, fileID string, fingerprints []Fingerprint) error {
 	if fileID == "" {
 		return fmt.Errorf("stash: setting fingerprints: no file id")
