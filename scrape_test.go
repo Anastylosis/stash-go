@@ -487,3 +487,23 @@ func TestScrapedSceneCarriesFingerprints(t *testing.T) {
 		t.Error("the query does not ask for fingerprints")
 	}
 }
+
+func TestScrapedPerformerInputFallsBackToCareerLength(t *testing.T) {
+	for _, c := range []struct{ length, start, end string }{
+		{"2010 - 2015", "2010", "2015"},
+		{"2010 -", "2010", ""},
+		{"2010 - Present", "2010", ""},
+		{"2010", "2010", ""},
+		{"", "", ""},
+		{"active", "", ""},
+	} {
+		in := ScrapedPerformer{CareerLength: c.length}.Input("")
+		if in.CareerStart != c.start || in.CareerEnd != c.end {
+			t.Errorf("%q gave %q..%q, want %q..%q", c.length, in.CareerStart, in.CareerEnd, c.start, c.end)
+		}
+	}
+	in := ScrapedPerformer{CareerLength: "1999 - 2001", CareerStart: "2000"}.Input("")
+	if in.CareerStart != "2000" || in.CareerEnd != "" {
+		t.Errorf("career_start did not win over career_length: %q..%q", in.CareerStart, in.CareerEnd)
+	}
+}

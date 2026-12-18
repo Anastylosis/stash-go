@@ -25,7 +25,8 @@ type PerformerInput struct {
 	Weight         int
 	Measurements   string
 	FakeTits       string
-	CareerLength   string
+	CareerStart    string
+	CareerEnd      string
 	Tattoos        string
 	Piercings      string
 	Aliases        []string
@@ -55,7 +56,8 @@ func (p PerformerInput) fields() map[string]any {
 		"hair_color":     p.HairColor,
 		"measurements":   p.Measurements,
 		"fake_tits":      p.FakeTits,
-		"career_length":  p.CareerLength,
+		"career_start":   p.CareerStart,
+		"career_end":     p.CareerEnd,
 		"tattoos":        p.Tattoos,
 		"piercings":      p.Piercings,
 		"details":        p.Details,
@@ -335,7 +337,8 @@ type PerformerUpdate struct {
 	Weight         *int
 	Measurements   *string
 	FakeTits       *string
-	CareerLength   *string
+	CareerStart    *string
+	CareerEnd      *string
 	Tattoos        *string
 	Piercings      *string
 	Details        *string
@@ -361,7 +364,7 @@ func (p PerformerUpdate) fields() map[string]any {
 		"birthdate": p.Birthdate, "death_date": p.DeathDate, "country": p.Country,
 		"ethnicity": p.Ethnicity, "eye_color": p.EyeColor, "hair_color": p.HairColor,
 		"measurements": p.Measurements, "fake_tits": p.FakeTits,
-		"career_length": p.CareerLength, "tattoos": p.Tattoos,
+		"career_start": p.CareerStart, "career_end": p.CareerEnd, "tattoos": p.Tattoos,
 		"piercings": p.Piercings, "details": p.Details, "image": p.Image,
 	} {
 		if v != nil {

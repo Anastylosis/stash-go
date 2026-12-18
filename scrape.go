@@ -75,9 +75,8 @@ type ScrapedPerformer struct {
 	// StoredID is set when Stash already has this performer, which saves
 	// creating a second one under a name that differs by punctuation.
 	StoredID string `json:"stored_id"`
-	// CareerStart and CareerEnd are years, as strings, and replace
-	// CareerLength, which Stash now marks deprecated. Only
-	// [Client.ScrapePerformerURL] asks for them.
+	// CareerStart and CareerEnd are years. Site scrapers may fill only the
+	// deprecated CareerLength ("2010 - 2015"); Input falls back to it.
 	CareerStart string `json:"career_start"`
 	CareerEnd   string `json:"career_end"`
 	// Tags are the tags the source gives the performer. Only
@@ -106,8 +105,8 @@ func (c *Client) ScrapePerformers(ctx context.Context, endpoint, query string) (
 			scrapeSinglePerformer(source: $source, input: $input) {
 				name disambiguation gender birthdate death_date country ethnicity
 				eye_color hair_color height weight measurements fake_tits
-				career_length tattoos piercings details urls aliases images
-				remote_site_id stored_id } }`,
+				career_length career_start career_end tattoos piercings details urls
+				aliases images remote_site_id stored_id } }`,
 		Variables: map[string]any{
 			"source": map[string]any{"stash_box_endpoint": endpoint},
 			"input":  map[string]any{"query": query},
@@ -526,12 +525,16 @@ func (p ScrapedPerformer) Input(endpoint string) PerformerInput {
 		Weight:         measure(p.Weight),
 		Measurements:   p.Measurements,
 		FakeTits:       p.FakeTits,
-		CareerLength:   p.CareerLength,
+		CareerStart:    p.CareerStart,
+		CareerEnd:      p.CareerEnd,
 		Tattoos:        p.Tattoos,
 		Piercings:      p.Piercings,
 		Details:        p.Details,
 		URLs:           p.URLs,
 		Aliases:        splitAliases(p.Aliases),
+	}
+	if in.CareerStart == "" && in.CareerEnd == "" {
+		in.CareerStart, in.CareerEnd = careerYears(p.CareerLength)
 	}
 	if len(p.Images) > 0 {
 		in.Image = p.Images[0]
@@ -540,6 +543,28 @@ func (p ScrapedPerformer) Input(endpoint string) PerformerInput {
 		in.StashIDs = []StashID{{Endpoint: endpoint, ID: p.RemoteSiteID}}
 	}
 	return in
+}
+
+// careerYears splits a career range the way Stash does: "2010 - 2015",
+// "2010 -", "2010 - present", "2010".
+func careerYears(s string) (start, end string) {
+	from, to, ranged := strings.Cut(strings.ToLower(s), "-")
+	if !ranged {
+		return year(from), ""
+	}
+	return year(from), year(strings.ReplaceAll(to, "present", ""))
+}
+
+func year(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) < 4 {
+		return ""
+	}
+	n, err := strconv.Atoi(s[:4])
+	if err != nil || n < 1900 || n > 2200 {
+		return ""
+	}
+	return s[:4]
 }
 
 // measure reads the leading number out of a scraped measurement. "167",

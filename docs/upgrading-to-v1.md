@@ -30,3 +30,21 @@ groups, err := c.FindDuplicateScenes(ctx, 4, 1.0, nil)
 
 Pass `nil` for the old behaviour (the whole library), or a `*SceneFilter` to
 search only the scenes it selects.
+
+### `CareerLength` is now `CareerStart` and `CareerEnd`
+
+Stash 0.32 deprecates `career_length` on performer input; stash-go no longer
+writes it.
+
+```go
+// v0.11
+stash.PerformerInput{Name: "A", CareerLength: "2010 - 2015"}
+stash.PerformerUpdate{ID: id, CareerLength: &length}
+// v1
+stash.PerformerInput{Name: "A", CareerStart: "2010", CareerEnd: "2015"}
+stash.PerformerUpdate{ID: id, CareerStart: &start, CareerEnd: &end}
+```
+
+`ScrapedPerformer.Input` fills them from the scraper's `career_start` and
+`career_end`, falling back to splitting `CareerLength` the way Stash does for
+scrapers that only send that. `ScrapedPerformer.CareerLength` is still read.

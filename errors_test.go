@@ -540,7 +540,7 @@ func TestInputBuildersCarryEveryFieldTheyAreGiven(t *testing.T) {
 		ID: "1", Name: ptr("n"), Disambiguation: ptr("d"), Gender: ptr("FEMALE"),
 		Birthdate: ptr("1990-01-01"), DeathDate: ptr("2020-01-01"), Country: ptr("US"),
 		Ethnicity: ptr("e"), EyeColor: ptr("green"), HairColor: ptr("red"),
-		Measurements: ptr("m"), FakeTits: ptr("f"), CareerLength: ptr("1999 -"),
+		Measurements: ptr("m"), FakeTits: ptr("f"), CareerStart: ptr("1999"), CareerEnd: ptr("2010"),
 		Tattoos: ptr("t"), Piercings: ptr("p"), Details: ptr("about"),
 		HeightCM: &rating, Weight: &rating, Rating100: &rating, Favorite: &favourite,
 		Aliases: []string{"a"}, URLs: []string{"u"}, TagIDs: []string{"3"},
@@ -549,7 +549,7 @@ func TestInputBuildersCarryEveryFieldTheyAreGiven(t *testing.T) {
 	for _, key := range []string{
 		"id", "name", "disambiguation", "gender", "birthdate", "death_date", "country",
 		"ethnicity", "eye_color", "hair_color", "measurements", "fake_tits",
-		"career_length", "tattoos", "piercings", "details", "height_cm", "weight",
+		"career_start", "career_end", "tattoos", "piercings", "details", "height_cm", "weight",
 		"rating100", "favorite", "alias_list", "urls", "tag_ids", "stash_ids", "image",
 	} {
 		if _, ok := performer[key]; !ok {
