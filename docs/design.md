@@ -16,10 +16,15 @@ that is the Stash client's business, and all of it is expressible as an
 The cost is that the default is naive. That is the right default: obviously
 insufficient beats subtly wrong.
 
-## No dependencies
+## Dependencies
 
-Standard library only, and intended to stay that way. A client for one service
-should not drag a GraphQL framework into someone's build.
+A dependency is taken where it does a job better than code written here would,
+and only if it stays small: a client for one service should not drag a GraphQL
+framework into someone's binary.
+
+- `github.com/vektah/gqlparser/v2` — **tests only**: checks every request the
+  unit tests send against Stash's schema ([testing.md](testing.md)). It is not
+  linked into anything that imports this package.
 
 The queries are string constants. That is less elegant than a generated client,
 but a generated client from Stash's full schema is enormous, regenerates on

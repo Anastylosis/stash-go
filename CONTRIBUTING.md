@@ -57,8 +57,9 @@ checked against the server's schema instead.
 Two constraints are load-bearing, and both fail in ways that are hard to
 attribute later.
 
-**No dependencies.** Standard library only. It is a stated property of the
-module and the reason it is safe to pull into anything.
+**Dependencies stay small.** Take one when it does a job better than code
+written here would, and list it with its reason in
+[docs/design.md](docs/design.md#dependencies).
 
 **A field the server lacks fails the whole query**, not just that field. The
 target is one release — Stash 0.31.1 — so a new scene field goes in
@@ -75,5 +76,9 @@ worse than none, which is the only reason the list is not finished.
 
 ## Documentation
 
+Explanations live in these files, not in code comments; keep comments in code
+short.
+
 - [docs/usage.md](docs/usage.md) — the API and how to use it
 - [docs/design.md](docs/design.md) — why the client is shaped this way
+- [docs/testing.md](docs/testing.md) — how the tests check requests against Stash's schema

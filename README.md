@@ -23,7 +23,8 @@ scenes, err := c.FindAllScenes(ctx, stash.SceneFilter{StudioName: "Example"}, ni
 
 ## What it gives you
 
-- **No dependencies.** Standard library only.
+- **Few dependencies, none heavy.** A dependency is taken only where it does
+  a job better than code written here would; see [docs/design.md](docs/design.md#dependencies).
 - **Your HTTP client.** `WithHTTPClient` takes whatever retry, backoff, proxy
   and timeout behaviour your program already uses. The library imposes none.
 - **Typed errors.** `*APIError` carries the GraphQL messages, `*HTTPError` the
