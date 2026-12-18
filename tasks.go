@@ -7,24 +7,12 @@ import (
 	"strings"
 )
 
-// ScanOptions selects what [Client.MetadataScan] scans and what it
-// generates while it does.
-//
-// Every generate flag defaults to off. That is not Stash's own default —
-// the UI remembers whatever was ticked last — but a library call that
-// quietly started generating covers, previews and sprites across a library
-// would be a very expensive surprise. Ask for what you want.
+// ScanOptions selects what [Client.MetadataScan] scans and generates. Every
+// generate flag defaults to off.
 type ScanOptions struct {
-	// Paths restricts the scan to these library paths. Empty scans every
-	// configured library path, which on a large library is an hours-long
-	// job — pass the directory you actually changed.
-	Paths []string
-	// Rescan re-reads files Stash has already indexed rather than only
-	// picking up new ones.
-	Rescan bool
-	// GeneratePhashes computes perceptual hashes for newly scanned files.
-	// Worth setting for anything that matches on content rather than
-	// filename: without a phash, only byte-identical files can be matched.
+	// Paths restricts the scan; empty scans every library path.
+	Paths              []string
+	Rescan             bool
 	GeneratePhashes    bool
 	GenerateCovers     bool
 	GeneratePreviews   bool
@@ -32,14 +20,7 @@ type ScanOptions struct {
 	GenerateThumbnails bool
 }
 
-// MetadataScan starts a library scan and returns the id of the job doing
-// it. It does not wait: scanning is a long-running background task, and the
-// id is how you follow it with [Client.FindJob].
-//
-// This is the only way to make Stash notice a file that appeared on disk.
-// Captions in particular are read-only in GraphQL, so writing a sidecar
-// next to a video and calling this is the entire mechanism for attaching a
-// subtitle.
+// MetadataScan starts a library scan and returns its job id.
 func (c *Client) MetadataScan(ctx context.Context, opts ScanOptions) (jobID string, err error) {
 	input := map[string]any{
 		"rescan":                 opts.Rescan,
@@ -49,8 +30,7 @@ func (c *Client) MetadataScan(ctx context.Context, opts ScanOptions) (jobID stri
 		"scanGenerateSprites":    opts.GenerateSprites,
 		"scanGenerateThumbnails": opts.GenerateThumbnails,
 	}
-	// Omitted rather than sent empty: `paths: []` is not the same request
-	// as no paths at all, and Stash reads the second as "everything".
+	// Omitted when empty: Stash reads no paths as "everything".
 	if len(opts.Paths) > 0 {
 		input["paths"] = opts.Paths
 	}
@@ -71,11 +51,9 @@ func (c *Client) MetadataScan(ctx context.Context, opts ScanOptions) (jobID stri
 	return result.MetadataScan, nil
 }
 
-// JobStatus is where a job has got to. Stash's own vocabulary, not a
-// normalisation of it.
+// JobStatus is where a job has got to, in Stash's own vocabulary.
 type JobStatus string
 
-// JobStatus values, Stash's own vocabulary for a job's progress.
 const (
 	JobReady     JobStatus = "READY"
 	JobRunning   JobStatus = "RUNNING"
@@ -85,9 +63,7 @@ const (
 	JobFailed    JobStatus = "FAILED"
 )
 
-// Done reports whether the job has stopped, however it stopped. Useful as
-// a poll condition: the three terminal states are easy to enumerate
-// incompletely by hand, and treating CANCELLED as still-running is a hang.
+// Done reports whether the job has stopped, however it stopped.
 func (s JobStatus) Done() bool {
 	switch s {
 	case JobFinished, JobCancelled, JobFailed:
@@ -101,9 +77,7 @@ type Job struct {
 	ID          string    `json:"id"`
 	Status      JobStatus `json:"status"`
 	Description string    `json:"description"`
-	// Progress is 0..1 while running, and negative when Stash has not
-	// worked out a total yet — not 0, which would render as "just started"
-	// rather than "unknown".
+	// Progress is 0..1, and negative while the total is unknown.
 	Progress  *float64 `json:"progress"`
 	Error     *string  `json:"error"`
 	AddTime   string   `json:"addTime"`
@@ -113,10 +87,8 @@ type Job struct {
 
 const jobFields = `id status description progress error addTime startTime endTime`
 
-// FindJob returns one job by id. found is false when the job has aged out
-// of the queue, which is not an error — Stash drops finished jobs after a
-// while, so a poll that starts too late sees the same thing as a poll for a
-// job that never existed.
+// FindJob returns one job by id. found is false once it has aged out of the
+// queue.
 func (c *Client) FindJob(ctx context.Context, id string) (job *Job, found bool, err error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `query($input: FindJobInput!) { findJob(input: $input) {` + jobFields + `} }`,
@@ -137,8 +109,7 @@ func (c *Client) FindJob(ctx context.Context, id string) (job *Job, found bool, 
 	return result.FindJob, true, nil
 }
 
-// JobQueue returns every job Stash currently knows about, queued or
-// running. Empty when the server is idle.
+// JobQueue returns every job queued or running.
 func (c *Client) JobQueue(ctx context.Context) ([]Job, error) {
 	data, err := c.do(ctx, graphqlRequest{Query: `{ jobQueue {` + jobFields + `} }`})
 	if err != nil {
@@ -153,46 +124,32 @@ func (c *Client) JobQueue(ctx context.Context) ([]Job, error) {
 	return result.JobQueue, nil
 }
 
-// GenerateOptions selects what [Client.MetadataGenerate] produces.
-//
-// Every flag defaults to off, for the reason [ScanOptions] gives: generating
-// across a library is hours of work and gigabytes of output, and a library
-// call that quietly started doing it would be an expensive surprise. Ask for
-// what you want.
+// GenerateOptions selects what [Client.MetadataGenerate] produces. Every flag
+// defaults to off.
 type GenerateOptions struct {
-	// Covers, Sprites and Phashes are the three that other work depends on.
-	// A scene with no sprite cannot be read for a title card; a scene with
-	// no phash cannot be matched against a stash-box.
 	Covers  bool
 	Sprites bool
 	Phashes bool
 
-	Previews      bool
-	ImagePreviews bool
-	Markers       bool
-	Transcodes    bool
-	// ForceTranscodes re-encodes even where a transcode already exists.
+	Previews                  bool
+	ImagePreviews             bool
+	Markers                   bool
+	Transcodes                bool
 	ForceTranscodes           bool
 	InteractiveHeatmapsSpeeds bool
 	ImagePhashes              bool
 	ImageThumbnails           bool
 	ClipPreviews              bool
 
-	// SceneIDs restricts the job to these scenes; Paths to these library
-	// paths. Both empty means the whole library.
+	// SceneIDs and Paths restrict the job; both empty means the whole library.
 	SceneIDs []string
 	Paths    []string
 
-	// Overwrite regenerates what is already there. Without it Stash skips
-	// anything it has, which is what makes a second run cheap.
+	// Overwrite regenerates what already exists.
 	Overwrite bool
 }
 
-// MetadataGenerate starts a generate job and returns the id of the job doing
-// it. It does not wait; follow it with [Client.FindJob].
-//
-// This is how a scene gets the sprite, cover or perceptual hash that other
-// work needs and a plain scan does not produce.
+// MetadataGenerate starts a generate job and returns its id.
 func (c *Client) MetadataGenerate(ctx context.Context, opts GenerateOptions) (jobID string, err error) {
 	input := map[string]any{
 		"covers":                    opts.Covers,
@@ -209,9 +166,7 @@ func (c *Client) MetadataGenerate(ctx context.Context, opts GenerateOptions) (jo
 		"clipPreviews":              opts.ClipPreviews,
 		"overwrite":                 opts.Overwrite,
 	}
-	// Omitted rather than sent empty, the same way MetadataScan handles
-	// paths: an empty list is not the same request as no list, and Stash
-	// reads the second as "everything".
+	// Omitted when empty, as in MetadataScan.
 	if len(opts.SceneIDs) > 0 {
 		input["sceneIDs"] = opts.SceneIDs
 	}
@@ -221,30 +176,22 @@ func (c *Client) MetadataGenerate(ctx context.Context, opts GenerateOptions) (jo
 	return c.startJob(ctx, "metadataGenerate", "GenerateMetadataInput", input)
 }
 
-// IdentifyOptions configures [Client.MetadataIdentify], Stash's own matching
-// of scenes against a stash-box.
+// IdentifyOptions configures [Client.MetadataIdentify].
 type IdentifyOptions struct {
-	// Sources are the stash-box endpoints or scraper ids to try, in order.
-	// Empty uses whatever the server has configured as its defaults.
+	// Sources are stash-box endpoints or scraper ids, tried in order; empty uses
+	// the server's defaults.
 	Sources []string
-	// SceneIDs restricts the job to these scenes; Paths to these library
-	// paths. Both empty means everything.
+	// SceneIDs and Paths restrict the job; both empty means everything.
 	SceneIDs []string
 	Paths    []string
 }
 
-// MetadataIdentify starts an identify job and returns its id.
-//
-// Identify is a *writing* task: it matches scenes against a stash-box and
-// applies what it finds, according to the field rules configured on the
-// server. Those rules decide whether it overwrites what is already there, and
-// this call cannot see them — check them before starting one on a library
-// whose metadata you care about.
+// MetadataIdentify starts an identify job, which writes metadata according to
+// the server's field rules, and returns its id.
 func (c *Client) MetadataIdentify(ctx context.Context, opts IdentifyOptions) (jobID string, err error) {
 	sources := make([]map[string]any, 0, len(opts.Sources))
 	for _, s := range opts.Sources {
 		source := map[string]any{}
-		// An endpoint is a stash-box; anything else is a scraper id.
 		if strings.Contains(s, "://") {
 			source["stash_box_endpoint"] = s
 		} else {
@@ -267,23 +214,14 @@ func (c *Client) MetadataIdentify(ctx context.Context, opts IdentifyOptions) (jo
 
 // CleanOptions configures [Client.MetadataClean].
 type CleanOptions struct {
-	// Paths restricts the clean to these library paths.
 	Paths []string
-	// DryRun makes Stash report what it would remove without removing it.
-	// Worth using first: clean deletes database records for files it cannot
-	// find, and a library on a disconnected drive looks exactly like a
-	// library whose files were deleted.
-	DryRun bool
-	// IgnoreZipFileContents skips files inside zips.
+	// DryRun reports what would be removed without removing it.
+	DryRun                bool
 	IgnoreZipFileContents bool
 }
 
-// MetadataClean starts a clean job and returns its id.
-//
-// Clean removes the records of files that are no longer on disk. That is
-// destructive and depends on the disk being readable at the time: an
-// unmounted drive presents as a library whose files have all been deleted.
-// Use DryRun first.
+// MetadataClean starts a job removing the records of files no longer on disk —
+// including those on an unmounted drive — and returns its id. Use DryRun first.
 func (c *Client) MetadataClean(ctx context.Context, opts CleanOptions) (jobID string, err error) {
 	input := map[string]any{
 		"dryRun":                opts.DryRun,
@@ -295,49 +233,25 @@ func (c *Client) MetadataClean(ctx context.Context, opts CleanOptions) (jobID st
 	return c.startJob(ctx, "metadataClean", "CleanMetadataInput", input)
 }
 
-// CleanGeneratedOptions selects what [Client.MetadataCleanGenerated]
-// deletes. Every flag defaults to off, so nothing is selected until it is
-// asked for, and [Client.MetadataCleanGenerated] refuses a call that selects
-// nothing.
+// CleanGeneratedOptions selects what [Client.MetadataCleanGenerated] deletes.
+// Nothing is selected by default.
 type CleanGeneratedOptions struct {
-	// Sprites, Screenshots, Transcodes, Markers and ImageThumbnails each
-	// select one kind of generated file under the server's generated
-	// directory. Markers covers the previews, screenshots and streams
-	// generated for scene markers.
+	// Markers covers marker previews, screenshots and streams.
 	Sprites         bool
 	Screenshots     bool
 	Transcodes      bool
 	Markers         bool
 	ImageThumbnails bool
-	// BlobFiles selects the blobs — covers and images — stored as files
-	// rather than in the database. This is the one to think hardest about:
-	// a blob file the database does not reference is the only copy of that
-	// image, and a database restored from an older backup references fewer
-	// of them than the disk holds.
+	// BlobFiles selects covers and images stored as files: an unreferenced one
+	// may be the only copy.
 	BlobFiles bool
-	// DryRun makes Stash log what it would delete without deleting it. The
-	// list is in the server's log ([Client.Logs]), not in this call's
-	// result.
+	// DryRun logs what would be deleted ([Client.Logs]) without deleting.
 	DryRun bool
 }
 
-// MetadataCleanGenerated starts a job that deletes generated files and
-// returns its id. It does not wait; follow it with [Client.FindJob].
-//
-// This DELETES FILES FROM THE SERVER'S DISK. For each kind selected, Stash
-// removes the generated files it can no longer match to anything in its
-// database — the sprites of scenes that are gone, the transcodes nothing
-// refers to. Generated files are a cache and [Client.MetadataGenerate]
-// rebuilds them, at the cost of the hours that took. A blob file is not a
-// cache: see [CleanGeneratedOptions].BlobFiles.
-//
-// "Cannot be matched" is judged against the database as it is *now*. A
-// server pointed at a fresh or older database, or at a generated directory
-// from another install, sees every file there as unmatched and removes it.
-// Run it with DryRun first and read the log.
-//
-// It is not [Client.MetadataClean], which removes the *database records* of
-// library files that have disappeared from disk.
+// MetadataCleanGenerated starts a job that deletes generated files Stash can
+// no longer match to its database, and returns its id. It deletes from the
+// server's disk: use DryRun first.
 func (c *Client) MetadataCleanGenerated(ctx context.Context, opts CleanGeneratedOptions) (jobID string, err error) {
 	if !opts.Sprites && !opts.Screenshots && !opts.Transcodes && !opts.Markers && !opts.ImageThumbnails && !opts.BlobFiles {
 		return "", fmt.Errorf("stash: cleaning generated files: nothing selected to clean")
@@ -353,11 +267,8 @@ func (c *Client) MetadataCleanGenerated(ctx context.Context, opts CleanGenerated
 	})
 }
 
-// AutoTagOptions configures [Client.MetadataAutoTag].
-//
-// Each list names what to match against, and "*" means all of that kind —
-// which is what the UI's button sends. Empty lists match nothing, so a call
-// with none set is a job that does nothing.
+// AutoTagOptions configures [Client.MetadataAutoTag]. "*" means all of a kind;
+// an empty list matches nothing.
 type AutoTagOptions struct {
 	Paths      []string
 	Performers []string
@@ -365,12 +276,8 @@ type AutoTagOptions struct {
 	Tags       []string
 }
 
-// MetadataAutoTag starts an auto-tag job and returns its id.
-//
-// Auto-tag attaches performers, studios and tags to scenes whose *path*
-// contains their name. That is a guess about filenames, and it writes: on a
-// library whose files are named after their content it is useful, and on one
-// where a performer is called "Angel" it is not.
+// MetadataAutoTag starts a job tagging scenes whose path contains a
+// performer's, studio's or tag's name, and returns its id.
 func (c *Client) MetadataAutoTag(ctx context.Context, opts AutoTagOptions) (jobID string, err error) {
 	input := map[string]any{}
 	for key, v := range map[string][]string{
@@ -387,9 +294,7 @@ func (c *Client) MetadataAutoTag(ctx context.Context, opts AutoTagOptions) (jobI
 	return c.startJob(ctx, "metadataAutoTag", "AutoTagMetadataInput", input)
 }
 
-// StopJob asks Stash to stop one running job. It returns without waiting: the
-// job moves to STOPPING and reaches a terminal state in its own time, which
-// [Client.FindJob] reports.
+// StopJob asks Stash to stop one job, without waiting for it to stop.
 func (c *Client) StopJob(ctx context.Context, jobID string) error {
 	if jobID == "" {
 		return fmt.Errorf("stash: stopping job: no id")
@@ -421,8 +326,7 @@ func (c *Client) OptimiseDatabase(ctx context.Context) (jobID string, err error)
 	return id, nil
 }
 
-// startJob runs one of the metadata mutations and returns the job id they all
-// answer with.
+// startJob runs a metadata mutation and returns its job id.
 func (c *Client) startJob(ctx context.Context, mutation, inputType string, input map[string]any) (string, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `mutation($input: ` + inputType + `!) { ` + mutation + `(input: $input) }`,

@@ -515,6 +515,40 @@ from under it.
 
 Every task is a background job and returns an id for `FindJob`.
 
+### Scanning
+
+```go
+job, err := c.MetadataScan(ctx, stash.ScanOptions{
+    Paths: []string{"/data/new"}, GeneratePhashes: true,
+})
+```
+
+A scan is the only way to make Stash notice a file that appeared on disk.
+Captions are read-only in GraphQL, so writing a subtitle sidecar next to a
+video and scanning is the whole mechanism for attaching one. `Paths` empty
+scans every library path — hours on a large library — so pass the directory
+that changed. `Rescan` re-reads files already indexed. Of the generate flags,
+`GeneratePhashes` matters most: without a phash only byte-identical files can
+be matched by content.
+
+Every generate flag defaults to off. That is not Stash's own default (the UI
+remembers what was ticked last), but a call that quietly started generating
+covers, previews and sprites across a library would be an expensive surprise.
+
+### Following a job
+
+```go
+job, found, err := c.FindJob(ctx, id)
+if found && job.Status.Done() { … }
+queue, err := c.JobQueue(ctx) // everything queued or running
+```
+
+`found` is false once a finished job has aged out of Stash's queue, which
+looks the same as a job that never existed — poll from the start. `Progress`
+is 0..1 while running and negative while Stash has not worked out a total
+yet. `Done` covers all three terminal states (`FINISHED`, `CANCELLED`,
+`FAILED`); treating `CANCELLED` as still running is how a poll loop hangs.
+
 ```go
 job, err := c.MetadataGenerate(ctx, stash.GenerateOptions{
     Sprites: true, Phashes: true, SceneIDs: []string{"36"},
@@ -541,7 +575,9 @@ being worse than it looks:
 
 - **`MetadataIdentify`** matches scenes against a stash-box and applies what it
   finds. Whether it overwrites existing fields is decided by rules configured
-  on the server, which this call cannot see.
+  on the server, which this call cannot see. `Sources` are tried in order; a
+  stash-box endpoint and an installed scraper's id are both accepted, and
+  empty uses the server's configured defaults.
 - **`MetadataClean`** removes the records of files that are no longer on disk.
   An unmounted drive presents as a library whose files were all deleted. Use
   `DryRun` first.
