@@ -21,6 +21,7 @@ const SceneFields = `
   title
   code
   date
+  production_date
   details
   director
   urls

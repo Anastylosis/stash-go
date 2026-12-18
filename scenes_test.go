@@ -295,7 +295,7 @@ func TestUpdateSceneOmitsUnsetFields(t *testing.T) {
 	if input["title"] != "New" {
 		t.Errorf("title = %v", input["title"])
 	}
-	for _, absent := range []string{"code", "details", "director", "date", "rating100", "urls", "tag_ids", "performer_ids", "studio_id", "gallery_ids", "organized", "stash_ids", "cover_image"} {
+	for _, absent := range []string{"code", "details", "director", "date", "production_date", "rating100", "urls", "tag_ids", "performer_ids", "studio_id", "gallery_ids", "organized", "stash_ids", "cover_image"} {
 		if _, ok := input[absent]; ok {
 			t.Errorf("unset field %q was sent; a partial update would blank it", absent)
 		}
@@ -307,20 +307,21 @@ func TestUpdateSceneSendsSetFields(t *testing.T) {
 	srv := httptest.NewServer(capt.handler(`{"data":{"sceneUpdate":{"id":"1"}}}`))
 	defer srv.Close()
 
-	code, director, rating := "ABC-123", "Someone", 80
+	code, director, rating, shot := "ABC-123", "Someone", 80, "2026-01-02"
 	err := NewClient(srv.URL).UpdateScene(context.Background(), SceneUpdate{
-		ID:        "1",
-		Code:      &code,
-		Director:  &director,
-		Rating100: &rating,
-		StashIDs:  []StashID{{Endpoint: "https://sb", ID: "uuid"}},
+		ID:             "1",
+		ProductionDate: &shot,
+		Code:           &code,
+		Director:       &director,
+		Rating100:      &rating,
+		StashIDs:       []StashID{{Endpoint: "https://sb", ID: "uuid"}},
 	})
 	if err != nil {
 		t.Fatalf("UpdateScene: %v", err)
 	}
 
 	input := capt.reqs[0].Variables["input"].(map[string]any)
-	if input["code"] != "ABC-123" || input["director"] != "Someone" || input["rating100"] != float64(80) {
+	if input["code"] != "ABC-123" || input["director"] != "Someone" || input["rating100"] != float64(80) || input["production_date"] != shot {
 		t.Errorf("input = %v", input)
 	}
 	ids, ok := input["stash_ids"].([]any)

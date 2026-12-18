@@ -2,24 +2,26 @@ package stash
 
 // Scene is a scene as returned by findScene / findScenes.
 type Scene struct {
-	ID         string       `json:"id"`
-	Title      string       `json:"title"`
-	Code       string       `json:"code"`
-	Date       string       `json:"date"`
-	Details    string       `json:"details"`
-	Director   string       `json:"director"`
-	URLs       []string     `json:"urls"`
-	Rating100  *int         `json:"rating100"`
-	Organized  bool         `json:"organized"`
-	OCounter   int          `json:"o_counter"`
-	Files      []File       `json:"files"`
-	Tags       []Tag        `json:"tags"`
-	Performers []Performer  `json:"performers"`
-	Studio     *Studio      `json:"studio"`
-	StashIDs   []StashID    `json:"stash_ids"`
-	Galleries  []Gallery    `json:"galleries"`
-	Captions   []Caption    `json:"captions"`
-	Groups     []SceneGroup `json:"groups"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Code  string `json:"code"`
+	Date  string `json:"date"`
+	// ProductionDate is when the scene was shot, Date when it was released.
+	ProductionDate string       `json:"production_date"`
+	Details        string       `json:"details"`
+	Director       string       `json:"director"`
+	URLs           []string     `json:"urls"`
+	Rating100      *int         `json:"rating100"`
+	Organized      bool         `json:"organized"`
+	OCounter       int          `json:"o_counter"`
+	Files          []File       `json:"files"`
+	Tags           []Tag        `json:"tags"`
+	Performers     []Performer  `json:"performers"`
+	Studio         *Studio      `json:"studio"`
+	StashIDs       []StashID    `json:"stash_ids"`
+	Galleries      []Gallery    `json:"galleries"`
+	Captions       []Caption    `json:"captions"`
+	Groups         []SceneGroup `json:"groups"`
 
 	// PlayDuration is how long this scene has been watched for in total,
 	// in seconds, and ResumeTime where playback left off.
@@ -219,20 +221,21 @@ type StashID struct {
 // silently. Leave a list nil to keep it; use [Client.ClearSceneFields] to empty
 // it.
 type SceneUpdate struct {
-	ID           string    `json:"id"`
-	Title        *string   `json:"title,omitempty"`
-	Code         *string   `json:"code,omitempty"`
-	Details      *string   `json:"details,omitempty"`
-	Director     *string   `json:"director,omitempty"`
-	Date         *string   `json:"date,omitempty"`
-	Rating100    *int      `json:"rating100,omitempty"`
-	URLs         []string  `json:"urls,omitempty"`
-	TagIDs       []string  `json:"tag_ids,omitempty"`
-	PerformerIDs []string  `json:"performer_ids,omitempty"`
-	StudioID     *string   `json:"studio_id,omitempty"`
-	GalleryIDs   []string  `json:"gallery_ids,omitempty"`
-	Organized    *bool     `json:"organized,omitempty"`
-	StashIDs     []StashID `json:"stash_ids,omitempty"`
+	ID             string    `json:"id"`
+	Title          *string   `json:"title,omitempty"`
+	Code           *string   `json:"code,omitempty"`
+	Details        *string   `json:"details,omitempty"`
+	Director       *string   `json:"director,omitempty"`
+	Date           *string   `json:"date,omitempty"`
+	ProductionDate *string   `json:"production_date,omitempty"`
+	Rating100      *int      `json:"rating100,omitempty"`
+	URLs           []string  `json:"urls,omitempty"`
+	TagIDs         []string  `json:"tag_ids,omitempty"`
+	PerformerIDs   []string  `json:"performer_ids,omitempty"`
+	StudioID       *string   `json:"studio_id,omitempty"`
+	GalleryIDs     []string  `json:"gallery_ids,omitempty"`
+	Organized      *bool     `json:"organized,omitempty"`
+	StashIDs       []StashID `json:"stash_ids,omitempty"`
 
 	// PrimaryFileID picks which of the scene's files it streams from, and
 	// which one's resolution and codec it reports as its own. The file must

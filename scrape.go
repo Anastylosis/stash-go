@@ -127,12 +127,13 @@ func (c *Client) ScrapePerformers(ctx context.Context, endpoint, query string) (
 
 // ScrapedScene is a scene as a stash-box describes one.
 type ScrapedScene struct {
-	Title    string   `json:"title"`
-	Code     string   `json:"code"`
-	Date     string   `json:"date"`
-	Details  string   `json:"details"`
-	Director string   `json:"director"`
-	URLs     []string `json:"urls"`
+	Title          string   `json:"title"`
+	Code           string   `json:"code"`
+	Date           string   `json:"date"`
+	ProductionDate string   `json:"production_date"`
+	Details        string   `json:"details"`
+	Director       string   `json:"director"`
+	URLs           []string `json:"urls"`
 	// Image is a URL to the scene's cover.
 	Image string `json:"image"`
 	// Duration is in seconds, and is the check worth making before
@@ -261,7 +262,7 @@ func (c *Client) ScrapeMultiScenes(ctx context.Context, endpoint string, sceneID
 }
 
 const scrapedSceneFields = `
-	title code date details director urls image duration remote_site_id
+	title code date production_date details director urls image duration remote_site_id
 	studio { name stored_id remote_site_id url }
 	performers { name gender remote_site_id stored_id images country birthdate }
 	tags { name stored_id }
