@@ -122,8 +122,8 @@ func (s StudioUpdate) fields() map[string]any {
 	return in
 }
 
-// FindStudioByID returns one studio with everything Stash stores about it.
-func (c *Client) FindStudioByID(ctx context.Context, id string) (studio *Studio, found bool, err error) {
+// FindStudio returns one studio with everything Stash stores about it.
+func (c *Client) FindStudio(ctx context.Context, id string) (studio *Studio, found bool, err error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `query($id: ID!) { findStudio(id: $id) {` + StudioFields + `} }`,
 		Variables: map[string]any{"id": id},
@@ -132,15 +132,15 @@ func (c *Client) FindStudioByID(ctx context.Context, id string) (studio *Studio,
 		return nil, false, fmt.Errorf("stash: finding studio %s: %w", id, err)
 	}
 	var result struct {
-		FindStudio *Studio `json:"findStudio"`
+		FindStudioIDByName *Studio `json:"findStudio"`
 	}
 	if err := json.Unmarshal(data, &result); err != nil {
 		return nil, false, fmt.Errorf("stash: decoding studio %s: %w", id, err)
 	}
-	if result.FindStudio == nil {
+	if result.FindStudioIDByName == nil {
 		return nil, false, nil
 	}
-	return result.FindStudio, true, nil
+	return result.FindStudioIDByName, true, nil
 }
 
 // StudioFilter narrows [Client.FindStudios]. The zero value matches every studio.
@@ -183,30 +183,6 @@ func (c *Client) FindStudios(ctx context.Context, filter StudioFilter, page, per
 			},
 			"studio_filter": filter.criteria(),
 		},
-	})
-	if err != nil {
-		return nil, 0, fmt.Errorf("stash: finding studios: %w", err)
-	}
-	var result struct {
-		FindStudios struct {
-			Count   int      `json:"count"`
-			Studios []Studio `json:"studios"`
-		} `json:"findStudios"`
-	}
-	if err := json.Unmarshal(data, &result); err != nil {
-		return nil, 0, fmt.Errorf("stash: decoding studios: %w", err)
-	}
-	return result.FindStudios.Studios, result.FindStudios.Count, nil
-}
-
-// Studios returns one page of studios plus the total count, sorted by name.
-func (c *Client) Studios(ctx context.Context, page, perPage int) ([]Studio, int, error) {
-	data, err := c.do(ctx, graphqlRequest{
-		Query: `query($filter: FindFilterType) { findStudios(filter: $filter) {
-			count studios {` + StudioFields + `} } }`,
-		Variables: map[string]any{"filter": map[string]any{
-			"page": page, "per_page": perPage, "sort": "name", "direction": "ASC",
-		}},
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("stash: finding studios: %w", err)

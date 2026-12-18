@@ -312,23 +312,6 @@ func (c *Client) Ping(ctx context.Context) error {
 	return nil
 }
 
-// Version reports the server's version string.
-func (c *Client) Version(ctx context.Context) (string, error) {
-	data, err := c.do(ctx, graphqlRequest{Query: `{ version { version } }`})
-	if err != nil {
-		return "", fmt.Errorf("stash: version: %w", err)
-	}
-	var result struct {
-		Version struct {
-			Version string `json:"version"`
-		} `json:"version"`
-	}
-	if err := json.Unmarshal(data, &result); err != nil {
-		return "", fmt.Errorf("stash: decoding version: %w", err)
-	}
-	return result.Version.Version, nil
-}
-
 // Supports reports whether the server's schema has a named field on Scene.
 //
 // This exists because GraphQL fails the *whole* query when it is asked for a

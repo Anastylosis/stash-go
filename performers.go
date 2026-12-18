@@ -124,11 +124,11 @@ func (c *Client) CreatePerformerFrom(ctx context.Context, in PerformerInput) (st
 	return result.PerformerCreate.ID, nil
 }
 
-// FindPerformerByStashID returns the ID of the performer carrying this
+// FindPerformerIDByStashID returns the ID of the performer carrying this
 // stash-box id.
 //
 // This is the identity check worth making before creating anything.
-// [Client.FindPerformer] matches on a name, and a name is neither unique nor
+// [Client.FindPerformerIDByName] matches on a name, and a name is neither unique nor
 // stable — two performers share one, one performer changes theirs, and a
 // scraper writes it with different punctuation. A stash-box id is the same
 // string forever.
@@ -138,7 +138,7 @@ func (c *Client) CreatePerformerFrom(ctx context.Context, in PerformerInput) (st
 // and case is ignored; the ids that come back are compared here, and every page
 // is read so that wildcard matches cannot crowd the real one out. An empty
 // endpoint matches the id under any endpoint, as it does on the server.
-func (c *Client) FindPerformerByStashID(ctx context.Context, endpoint, stashID string) (id string, found bool, err error) {
+func (c *Client) FindPerformerIDByStashID(ctx context.Context, endpoint, stashID string) (id string, found bool, err error) {
 	if stashID == "" {
 		return "", false, fmt.Errorf("stash: finding performer: no stash id")
 	}
@@ -198,10 +198,10 @@ const PerformerFields = `
 	tags { id name }
 	stash_ids { endpoint stash_id }`
 
-// FindPerformerByID returns one performer with everything Stash stores about
+// FindPerformer returns one performer with everything Stash stores about
 // them. found is false when there is no such performer, which is not an
 // error.
-func (c *Client) FindPerformerByID(ctx context.Context, id string) (performer *Performer, found bool, err error) {
+func (c *Client) FindPerformer(ctx context.Context, id string) (performer *Performer, found bool, err error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `query($id: ID!) { findPerformer(id: $id) {` + PerformerFields + `} }`,
 		Variables: map[string]any{"id": id},
@@ -210,15 +210,15 @@ func (c *Client) FindPerformerByID(ctx context.Context, id string) (performer *P
 		return nil, false, fmt.Errorf("stash: finding performer %s: %w", id, err)
 	}
 	var result struct {
-		FindPerformer *Performer `json:"findPerformer"`
+		FindPerformerIDByName *Performer `json:"findPerformer"`
 	}
 	if err := json.Unmarshal(data, &result); err != nil {
 		return nil, false, fmt.Errorf("stash: decoding performer %s: %w", id, err)
 	}
-	if result.FindPerformer == nil {
+	if result.FindPerformerIDByName == nil {
 		return nil, false, nil
 	}
-	return result.FindPerformer, true, nil
+	return result.FindPerformerIDByName, true, nil
 }
 
 // PerformerFilter selects performers. An unset field does not filter.

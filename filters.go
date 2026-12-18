@@ -70,12 +70,12 @@ func (c *Client) SavedFilters(ctx context.Context, mode FilterMode) ([]SavedFilt
 	return result.FindSavedFilters, nil
 }
 
-// FindSavedFilter returns the saved filter with this name in this list.
+// FindSavedFilterByName returns the saved filter with this name in this list.
 //
 // Stash does not require names to be unique, so this returns the first match
 // and a caller creating filters should check before creating a second one of
 // the same name — which is what [Client.SaveSceneFilter] does.
-func (c *Client) FindSavedFilter(ctx context.Context, mode FilterMode, name string) (filter *SavedFilter, found bool, err error) {
+func (c *Client) FindSavedFilterByName(ctx context.Context, mode FilterMode, name string) (filter *SavedFilter, found bool, err error) {
 	all, err := c.SavedFilters(ctx, mode)
 	if err != nil {
 		return nil, false, err
@@ -88,12 +88,12 @@ func (c *Client) FindSavedFilter(ctx context.Context, mode FilterMode, name stri
 	return nil, false, nil
 }
 
-// FindSavedFilterByID returns the saved filter with this id, whatever list it
+// FindSavedFilter returns the saved filter with this id, whatever list it
 // belongs to. found is false when there is none, which is not an error.
 //
 // The id is the only identity a saved filter has: names repeat, and a filter
 // renamed in the UI keeps its id. [Client.SaveFilter] returns it.
-func (c *Client) FindSavedFilterByID(ctx context.Context, id string) (filter *SavedFilter, found bool, err error) {
+func (c *Client) FindSavedFilter(ctx context.Context, id string) (filter *SavedFilter, found bool, err error) {
 	if id == "" {
 		return nil, false, fmt.Errorf("stash: finding saved filter: no id")
 	}
@@ -105,15 +105,15 @@ func (c *Client) FindSavedFilterByID(ctx context.Context, id string) (filter *Sa
 		return nil, false, fmt.Errorf("stash: finding saved filter %s: %w", id, err)
 	}
 	var result struct {
-		FindSavedFilter *SavedFilter `json:"findSavedFilter"`
+		FindSavedFilterByName *SavedFilter `json:"findSavedFilter"`
 	}
 	if err := json.Unmarshal(data, &result); err != nil {
 		return nil, false, fmt.Errorf("stash: decoding saved filter %s: %w", id, err)
 	}
-	if result.FindSavedFilter == nil {
+	if result.FindSavedFilterByName == nil {
 		return nil, false, nil
 	}
-	return result.FindSavedFilter, true, nil
+	return result.FindSavedFilterByName, true, nil
 }
 
 // SaveFilter creates a saved filter, or updates the one whose ID is set, and
@@ -178,7 +178,7 @@ func (c *Client) SaveSceneFilter(ctx context.Context, name string, filter SceneF
 	// Updating in place rather than adding a second filter of the same name:
 	// Stash allows the duplicate, and a program run twice should not leave
 	// two identical entries in someone's sidebar.
-	if existing, found, err := c.FindSavedFilter(ctx, FilterScenes, name); err != nil {
+	if existing, found, err := c.FindSavedFilterByName(ctx, FilterScenes, name); err != nil {
 		return "", err
 	} else if found {
 		saved.ID = existing.ID

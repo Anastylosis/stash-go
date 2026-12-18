@@ -16,9 +16,9 @@ func TestFindStudioByIDDecodes(t *testing.T) {
 		"stash_ids":[{"endpoint":"https://example.test/graphql","stash_id":"abc"}],
 		"parent_studio":{"id":"1","name":"Parent"}}}}`))
 
-	s, found, err := c.FindStudioByID(context.Background(), "3")
+	s, found, err := c.FindStudio(context.Background(), "3")
 	if err != nil || !found {
-		t.Fatalf("FindStudioByID: %v, found=%v", err, found)
+		t.Fatalf("FindStudio: %v, found=%v", err, found)
 	}
 	if s.SceneCount != 42 || s.OCounter != 7 || s.SceneMarkerCount != 5 || s.ParentStudio == nil || s.ParentStudio.Name != "Parent" {
 		t.Errorf("studio = %+v", s)
@@ -30,7 +30,7 @@ func TestFindStudioByIDDecodes(t *testing.T) {
 
 func TestFindStudioByIDNotFound(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findStudio":null}}`))
-	s, found, err := c.FindStudioByID(context.Background(), "404")
+	s, found, err := c.FindStudio(context.Background(), "404")
 	if err != nil || found || s != nil {
 		t.Errorf("got (%v, %v, %v)", s, found, err)
 	}
@@ -132,9 +132,9 @@ func TestStudiosPagesAndCounts(t *testing.T) {
 		{"id":"3","name":"Example Studio","scene_count":42}]}}}`))
 	defer srv.Close()
 
-	got, count, err := NewClient(srv.URL).Studios(context.Background(), 2, 25)
+	got, count, err := NewClient(srv.URL).FindStudios(context.Background(), StudioFilter{}, 2, 25)
 	if err != nil {
-		t.Fatalf("Studios: %v", err)
+		t.Fatalf("FindStudios: %v", err)
 	}
 	if count != 9 || len(got) != 1 {
 		t.Errorf("got %d of %d", len(got), count)

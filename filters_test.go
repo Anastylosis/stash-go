@@ -227,7 +227,7 @@ func TestSaveSceneFilterReportsAnUnknownTag(t *testing.T) {
 
 func TestFindSavedFilterNotFound(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findSavedFilters":[]}}`))
-	_, found, err := c.FindSavedFilter(context.Background(), FilterScenes, "nothing")
+	_, found, err := c.FindSavedFilterByName(context.Background(), FilterScenes, "nothing")
 	if err != nil || found {
 		t.Errorf("got (%v, %v)", found, err)
 	}
@@ -261,9 +261,9 @@ func TestFindSavedFilterByIDPinsTheRequestAndDecodes(t *testing.T) {
 		"ui_options":{"zoom":2}}}}`))
 	defer srv.Close()
 
-	got, found, err := NewClient(srv.URL).FindSavedFilterByID(context.Background(), "4")
+	got, found, err := NewClient(srv.URL).FindSavedFilter(context.Background(), "4")
 	if err != nil || !found {
-		t.Fatalf("FindSavedFilterByID: found=%v err=%v", found, err)
+		t.Fatalf("FindSavedFilter: found=%v err=%v", found, err)
 	}
 	if got.ID != "4" || got.Mode != FilterScenes || got.Name != "Unorganised" ||
 		got.FindFilter == nil || got.FindFilter.Sort != "date" || got.FindFilter.PerPage != 40 ||
@@ -280,11 +280,11 @@ func TestFindSavedFilterByIDPinsTheRequestAndDecodes(t *testing.T) {
 
 func TestFindSavedFilterByIDMissingIsNotAnError(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findSavedFilter":null}}`))
-	got, found, err := c.FindSavedFilterByID(context.Background(), "404")
+	got, found, err := c.FindSavedFilter(context.Background(), "404")
 	if err != nil || found || got != nil {
 		t.Errorf("got (%v, %v, %v), want (nil, false, nil)", got, found, err)
 	}
-	if _, _, err := c.FindSavedFilterByID(context.Background(), ""); err == nil {
+	if _, _, err := c.FindSavedFilter(context.Background(), ""); err == nil {
 		t.Error("no id: want an error")
 	}
 }

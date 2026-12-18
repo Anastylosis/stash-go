@@ -31,7 +31,6 @@ func everyCall() []call {
 	no := false
 	return []call{
 		{name: "Ping", run: func(ctx context.Context, c *Client) error { return c.Ping(ctx) }},
-		{name: "Version", run: func(ctx context.Context, c *Client) error { _, err := c.Version(ctx); return err }},
 		{name: "Supports", run: func(ctx context.Context, c *Client) error { _, err := c.Supports(ctx, "captions"); return err }},
 		{name: "FindScene", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindScene(ctx, "1"); return err }},
 		{name: "FindScenes", run: func(ctx context.Context, c *Client) error {
@@ -44,11 +43,11 @@ func everyCall() []call {
 		{name: "ScenePaths", run: func(ctx context.Context, c *Client) error { _, err := c.ScenePaths(ctx, "1"); return err }},
 		{name: "Configuration", run: func(ctx context.Context, c *Client) error { _, err := c.Configuration(ctx); return err }},
 		{name: "PluginSettings", run: func(ctx context.Context, c *Client) error { _, err := c.PluginSettings(ctx, "x"); return err }},
-		{name: "FindTag", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindTag(ctx, "x"); return err }},
+		{name: "FindTagIDByName", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindTagIDByName(ctx, "x"); return err }},
 		{name: "CreateTag", run: func(ctx context.Context, c *Client) error { _, err := c.CreateTag(ctx, "x"); return err }},
-		{name: "FindPerformer", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindPerformer(ctx, "x"); return err }},
+		{name: "FindPerformerIDByName", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindPerformerIDByName(ctx, "x"); return err }},
 		{name: "CreatePerformer", run: func(ctx context.Context, c *Client) error { _, err := c.CreatePerformer(ctx, "x"); return err }},
-		{name: "FindStudio", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindStudio(ctx, "x"); return err }},
+		{name: "FindStudioIDByName", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindStudioIDByName(ctx, "x"); return err }},
 		{name: "CreateStudio", run: func(ctx context.Context, c *Client) error { _, err := c.CreateStudio(ctx, "x"); return err }},
 		{name: "MetadataScan", run: func(ctx context.Context, c *Client) error { _, err := c.MetadataScan(ctx, ScanOptions{}); return err }},
 		{name: "MetadataGenerate", run: func(ctx context.Context, c *Client) error {
@@ -107,13 +106,13 @@ func everyCall() []call {
 		}},
 		{name: "AddSceneTags", run: func(ctx context.Context, c *Client) error { return c.AddSceneTags(ctx, []string{"1"}, "1") }},
 		{name: "AddScenePerformers", run: func(ctx context.Context, c *Client) error { return c.AddScenePerformers(ctx, []string{"1"}, "1") }},
-		{name: "FindPerformerByID", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindPerformerByID(ctx, "1"); return err }},
+		{name: "FindPerformer", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindPerformer(ctx, "1"); return err }},
 		{name: "FindPerformers", run: func(ctx context.Context, c *Client) error {
 			_, _, err := c.FindPerformers(ctx, PerformerFilter{}, 1, 10)
 			return err
 		}},
-		{name: "FindPerformerByStashID", run: func(ctx context.Context, c *Client) error {
-			_, _, err := c.FindPerformerByStashID(ctx, "https://x.test/graphql", "abc")
+		{name: "FindPerformerIDByStashID", run: func(ctx context.Context, c *Client) error {
+			_, _, err := c.FindPerformerIDByStashID(ctx, "https://x.test/graphql", "abc")
 			return err
 		}},
 		{name: "CreatePerformerFrom", run: func(ctx context.Context, c *Client) error {
@@ -125,8 +124,11 @@ func everyCall() []call {
 		{name: "DeletePerformer", run: func(ctx context.Context, c *Client) error { return c.DeletePerformer(ctx, "1") }},
 		{name: "DeletePerformers", run: func(ctx context.Context, c *Client) error { return c.DeletePerformers(ctx, "1") }},
 		{name: "MergePerformers", run: func(ctx context.Context, c *Client) error { return c.MergePerformers(ctx, "1", []string{"2"}, nil) }},
-		{name: "FindStudioByID", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindStudioByID(ctx, "1"); return err }},
-		{name: "Studios", run: func(ctx context.Context, c *Client) error { _, _, err := c.Studios(ctx, 1, 10); return err }},
+		{name: "FindStudio", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindStudio(ctx, "1"); return err }},
+		{name: "FindStudios", run: func(ctx context.Context, c *Client) error {
+			_, _, err := c.FindStudios(ctx, StudioFilter{}, 1, 10)
+			return err
+		}},
 		{name: "CreateStudioFrom", run: func(ctx context.Context, c *Client) error {
 			_, err := c.CreateStudioFrom(ctx, StudioInput{Name: "x"})
 			return err
@@ -135,8 +137,11 @@ func everyCall() []call {
 		{name: "ClearStudioFields", run: func(ctx context.Context, c *Client) error { return c.ClearStudioFields(ctx, "1", "details") }},
 		{name: "DeleteStudio", run: func(ctx context.Context, c *Client) error { return c.DeleteStudio(ctx, "1") }},
 		{name: "DeleteStudios", run: func(ctx context.Context, c *Client) error { return c.DeleteStudios(ctx, "1") }},
-		{name: "FindTagByID", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindTagByID(ctx, "1"); return err }},
-		{name: "Tags", run: func(ctx context.Context, c *Client) error { _, _, err := c.Tags(ctx, 1, 10); return err }},
+		{name: "FindTag", run: func(ctx context.Context, c *Client) error { _, _, err := c.FindTag(ctx, "1"); return err }},
+		{name: "FindTags", run: func(ctx context.Context, c *Client) error {
+			_, _, err := c.FindTags(ctx, TagFilter{}, 1, 10)
+			return err
+		}},
 		{name: "CreateTagFrom", run: func(ctx context.Context, c *Client) error {
 			_, err := c.CreateTagFrom(ctx, TagInput{Name: "x"})
 			return err
@@ -206,8 +211,8 @@ func everyCall() []call {
 			return err
 		}},
 		{name: "SavedFilters", run: func(ctx context.Context, c *Client) error { _, err := c.SavedFilters(ctx, FilterScenes); return err }},
-		{name: "FindSavedFilter", run: func(ctx context.Context, c *Client) error {
-			_, _, err := c.FindSavedFilter(ctx, FilterScenes, "x")
+		{name: "FindSavedFilterByName", run: func(ctx context.Context, c *Client) error {
+			_, _, err := c.FindSavedFilterByName(ctx, FilterScenes, "x")
 			return err
 		}},
 		{name: "SaveFilter", run: func(ctx context.Context, c *Client) error {
@@ -265,8 +270,8 @@ func everyCall() []call {
 		}},
 		{name: "ReloadScrapers", run: func(ctx context.Context, c *Client) error { return c.ReloadScrapers(ctx) }},
 		{name: "AllPerformers", run: func(ctx context.Context, c *Client) error { _, err := c.AllPerformers(ctx); return err }},
-		{name: "FindSavedFilterByID", run: func(ctx context.Context, c *Client) error {
-			_, _, err := c.FindSavedFilterByID(ctx, "1")
+		{name: "FindSavedFilter", run: func(ctx context.Context, c *Client) error {
+			_, _, err := c.FindSavedFilter(ctx, "1")
 			return err
 		}},
 		{name: "SceneStreams", run: func(ctx context.Context, c *Client) error { _, err := c.SceneStreams(ctx, "1"); return err }},
@@ -714,7 +719,7 @@ func TestRedactRewritesATransportError(t *testing.T) {
 // caller has to be able to tell that from a failure.
 func TestFindTagByAliasNotFound(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findTags":{"tags":[]}}}`))
-	id, found, err := c.FindTagByAlias(context.Background(), "nothing")
+	id, found, err := c.FindTagIDByAlias(context.Background(), "nothing")
 	if err != nil || found || id != "" {
 		t.Errorf("got (%q, %v, %v)", id, found, err)
 	}

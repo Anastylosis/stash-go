@@ -92,3 +92,48 @@ description, `Aliases: []string{}` removes every alias.
 "leave it alone". Check code that builds a list by filtering
 (`update.TagIDs = without(scene.TagIDs(), id)`): when the filter removes the
 last entry, the list is now emptied rather than refused.
+
+### Lookups renamed: `FindX(id)` returns the record, `…IDBy…` returns an id
+
+| v0.11 | v1 | returns |
+|---|---|---|
+| `FindTag(ctx, name)` | `FindTagIDByName(ctx, name)` | id |
+| `FindPerformer(ctx, name)` | `FindPerformerIDByName(ctx, name)` | id |
+| `FindStudio(ctx, name)` | `FindStudioIDByName(ctx, name)` | id |
+| `FindTagByAlias(ctx, alias)` | `FindTagIDByAlias(ctx, alias)` | id |
+| `FindPerformerByStashID(ctx, endpoint, id)` | `FindPerformerIDByStashID(ctx, endpoint, id)` | id |
+| `FindTagByID(ctx, id)` | `FindTag(ctx, id)` | `*Tag` |
+| `FindPerformerByID(ctx, id)` | `FindPerformer(ctx, id)` | `*Performer` |
+| `FindStudioByID(ctx, id)` | `FindStudio(ctx, id)` | `*Studio` |
+| `FindSavedFilter(ctx, mode, name)` | `FindSavedFilterByName(ctx, mode, name)` | `*SavedFilter` |
+| `FindSavedFilterByID(ctx, id)` | `FindSavedFilter(ctx, id)` | `*SavedFilter` |
+
+Now every `FindX(ctx, id)` returns the record, like `FindScene`, `FindFile`
+and `FindJob` always did.
+
+**The compiler does not catch all of this.** `FindTag`, `FindPerformer`,
+`FindStudio` and `FindSavedFilter` still exist with a string argument, so an
+old call by name still compiles — it now looks the name up as an id, finds
+nothing, and returns `found == false`. The return types differ (`*Tag` where
+the old call gave a string id), which catches most uses, but not code that
+only reads `found`. Rename the name lookups first:
+
+```sh
+grep -rnE '\.(FindTag|FindPerformer|FindStudio)\(|\.FindSavedFilter\(ctx, *stash\.' --include='*.go' .
+```
+
+Every hit that passes a name becomes the `…IDByName` call (or
+`FindSavedFilterByName`); then rename the `…ByID` calls.
+
+### Removed: `Studios`, `Tags`, `Version`
+
+```go
+// v0.11
+studios, count, err := c.Studios(ctx, page, perPage)
+tags, count, err := c.Tags(ctx, page, perPage)
+v, err := c.Version(ctx)
+// v1
+studios, count, err := c.FindStudios(ctx, stash.StudioFilter{}, page, perPage)
+tags, count, err := c.FindTags(ctx, stash.TagFilter{}, page, perPage)
+sv, err := c.ServerVersion(ctx) // sv.Version
+```

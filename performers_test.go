@@ -90,10 +90,10 @@ func TestFindPerformerByStashID(t *testing.T) {
 	srv := httptest.NewServer(capt.handler(`{"data":{"findPerformers":{"performers":[{"id":"42","stash_ids":[{"endpoint":"https://example.test/graphql","stash_id":"abc-123"}]}]}}}`))
 	defer srv.Close()
 
-	id, found, err := NewClient(srv.URL).FindPerformerByStashID(context.Background(),
+	id, found, err := NewClient(srv.URL).FindPerformerIDByStashID(context.Background(),
 		"https://example.test/graphql", "abc-123")
 	if err != nil {
-		t.Fatalf("FindPerformerByStashID: %v", err)
+		t.Fatalf("FindPerformerIDByStashID: %v", err)
 	}
 	if !found || id != "42" {
 		t.Errorf("got (%q, %v)", id, found)
@@ -106,9 +106,9 @@ func TestFindPerformerByStashID(t *testing.T) {
 
 func TestFindPerformerByStashIDNotFound(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findPerformers":{"performers":[]}}}`))
-	id, found, err := c.FindPerformerByStashID(context.Background(), "https://example.test/graphql", "nope")
+	id, found, err := c.FindPerformerIDByStashID(context.Background(), "https://example.test/graphql", "nope")
 	if err != nil {
-		t.Fatalf("FindPerformerByStashID: %v", err)
+		t.Fatalf("FindPerformerIDByStashID: %v", err)
 	}
 	if found || id != "" {
 		t.Errorf("got (%q, %v), want empty", id, found)
@@ -117,7 +117,7 @@ func TestFindPerformerByStashIDNotFound(t *testing.T) {
 
 func TestFindPerformerByStashIDRefusesAnEmptyID(t *testing.T) {
 	_, c := server(t, reply(`{"data":{}}`))
-	if _, _, err := c.FindPerformerByStashID(context.Background(), "https://example.test/graphql", ""); err == nil {
+	if _, _, err := c.FindPerformerIDByStashID(context.Background(), "https://example.test/graphql", ""); err == nil {
 		t.Error("want an error for an empty stash id")
 	}
 }
@@ -130,9 +130,9 @@ func TestFindPerformerByIDDecodes(t *testing.T) {
 		"tags":[{"id":"3","name":"a tag"}],
 		"stash_ids":[{"endpoint":"https://example.test/graphql","stash_id":"abc-123"}]}}}`))
 
-	p, found, err := c.FindPerformerByID(context.Background(), "1")
+	p, found, err := c.FindPerformer(context.Background(), "1")
 	if err != nil || !found {
-		t.Fatalf("FindPerformerByID: %v, found=%v", err, found)
+		t.Fatalf("FindPerformer: %v, found=%v", err, found)
 	}
 	if p.HeightCM != 167 || p.SceneCount != 42 || len(p.Aliases) != 2 {
 		t.Errorf("performer = %+v", p)
@@ -144,7 +144,7 @@ func TestFindPerformerByIDDecodes(t *testing.T) {
 
 func TestFindPerformerByIDNotFound(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findPerformer":null}}`))
-	p, found, err := c.FindPerformerByID(context.Background(), "404")
+	p, found, err := c.FindPerformer(context.Background(), "404")
 	if err != nil || found || p != nil {
 		t.Errorf("got (%v, %v, %v)", p, found, err)
 	}
@@ -328,9 +328,9 @@ func TestPerformerFilterCriteria(t *testing.T) {
 func TestPerformerCareerYearsDecodeAsStrings(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findPerformer":{
 		"id":"1","name":"Example","career_start":"1999","career_end":"2010"}}}`))
-	p, found, err := c.FindPerformerByID(context.Background(), "1")
+	p, found, err := c.FindPerformer(context.Background(), "1")
 	if err != nil || !found {
-		t.Fatalf("FindPerformerByID: %v, found=%v", err, found)
+		t.Fatalf("FindPerformer: %v, found=%v", err, found)
 	}
 	if p.CareerStart != "1999" || p.CareerEnd != "2010" {
 		t.Errorf("career = %q..%q", p.CareerStart, p.CareerEnd)
@@ -446,7 +446,7 @@ func TestFindPerformerByStashIDChecksTheReturnedID(t *testing.T) {
 			stashIDPerformer("6", "https://other.test/graphql", "abc-123", testEndpoint, "abc-123")}, "6", true},
 	} {
 		_, cl := server(t, reply(performersReply(c.items...)))
-		id, found, err := cl.FindPerformerByStashID(context.Background(), testEndpoint, c.ask)
+		id, found, err := cl.FindPerformerIDByStashID(context.Background(), testEndpoint, c.ask)
 		if err != nil {
 			t.Fatalf("%s: %v", c.label, err)
 		}
@@ -458,7 +458,7 @@ func TestFindPerformerByStashIDChecksTheReturnedID(t *testing.T) {
 
 func TestFindPerformerByStashIDEmptyEndpointMatchesAny(t *testing.T) {
 	_, cl := server(t, reply(performersReply(stashIDPerformer("7", "https://other.test/graphql", "abc-123"))))
-	id, found, err := cl.FindPerformerByStashID(context.Background(), "", "abc-123")
+	id, found, err := cl.FindPerformerIDByStashID(context.Background(), "", "abc-123")
 	if err != nil || !found || id != "7" {
 		t.Errorf("got (%q, %v, %v), want (7, true, nil)", id, found, err)
 	}
@@ -488,7 +488,7 @@ func TestFindPerformerByStashIDReadsPastAPageOfWildcardMatches(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, performersReply(items...))
 	})
-	id, found, err := cl.FindPerformerByStashID(context.Background(), testEndpoint, "abc_123")
+	id, found, err := cl.FindPerformerIDByStashID(context.Background(), testEndpoint, "abc_123")
 	if err != nil || !found || id != "9" {
 		t.Fatalf("got (%q, %v, %v), want (9, true, nil)", id, found, err)
 	}
@@ -509,7 +509,7 @@ func TestFindPerformerByStashIDStopsAtTheLastPage(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, performersReply(items...))
 	})
-	if _, found, err := cl.FindPerformerByStashID(context.Background(), testEndpoint, "abc_123"); err != nil || found {
+	if _, found, err := cl.FindPerformerIDByStashID(context.Background(), testEndpoint, "abc_123"); err != nil || found {
 		t.Fatalf("got found=%v err=%v, want not found", found, err)
 	}
 	if calls != 2 {
@@ -528,9 +528,9 @@ func TestPerformerDecodesTheRemainingFields(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findPerformer":{"id":"1","name":"A","penis_length":15.5,
 		"circumcised":"CUT","ignore_auto_tag":true,"o_counter":3,
 		"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-02-01T00:00:00Z"}}}`))
-	p, found, err := c.FindPerformerByID(context.Background(), "1")
+	p, found, err := c.FindPerformer(context.Background(), "1")
 	if err != nil || !found {
-		t.Fatalf("FindPerformerByID: %v, %v", found, err)
+		t.Fatalf("FindPerformer: %v, %v", found, err)
 	}
 	if p.PenisLength == nil || *p.PenisLength != 15.5 || p.Circumcised != "CUT" || !p.IgnoreAutoTag ||
 		p.OCounter != 3 || p.CreatedAt == "" || p.UpdatedAt == "" {

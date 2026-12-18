@@ -14,9 +14,9 @@ func TestFindTagByIDDecodes(t *testing.T) {
 		"aliases":["from the card"],"scene_count":2070,
 		"parents":[{"id":"1","name":"dates"}],"children":[]}}}`))
 
-	tag, found, err := c.FindTagByID(context.Background(), "5")
+	tag, found, err := c.FindTag(context.Background(), "5")
 	if err != nil || !found {
-		t.Fatalf("FindTagByID: %v, found=%v", err, found)
+		t.Fatalf("FindTag: %v, found=%v", err, found)
 	}
 	if tag.SceneCount != 2070 || len(tag.Parents) != 1 || tag.Parents[0].Name != "dates" {
 		t.Errorf("tag = %+v", tag)
@@ -109,9 +109,9 @@ func TestDeleteTagsWithNothingToDo(t *testing.T) {
 func TestTagsPagesAndCounts(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findTags":{"count":212,"tags":[
 		{"id":"5","name":"date_from_scene","scene_count":2070}]}}}`))
-	got, count, err := c.Tags(context.Background(), 1, 10)
+	got, count, err := c.FindTags(context.Background(), TagFilter{}, 1, 10)
 	if err != nil {
-		t.Fatalf("Tags: %v", err)
+		t.Fatalf("FindTags: %v", err)
 	}
 	if count != 212 || len(got) != 1 || got[0].SceneCount != 2070 {
 		t.Errorf("got %d of %d: %+v", len(got), count, got)

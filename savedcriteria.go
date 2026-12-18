@@ -79,7 +79,7 @@ func (c *Client) savedSceneCriteria(ctx context.Context, filter SceneFilter) (ma
 		if len(tags.names) == 0 {
 			continue
 		}
-		items, err := c.labelled(ctx, tags.names, c.FindTag, ErrTagNotFound)
+		items, err := c.labelled(ctx, tags.names, c.FindTagIDByName, ErrTagNotFound)
 		if err != nil {
 			return nil, err
 		}
@@ -90,7 +90,7 @@ func (c *Client) savedSceneCriteria(ctx context.Context, filter SceneFilter) (ma
 	}
 
 	if filter.PerformerName != "" {
-		items, err := c.labelled(ctx, []string{filter.PerformerName}, c.FindPerformer, ErrPerformerNotFound)
+		items, err := c.labelled(ctx, []string{filter.PerformerName}, c.FindPerformerIDByName, ErrPerformerNotFound)
 		if err != nil {
 			return nil, err
 		}
@@ -101,7 +101,7 @@ func (c *Client) savedSceneCriteria(ctx context.Context, filter SceneFilter) (ma
 	}
 
 	if filter.StudioName != "" {
-		items, err := c.labelled(ctx, []string{filter.StudioName}, c.FindStudio, ErrStudioNotFound)
+		items, err := c.labelled(ctx, []string{filter.StudioName}, c.FindStudioIDByName, ErrStudioNotFound)
 		if err != nil {
 			return nil, err
 		}

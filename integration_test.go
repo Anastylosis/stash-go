@@ -52,11 +52,11 @@ func TestLivePing(t *testing.T) {
 }
 
 func TestLiveVersion(t *testing.T) {
-	v, err := client(t).Version(context.Background())
+	v, err := client(t).ServerVersion(context.Background())
 	if err != nil {
-		t.Fatalf("Version: %v", err)
+		t.Fatalf("ServerVersion: %v", err)
 	}
-	t.Logf("server version %s", v)
+	t.Logf("server version %s", v.Version)
 }
 
 // The shared selection set must decode against the real schema — a field the
@@ -211,13 +211,13 @@ func TestLiveEntityLookupsFindWhatScenesReference(t *testing.T) {
 	names := map[string]string{}
 	for _, s := range scenes {
 		if len(s.Tags) > 0 && names["tag"] == "" {
-			names["tag"], lookups["tag"] = s.Tags[0].Name, c.FindTag
+			names["tag"], lookups["tag"] = s.Tags[0].Name, c.FindTagIDByName
 		}
 		if len(s.Performers) > 0 && names["performer"] == "" {
-			names["performer"], lookups["performer"] = s.Performers[0].Name, c.FindPerformer
+			names["performer"], lookups["performer"] = s.Performers[0].Name, c.FindPerformerIDByName
 		}
 		if s.Studio != nil && names["studio"] == "" {
-			names["studio"], lookups["studio"] = s.Studio.Name, c.FindStudio
+			names["studio"], lookups["studio"] = s.Studio.Name, c.FindStudioIDByName
 		}
 	}
 	if len(names) == 0 {
@@ -241,9 +241,9 @@ func TestLiveEntityLookupsMissDeliberately(t *testing.T) {
 	c := client(t)
 	ctx := context.Background()
 	for kind, find := range map[string]func(context.Context, string) (string, bool, error){
-		"tag":       c.FindTag,
-		"performer": c.FindPerformer,
-		"studio":    c.FindStudio,
+		"tag":       c.FindTagIDByName,
+		"performer": c.FindPerformerIDByName,
+		"studio":    c.FindStudioIDByName,
 	} {
 		_, found, err := find(ctx, "stash_go_nonexistent_42xyz")
 		if err != nil {
@@ -459,7 +459,7 @@ func TestLiveFindPerformerByStashIDIsExact(t *testing.T) {
 		t.Skipf("no performer with a stash id: %v", err)
 	}
 	p, sid := performers[0], performers[0].StashIDs[0]
-	id, found, err := c.FindPerformerByStashID(ctx, sid.Endpoint, sid.ID)
+	id, found, err := c.FindPerformerIDByStashID(ctx, sid.Endpoint, sid.ID)
 	if err != nil || !found || id != p.ID {
 		t.Fatalf("exact id: got (%q, %v, %v), want %q", id, found, err, p.ID)
 	}
@@ -471,7 +471,7 @@ func TestLiveFindPerformerByStashIDIsExact(t *testing.T) {
 		if wrong == sid.ID {
 			continue
 		}
-		if got, found, err := c.FindPerformerByStashID(ctx, sid.Endpoint, wrong); err != nil || found {
+		if got, found, err := c.FindPerformerIDByStashID(ctx, sid.Endpoint, wrong); err != nil || found {
 			t.Errorf("%s: got (%q, %v, %v), want not found", label, got, found, err)
 		}
 	}
@@ -480,9 +480,9 @@ func TestLiveFindPerformerByStashIDIsExact(t *testing.T) {
 func TestLiveFindTagByAliasIsExact(t *testing.T) {
 	c := client(t)
 	ctx := context.Background()
-	tags, _, err := c.Tags(ctx, 1, 100)
+	tags, _, err := c.FindTags(ctx, TagFilter{}, 1, 100)
 	if err != nil {
-		t.Fatalf("Tags: %v", err)
+		t.Fatalf("FindTags: %v", err)
 	}
 	var tag *Tag
 	for i := range tags {
@@ -496,7 +496,7 @@ func TestLiveFindTagByAliasIsExact(t *testing.T) {
 	}
 	alias := tag.Aliases[0]
 	hasAlias := func(id, want string) bool {
-		got, _, err := c.FindTagByID(ctx, id)
+		got, _, err := c.FindTag(ctx, id)
 		if err != nil || got == nil {
 			return false
 		}
@@ -507,7 +507,7 @@ func TestLiveFindTagByAliasIsExact(t *testing.T) {
 		}
 		return false
 	}
-	id, found, err := c.FindTagByAlias(ctx, alias)
+	id, found, err := c.FindTagIDByAlias(ctx, alias)
 	if err != nil || !found || !hasAlias(id, alias) {
 		t.Fatalf("exact alias %q: got (%q, %v, %v)", alias, id, found, err)
 	}
@@ -516,7 +516,7 @@ func TestLiveFindTagByAliasIsExact(t *testing.T) {
 		"percent":    "%",
 		"underscore": swapRune(alias, 0, '_'),
 	} {
-		got, found, err := c.FindTagByAlias(ctx, wrong)
+		got, found, err := c.FindTagIDByAlias(ctx, wrong)
 		if err != nil {
 			t.Errorf("%s: %v", label, err)
 		}
@@ -916,7 +916,7 @@ func TestLiveFindFolderMissing(t *testing.T) {
 func TestLiveFindSavedFilterByID(t *testing.T) {
 	c := client(t)
 	ctx := context.Background()
-	if _, found, err := c.FindSavedFilterByID(ctx, "999999999"); err != nil || found {
+	if _, found, err := c.FindSavedFilter(ctx, "999999999"); err != nil || found {
 		t.Errorf("missing id: found=%v err=%v", found, err)
 	}
 	listed, err := c.SavedFilters(ctx, FilterScenes)
@@ -927,9 +927,9 @@ func TestLiveFindSavedFilterByID(t *testing.T) {
 		t.Log("no saved scene filters to look up")
 		return
 	}
-	got, found, err := c.FindSavedFilterByID(ctx, listed[0].ID)
+	got, found, err := c.FindSavedFilter(ctx, listed[0].ID)
 	if err != nil || !found || got.Name != listed[0].Name || got.Mode != FilterScenes {
-		t.Fatalf("FindSavedFilterByID: %+v, found=%v, err=%v", got, found, err)
+		t.Fatalf("FindSavedFilter: %+v, found=%v, err=%v", got, found, err)
 	}
 }
 

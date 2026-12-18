@@ -83,8 +83,8 @@ func (t TagUpdate) fields() map[string]any {
 	return in
 }
 
-// FindTagByID returns one tag with everything Stash stores about it.
-func (c *Client) FindTagByID(ctx context.Context, id string) (tag *Tag, found bool, err error) {
+// FindTag returns one tag with everything Stash stores about it.
+func (c *Client) FindTag(ctx context.Context, id string) (tag *Tag, found bool, err error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `query($id: ID!) { findTag(id: $id) {` + TagFields + `} }`,
 		Variables: map[string]any{"id": id},
@@ -93,15 +93,15 @@ func (c *Client) FindTagByID(ctx context.Context, id string) (tag *Tag, found bo
 		return nil, false, fmt.Errorf("stash: finding tag %s: %w", id, err)
 	}
 	var result struct {
-		FindTag *Tag `json:"findTag"`
+		FindTagIDByName *Tag `json:"findTag"`
 	}
 	if err := json.Unmarshal(data, &result); err != nil {
 		return nil, false, fmt.Errorf("stash: decoding tag %s: %w", id, err)
 	}
-	if result.FindTag == nil {
+	if result.FindTagIDByName == nil {
 		return nil, false, nil
 	}
-	return result.FindTag, true, nil
+	return result.FindTagIDByName, true, nil
 }
 
 // TagFilter narrows [Client.FindTags]. The zero value matches every tag.
@@ -144,30 +144,6 @@ func (c *Client) FindTags(ctx context.Context, filter TagFilter, page, perPage i
 			},
 			"tag_filter": filter.criteria(),
 		},
-	})
-	if err != nil {
-		return nil, 0, fmt.Errorf("stash: finding tags: %w", err)
-	}
-	var result struct {
-		FindTags struct {
-			Count int   `json:"count"`
-			Tags  []Tag `json:"tags"`
-		} `json:"findTags"`
-	}
-	if err := json.Unmarshal(data, &result); err != nil {
-		return nil, 0, fmt.Errorf("stash: decoding tags: %w", err)
-	}
-	return result.FindTags.Tags, result.FindTags.Count, nil
-}
-
-// Tags returns one page of tags plus the total count, sorted by name.
-func (c *Client) Tags(ctx context.Context, page, perPage int) ([]Tag, int, error) {
-	data, err := c.do(ctx, graphqlRequest{
-		Query: `query($filter: FindFilterType) { findTags(filter: $filter) {
-			count tags {` + TagFields + `} } }`,
-		Variables: map[string]any{"filter": map[string]any{
-			"page": page, "per_page": perPage, "sort": "name", "direction": "ASC",
-		}},
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("stash: finding tags: %w", err)

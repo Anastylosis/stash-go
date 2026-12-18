@@ -244,17 +244,6 @@ func TestExecuteReturnsRawData(t *testing.T) {
 	}
 }
 
-func TestVersion(t *testing.T) {
-	_, c := server(t, reply(`{"data":{"version":{"version":"v0.28.1"}}}`))
-	v, err := c.Version(context.Background())
-	if err != nil {
-		t.Fatalf("Version: %v", err)
-	}
-	if v != "v0.28.1" {
-		t.Errorf("Version = %q, want v0.28.1", v)
-	}
-}
-
 // GraphQL errors carry `path` and `extensions`, and that is where a server
 // says something machine-readable. Flattening to a message string throws away
 // the only structured error the API offers.

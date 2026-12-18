@@ -12,9 +12,9 @@ import (
 
 func TestFindNamedReturnsFirstMatch(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findTags":{"tags":[{"id":"7","name":"anal"}]}}}`))
-	id, found, err := c.FindTag(context.Background(), "anal")
+	id, found, err := c.FindTagIDByName(context.Background(), "anal")
 	if err != nil || !found {
-		t.Fatalf("FindTag: %v, found=%v", err, found)
+		t.Fatalf("FindTagIDByName: %v, found=%v", err, found)
 	}
 	if id != "7" {
 		t.Errorf("id = %q, want 7", id)
@@ -23,9 +23,9 @@ func TestFindNamedReturnsFirstMatch(t *testing.T) {
 
 func TestFindNamedEmptyIsNotAnError(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findStudios":{"studios":[]}}}`))
-	id, found, err := c.FindStudio(context.Background(), "nope")
+	id, found, err := c.FindStudioIDByName(context.Background(), "nope")
 	if err != nil {
-		t.Fatalf("FindStudio: %v", err)
+		t.Fatalf("FindStudioIDByName: %v", err)
 	}
 	if found || id != "" {
 		t.Errorf("got (%q, %v), want an empty id and found=false", id, found)
@@ -151,9 +151,11 @@ var findCases = []struct {
 	op   string
 	find func(c *Client, name string) (string, bool, error)
 }{
-	{"tag", "tags", "findTags", func(c *Client, n string) (string, bool, error) { return c.FindTag(context.Background(), n) }},
-	{"studio", "studios", "findStudios", func(c *Client, n string) (string, bool, error) { return c.FindStudio(context.Background(), n) }},
-	{"performer", "performers", "findPerformers", func(c *Client, n string) (string, bool, error) { return c.FindPerformer(context.Background(), n) }},
+	{"tag", "tags", "findTags", func(c *Client, n string) (string, bool, error) { return c.FindTagIDByName(context.Background(), n) }},
+	{"studio", "studios", "findStudios", func(c *Client, n string) (string, bool, error) { return c.FindStudioIDByName(context.Background(), n) }},
+	{"performer", "performers", "findPerformers", func(c *Client, n string) (string, bool, error) {
+		return c.FindPerformerIDByName(context.Background(), n)
+	}},
 }
 
 func namedReply(op, list string, items ...string) string {
@@ -240,7 +242,7 @@ func TestFindNamedStopsAtTheLastPage(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, namedReply("findTags", "tags", items...))
 	})
-	if _, found, err := cl.FindTag(context.Background(), "fss_import"); err != nil || found {
+	if _, found, err := cl.FindTagIDByName(context.Background(), "fss_import"); err != nil || found {
 		t.Fatalf("got found=%v err=%v, want not found", found, err)
 	}
 	if calls != 2 {
@@ -307,7 +309,7 @@ func TestFindTagByAliasChecksTheReturnedAliases(t *testing.T) {
 		{"a tag whose name matches but no alias does", "x", []string{aliasTag("6")}, "", false},
 	} {
 		_, cl := server(t, reply(namedReply("findTags", "tags", c.items...)))
-		id, found, err := cl.FindTagByAlias(context.Background(), c.ask)
+		id, found, err := cl.FindTagIDByAlias(context.Background(), c.ask)
 		if err != nil {
 			t.Fatalf("%s: %v", c.label, err)
 		}
@@ -341,7 +343,7 @@ func TestFindTagByAliasReadsPastAPageOfWildcardMatches(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, namedReply("findTags", "tags", items...))
 	})
-	id, found, err := cl.FindTagByAlias(context.Background(), "fss_import")
+	id, found, err := cl.FindTagIDByAlias(context.Background(), "fss_import")
 	if err != nil || !found || id != "9" {
 		t.Fatalf("got (%q, %v, %v), want (9, true, nil)", id, found, err)
 	}
@@ -362,7 +364,7 @@ func TestFindTagByAliasStopsAtTheLastPage(t *testing.T) {
 		}
 		_, _ = io.WriteString(w, namedReply("findTags", "tags", items...))
 	})
-	if _, found, err := cl.FindTagByAlias(context.Background(), "fss_import"); err != nil || found {
+	if _, found, err := cl.FindTagIDByAlias(context.Background(), "fss_import"); err != nil || found {
 		t.Fatalf("got found=%v err=%v, want not found", found, err)
 	}
 	if calls != 2 {

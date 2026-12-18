@@ -195,7 +195,7 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 	}
 
 	if filter.PerformerName != "" {
-		id, found, err := c.FindPerformer(ctx, filter.PerformerName)
+		id, found, err := c.FindPerformerIDByName(ctx, filter.PerformerName)
 		if err != nil {
 			return nil, fmt.Errorf("stash: resolving performer %q: %w", filter.PerformerName, err)
 		}
@@ -209,7 +209,7 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 	}
 
 	if filter.StudioName != "" {
-		id, found, err := c.FindStudio(ctx, filter.StudioName)
+		id, found, err := c.FindStudioIDByName(ctx, filter.StudioName)
 		if err != nil {
 			return nil, fmt.Errorf("stash: resolving studio %q: %w", filter.StudioName, err)
 		}
@@ -241,7 +241,7 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 		}
 		ids := make([]string, 0, len(tags.names))
 		for _, name := range tags.names {
-			id, found, err := c.FindTag(ctx, name)
+			id, found, err := c.FindTagIDByName(ctx, name)
 			if err != nil {
 				return nil, fmt.Errorf("stash: resolving tag %q: %w", name, err)
 			}

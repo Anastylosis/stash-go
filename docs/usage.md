@@ -372,7 +372,7 @@ studioID, err := c.EnsureStudio(ctx, "Example Studio")
 first-class, so a tag may already exist under a name you do not know — creating
 blindly makes a duplicate that then has to be merged by hand.
 
-The name lookups (`FindTag`, `FindStudio`, `FindPerformer`) check the name
+The name lookups (`FindTagIDByName`, `FindStudioIDByName`, `FindPerformerIDByName`) check the name
 Stash returns. Stash compares with SQL `LIKE`, so `_` and `%` in a name are
 wildcards and `fss_import` would also return `fssXimport`; the client keeps
 only an entity whose name is the one asked for. Case is ignored, because Stash
@@ -383,12 +383,12 @@ that differs in case.
 The narrower operations are available when you need them:
 
 ```go
-id, found, err := c.FindTag(ctx, name)
-id, found, err := c.FindTagByAlias(ctx, name)
+id, found, err := c.FindTagIDByName(ctx, name)
+id, found, err := c.FindTagIDByAlias(ctx, name)
 id, err := c.CreateTag(ctx, name)
 ```
 
-`FindTagByAlias` is checked the same way: it returns a tag only if one of its
+`FindTagIDByAlias` is checked the same way: it returns a tag only if one of its
 aliases is the one asked for (case ignored, an exact-case alias preferred), and
 reads every page of candidates so wildcard matches cannot hide it. Before this
 it returned the first tag Stash listed, which could be a different tag when the
@@ -472,12 +472,12 @@ partial update that only sends what you set, a separate call to empty a field,
 and a merge for the duplicates every library grows.
 
 ```go
-studio, found, err := c.FindStudioByID(ctx, id)
+studio, found, err := c.FindStudio(ctx, id)
 details := "corrected"
 err = c.UpdateStudio(ctx, stash.StudioUpdate{ID: id, Details: &details})
 err = c.ClearStudioFields(ctx, id, "aliases")
 
-tag, found, err := c.FindTagByID(ctx, id)
+tag, found, err := c.FindTag(ctx, id)
 err = c.MergeTags(ctx, keepID, []string{foldedAwayID}, nil)
 
 studios, count, err := c.FindStudios(ctx, stash.StudioFilter{AliasContains: "example"}, 1, 50)
@@ -486,7 +486,7 @@ tags, count, err := c.FindTags(ctx, stash.TagFilter{NameContains: "outdoor"}, 1,
 
 `FindStudios` and `FindTags` match by substring, case-insensitively. A name
 and an alias set together must both match; to find "named or also known as",
-search twice. `FindStudio` and `FindTag` are the exact lookups.
+search twice. `FindStudioIDByName` and `FindTagIDByName` are the exact lookups.
 
 A studio or tag reached **through a scene** carries only `ID` and `Name`: the
 shared scene selection asks for no more, because a page of scenes should not
@@ -617,12 +617,12 @@ a second of the same name, and carries its `ui_options` across — Stash allows
 the duplicate, and a program run twice should not leave two identical entries
 in someone's sidebar.
 
-`SavedFilters`, `FindSavedFilter` and `DestroySavedFilter` are the rest.
-`FindSavedFilterByID` is the lookup by id, which is the only identity a filter
+`SavedFilters`, `FindSavedFilterByName` and `DestroySavedFilter` are the rest.
+`FindSavedFilter` is the lookup by id, which is the only identity a filter
 has — names repeat, and a filter renamed in the UI keeps its id:
 
 ```go
-filter, found, err := c.FindSavedFilterByID(ctx, id)
+filter, found, err := c.FindSavedFilter(ctx, id)
 ```
 
 ## Adding tags without replacing them
@@ -1219,7 +1219,7 @@ so one only the calling machine can reach will not work.
 ### Reading, changing and removing them
 
 ```go
-p, found, err := c.FindPerformerByID(ctx, id)
+p, found, err := c.FindPerformer(ctx, id)
 list, count, err := c.FindPerformers(ctx,
     stash.PerformerFilter{Gender: "FEMALE", HasScenes: &no}, 1, 100)
 ```
@@ -1278,16 +1278,16 @@ and there is nothing to copy from. None of this is reversible.
 ### Find by stash id, not by name
 
 ```go
-id, found, err := c.FindPerformerByStashID(ctx, endpoint, "abc-123")
+id, found, err := c.FindPerformerIDByStashID(ctx, endpoint, "abc-123")
 ```
 
-`FindPerformer` matches a name, and a name is neither unique nor stable — two
+`FindPerformerIDByName` matches a name, and a name is neither unique nor stable — two
 performers share one, one performer changes theirs, a scraper writes it with
 different punctuation. A stash-box id is the same string forever, which makes
 it the check worth making before creating anything.
 
 Stash compares the id with SQL `LIKE`, so `_` and `%` are wildcards on the
-server and case is ignored. `FindPerformerByStashID` therefore compares the ids
+server and case is ignored. `FindPerformerIDByStashID` therefore compares the ids
 it gets back with the one asked for, byte for byte, and returns a performer
 only if it holds exactly that id (under that endpoint, unless the endpoint is
 empty). It used to return the first performer Stash listed, which could be a
@@ -1444,8 +1444,8 @@ if ok, err := c.Supports(ctx, "groups"); err == nil && ok {
 
 Introspection runs once per client and is cached.
 
-`Version` reports the server's version string if you need to gate on it
-directly.
+`ServerVersion` reports the server's version (with its build hash and time)
+if you need to gate on it directly.
 
 ## Anything not wrapped
 

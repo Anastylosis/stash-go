@@ -181,7 +181,7 @@ type Tag struct {
 // shared scene selection asks for nothing more, because a page of scenes would
 // otherwise drag a full performer record along for every credit. Gender is
 // there so a rule can skip credits without a lookup each.
-// [Client.FindPerformerByID] and [Client.FindPerformers] fill the rest in.
+// [Client.FindPerformer] and [Client.FindPerformers] fill the rest in.
 type Performer struct {
 	ID             string   `json:"id"`
 	Name           string   `json:"name"`

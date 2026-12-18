@@ -80,8 +80,7 @@ type ServerVersion struct {
 }
 
 // ServerVersion returns the build the server is running, hash and build time
-// included. [Client.Version] is the same call when only the version string is
-// wanted.
+// included.
 func (c *Client) ServerVersion(ctx context.Context) (ServerVersion, error) {
 	data, err := c.do(ctx, graphqlRequest{Query: `{ version { version hash build_time } }`})
 	if err != nil {
