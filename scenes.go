@@ -92,6 +92,75 @@ query FindScenes($filter: FindFilterType, $scene_filter: SceneFilterType) {
 }`
 }
 
+func stashIDCriterion(modifier, endpoint string) (map[string]any, error) {
+	criterion := map[string]any{"modifier": modifier}
+	if endpoint != "" {
+		if strings.Contains(endpoint, "'") {
+			return nil, errQuoteInEndpoint
+		}
+		criterion["endpoint"] = endpoint
+	}
+	return criterion, nil
+}
+
+// addShapeCriteria adds the title, missing-field, resolution and duration
+// criteria.
+func addShapeCriteria(sceneFilter map[string]any, filter SceneFilter) error {
+	if filter.TitleContains != "" {
+		sceneFilter["title"] = map[string]any{"value": filter.TitleContains, "modifier": "INCLUDES"}
+	}
+	if filter.Missing != "" {
+		sceneFilter["is_missing"] = filter.Missing
+	}
+	resolution, err := resolutionCriterion(filter)
+	if err != nil {
+		return err
+	}
+	if resolution != nil {
+		sceneFilter["resolution"] = resolution
+	}
+	if duration := durationCriterion(filter.DurationMin, filter.DurationMax); duration != nil {
+		sceneFilter["duration"] = duration
+	}
+	return nil
+}
+
+func resolutionCriterion(filter SceneFilter) (map[string]any, error) {
+	var set []map[string]any
+	for _, r := range []struct{ value, modifier string }{
+		{filter.Resolution, "EQUALS"},
+		{filter.ResolutionBelow, "LESS_THAN"},
+		{filter.ResolutionAbove, "GREATER_THAN"},
+	} {
+		if r.value != "" {
+			set = append(set, map[string]any{"value": r.value, "modifier": r.modifier})
+		}
+	}
+	switch len(set) {
+	case 0:
+		return nil, nil
+	case 1:
+		return set[0], nil
+	default:
+		return nil, errTwoResolutions
+	}
+}
+
+// durationCriterion bounds whole seconds, inclusive at both ends. Stash's
+// BETWEEN is inclusive but its one-sided forms are strict, hence the
+// off-by-one.
+func durationCriterion(lo, hi int) map[string]any {
+	switch {
+	case lo > 0 && hi > 0:
+		return map[string]any{"value": lo, "value2": hi, "modifier": "BETWEEN"}
+	case lo > 0:
+		return map[string]any{"value": lo - 1, "modifier": "GREATER_THAN"}
+	case hi > 0:
+		return map[string]any{"value": hi + 1, "modifier": "LESS_THAN"}
+	}
+	return nil
+}
+
 // SceneFilterCriteria renders a [SceneFilter] as the criterion map Stash
 // speaks, resolving performer, studio and tag names to ids on the way.
 //
@@ -110,53 +179,15 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 		if *filter.HasStashID {
 			modifier = "NOT_NULL"
 		}
-		criterion := map[string]any{"modifier": modifier}
-		if filter.StashIDEndpoint != "" {
-			if strings.Contains(filter.StashIDEndpoint, "'") {
-				return nil, errQuoteInEndpoint
-			}
-			criterion["endpoint"] = filter.StashIDEndpoint
+		criterion, err := stashIDCriterion(modifier, filter.StashIDEndpoint)
+		if err != nil {
+			return nil, err
 		}
 		sceneFilter["stash_id_endpoint"] = criterion
 	}
 
-	if filter.TitleContains != "" {
-		sceneFilter["title"] = map[string]any{"value": filter.TitleContains, "modifier": "INCLUDES"}
-	}
-
-	if filter.Missing != "" {
-		sceneFilter["is_missing"] = filter.Missing
-	}
-
-	var resolutions []map[string]any
-	for _, r := range []struct{ value, modifier string }{
-		{filter.Resolution, "EQUALS"},
-		{filter.ResolutionBelow, "LESS_THAN"},
-		{filter.ResolutionAbove, "GREATER_THAN"},
-	} {
-		if r.value != "" {
-			resolutions = append(resolutions, map[string]any{"value": r.value, "modifier": r.modifier})
-		}
-	}
-	switch len(resolutions) {
-	case 0:
-	case 1:
-		sceneFilter["resolution"] = resolutions[0]
-	default:
-		return nil, errTwoResolutions
-	}
-
-	// Stash compares whole seconds with BETWEEN, which is inclusive; the
-	// one-sided forms are strict, hence the off-by-one.
-	switch {
-	case filter.DurationMin > 0 && filter.DurationMax > 0:
-		sceneFilter["duration"] = map[string]any{
-			"value": filter.DurationMin, "value2": filter.DurationMax, "modifier": "BETWEEN",
-		}
-	case filter.DurationMin > 0:
-		sceneFilter["duration"] = map[string]any{"value": filter.DurationMin - 1, "modifier": "GREATER_THAN"}
-	case filter.DurationMax > 0:
-		sceneFilter["duration"] = map[string]any{"value": filter.DurationMax + 1, "modifier": "LESS_THAN"}
+	if err := addShapeCriteria(sceneFilter, filter); err != nil {
+		return nil, err
 	}
 
 	if filter.PerformerName != "" {
