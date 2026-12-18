@@ -787,6 +787,8 @@ func TestLiveAdminSchemaShapes(t *testing.T) {
 		{"StudioFilterType", []string{"name", "aliases"}},
 		{"TagFilterType", []string{"name", "aliases"}},
 		{"ScrapeMultiScenesInput", []string{"scene_ids"}},
+		{"ScrapedScene", []string{"fingerprints"}},
+		{"StashBoxFingerprint", []string{"algorithm", "hash", "duration"}},
 		{"Scene", []string{"captions", "groups", "play_count", "play_duration", "last_played_at", "resume_time", "created_at", "updated_at"}},
 		{"SystemStatus", []string{"status", "databaseSchema", "appSchema", "databasePath", "configPath"}},
 		{"Version", []string{"version", "hash", "build_time"}},

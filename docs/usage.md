@@ -1198,7 +1198,7 @@ cover, not a failure.
 Identifying a whole library one scene at a time is the slow way round:
 
 ```go
-batch := sceneIDs[:20]
+batch := sceneIDs[:40]
 candidates, err := c.ScrapeMultiScenes(ctx, endpoint, batch)
 for i, forScene := range candidates {
     // forScene is what the stash-box offered for batch[i]; empty means no match.
@@ -1207,10 +1207,12 @@ for i, forScene := range candidates {
 
 The result is parallel to the ids given — one entry per scene, in order, empty
 where the stash-box recognised nothing — so the two slices can be walked
-together. Stash queries the stash-box once per scene either way and paces
-itself by its own `max_requests_per_minute`, so the batch size is a question
-of how much work a failed request loses, not of politeness. Twenty or so is
-comfortable.
+together. Stash sends the stash-box one request per 40 scenes, so 40 is the
+natural batch; a larger one only loses more work when a request fails.
+
+Each candidate carries the stash-box record's `Fingerprints`. How many of the
+local file's fingerprints appear there, and how far the durations differ, is
+the evidence for a match: one shared phash is weaker than an oshash.
 
 ### Scraping a scene by URL
 

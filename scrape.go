@@ -144,6 +144,18 @@ type ScrapedScene struct {
 	Studio       *ScrapedStudio     `json:"studio"`
 	Performers   []ScrapedPerformer `json:"performers"`
 	Tags         []ScrapedTag       `json:"tags"`
+	// Fingerprints are the stash-box record's: the evidence for a match.
+	// Empty from a scraper that is not a stash-box.
+	Fingerprints []ScrapedFingerprint `json:"fingerprints"`
+}
+
+// ScrapedFingerprint is a fingerprint on a stash-box scene. Algorithm is
+// "MD5", "OSHASH" or "PHASH"; Duration is in seconds, as the submitter's
+// file reported it.
+type ScrapedFingerprint struct {
+	Algorithm string `json:"algorithm"`
+	Hash      string `json:"hash"`
+	Duration  int    `json:"duration"`
 }
 
 // ScrapedStudio is a studio as a scraper describes one. StoredID is set when
@@ -217,12 +229,10 @@ func (c *Client) ScrapeSceneByID(ctx context.Context, endpoint, sceneID string) 
 // gets an empty entry rather than being dropped, so the two slices can be
 // walked together.
 //
-// This is the call to reach for when identifying a whole library. Stash
-// queries the stash-box once per scene either way, but a batch costs one HTTP
-// round trip instead of one per scene, and Stash's own
-// max_requests_per_minute paces the upstream calls — so the batch size is a
-// question of how much work to lose if the request fails, not of politeness.
-// Twenty or so is comfortable.
+// This is the call to reach for when identifying a whole library. Stash sends
+// the stash-box one request per 40 scenes, so 40 is the natural batch: more
+// only makes one failure cost more, since a failed upstream request fails the
+// whole call.
 func (c *Client) ScrapeMultiScenes(ctx context.Context, endpoint string, sceneIDs []string) ([][]ScrapedScene, error) {
 	if endpoint == "" {
 		return nil, fmt.Errorf("stash: scraping scenes: no endpoint")
@@ -254,7 +264,8 @@ const scrapedSceneFields = `
 	title code date details director urls image duration remote_site_id
 	studio { name stored_id remote_site_id url }
 	performers { name gender remote_site_id stored_id images country birthdate }
-	tags { name stored_id }`
+	tags { name stored_id }
+	fingerprints { algorithm hash duration }`
 
 func (c *Client) scrapeScenes(ctx context.Context, endpoint string, input map[string]any, what string) ([]ScrapedScene, error) {
 	data, err := c.do(ctx, graphqlRequest{
