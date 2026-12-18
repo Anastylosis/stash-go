@@ -57,7 +57,9 @@ const SceneFields = `
   resume_time
   created_at
   updated_at
-  custom_fields`
+  custom_fields
+  interactive
+  interactive_speed`
 
 // FindScene returns one scene by ID. found is false when no scene has that ID,
 // which is not an error.
@@ -454,6 +456,7 @@ func emptyListField(update SceneUpdate) string {
 		{"performer_ids", update.PerformerIDs != nil && len(update.PerformerIDs) == 0},
 		{"gallery_ids", update.GalleryIDs != nil && len(update.GalleryIDs) == 0},
 		{"stash_ids", update.StashIDs != nil && len(update.StashIDs) == 0},
+		{"groups", update.Groups != nil && len(update.Groups) == 0},
 	} {
 		if f.empty {
 			return f.name

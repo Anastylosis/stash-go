@@ -275,11 +275,14 @@ err := c.UpdateScene(ctx, stash.SceneUpdate{
 Everything unset is left as it was. The pointer is what distinguishes "set this
 to empty" (`&""`) from "do not touch this" (`nil`).
 
-Settable: `Title`, `Code`, `Details`, `Director`, `Date`, `Rating100`, `URLs`,
-`TagIDs`, `PerformerIDs`, `StudioID`, `GalleryIDs`, `Organized`, `StashIDs`,
-`CoverImage`.
+Settable: every field of Stash's `SceneUpdateInput` that is not deprecated —
+`Title`, `Code`, `Details`, `Director`, `Date`, `ProductionDate`, `Rating100`,
+`URLs`, `TagIDs`, `PerformerIDs`, `StudioID`, `GalleryIDs`, `Groups`,
+`Organized`, `StashIDs`, `PrimaryFileID`, `CoverImage`, `ResumeTime`,
+`PlayDuration` and `CustomFields`. Play counts and o-counts are not fields
+here: Stash keeps them as histories with their own calls.
 
-The list fields (`URLs`, `TagIDs`, `PerformerIDs`, `GalleryIDs`, `StashIDs`) **replace** what
+The list fields (`URLs`, `TagIDs`, `PerformerIDs`, `GalleryIDs`, `Groups`, `StashIDs`) **replace** what
 is there rather than adding to it, so union them with the scene's current
 values first if that is what you mean. Being slices, they are omitted when nil
 and cannot express "clear this list". `UpdateScene` therefore returns an error

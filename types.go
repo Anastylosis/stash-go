@@ -37,6 +37,11 @@ type Scene struct {
 	UpdatedAt string `json:"updated_at"`
 
 	CustomFields map[string]any `json:"custom_fields"`
+
+	// Interactive is set when a funscript sits next to the video;
+	// InteractiveSpeed is its average speed, nil when unknown.
+	Interactive      bool `json:"interactive"`
+	InteractiveSpeed *int `json:"interactive_speed"`
 }
 
 // SceneGroup is a scene's membership of a group — what Stash called a movie
@@ -45,6 +50,13 @@ type Scene struct {
 type SceneGroup struct {
 	Group      Group `json:"group"`
 	SceneIndex *int  `json:"scene_index"`
+}
+
+// SceneGroupInput puts a scene in a group, at SceneIndex when the group
+// orders its scenes.
+type SceneGroupInput struct {
+	GroupID    string `json:"group_id"`
+	SceneIndex *int   `json:"scene_index,omitempty"`
 }
 
 // Group is a Stash group, as a scene reports its membership of one. Only the
@@ -250,6 +262,11 @@ type SceneUpdate struct {
 	GalleryIDs     []string  `json:"gallery_ids,omitempty"`
 	Organized      *bool     `json:"organized,omitempty"`
 	StashIDs       []StashID `json:"stash_ids,omitempty"`
+	// Groups replaces the scene's group memberships.
+	Groups []SceneGroupInput `json:"groups,omitempty"`
+	// ResumeTime and PlayDuration are in seconds.
+	ResumeTime   *float64 `json:"resume_time,omitempty"`
+	PlayDuration *float64 `json:"play_duration,omitempty"`
 
 	// PrimaryFileID picks which of the scene's files it streams from, and
 	// which one's resolution and codec it reports as its own. The file must

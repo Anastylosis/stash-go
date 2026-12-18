@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -135,5 +136,95 @@ func TestSchemaCheckCatchesAnUnknownField(t *testing.T) {
 	}
 	if msg := validateRequest(`{ version { version } }`, nil); msg != "" {
 		t.Errorf("a valid query failed: %s", msg)
+	}
+}
+
+// fill sets every field of a struct to a non-zero value, so a fields() method
+// emits every key it knows.
+func fill(v reflect.Value) {
+	if v.Type() == reflect.TypeFor[CustomFieldsUpdate]() {
+		v.Set(reflect.ValueOf(CustomFieldsUpdate{Partial: map[string]any{"k": 1}}))
+		return
+	}
+	switch v.Kind() {
+	case reflect.Pointer:
+		v.Set(reflect.New(v.Type().Elem()))
+		fill(v.Elem())
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			if v.Type().Field(i).IsExported() {
+				fill(v.Field(i))
+			}
+		}
+	case reflect.Slice:
+		v.Set(reflect.MakeSlice(v.Type(), 1, 1))
+		fill(v.Index(0))
+	case reflect.Map:
+		v.Set(reflect.MakeMap(v.Type()))
+		v.SetMapIndex(reflect.ValueOf("k").Convert(v.Type().Key()), reflect.Zero(v.Type().Elem()))
+	case reflect.String:
+		v.SetString("1")
+	case reflect.Int, reflect.Int64:
+		v.SetInt(1)
+	case reflect.Float64:
+		v.SetFloat(1)
+	case reflect.Bool:
+		v.SetBool(true)
+	}
+}
+
+func filled[T any]() T {
+	var v T
+	fill(reflect.ValueOf(&v).Elem())
+	return v
+}
+
+func jsonKeys(t *testing.T, v any) map[string]any {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// Every input field Stash accepts can be set from the Go type, and nothing
+// the Go type sends is unknown to Stash.
+func TestInputTypesCoverTheSchema(t *testing.T) {
+	// Not worth a field: a client-side correlation id, and deprecated inputs.
+	skip := set("clientMutationId")
+	for _, c := range []struct {
+		input string
+		sent  map[string]any
+	}{
+		{"SceneUpdateInput", jsonKeys(t, filled[SceneUpdate]())},
+		{"PerformerCreateInput", filled[PerformerInput]().fields()},
+		{"PerformerUpdateInput", filled[PerformerUpdate]().fields()},
+		{"StudioCreateInput", filled[StudioInput]().fields()},
+		{"StudioUpdateInput", filled[StudioUpdate]().fields()},
+		{"TagCreateInput", filled[TagInput]().fields()},
+		{"TagUpdateInput", filled[TagUpdate]().fields()},
+	} {
+		def := schema.Types[c.input]
+		if def == nil {
+			t.Fatalf("%s is not in the schema", c.input)
+		}
+		for _, f := range def.Fields {
+			if skip[f.Name] || f.Directives.ForName("deprecated") != nil {
+				continue
+			}
+			if _, ok := c.sent[f.Name]; !ok {
+				t.Errorf("%s.%s cannot be set", c.input, f.Name)
+			}
+		}
+		for k := range c.sent {
+			if def.Fields.ForName(k) == nil {
+				t.Errorf("%s has no field %q, which the Go type sends", c.input, k)
+			}
+		}
 	}
 }

@@ -26,6 +26,15 @@ Notes:
 - The check covers the request, not the response: decoding is still pinned by
   the stub bodies and, on a real server, by the integration suite.
 
+## Every input field can be set
+
+`TestInputTypesCoverTheSchema` fills each Go input type completely by
+reflection, renders it the way the client would send it, and compares the keys
+with the schema's input type in both directions: every non-deprecated input
+field must be reachable from Go, and nothing the Go type sends may be unknown
+to Stash. A new field in a Stash release fails this test until the Go type
+gains it.
+
 ## The schema files
 
 `testdata/schema/v0.32.1/` is `graphql/schema/` from the Stash release this
