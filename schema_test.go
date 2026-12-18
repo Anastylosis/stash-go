@@ -179,15 +179,9 @@ func filled[T any]() T {
 	return v
 }
 
-func jsonKeys(t *testing.T, v any) map[string]any {
-	t.Helper()
-	b, err := json.Marshal(v)
+func must(m map[string]any, err error) map[string]any {
 	if err != nil {
-		t.Fatal(err)
-	}
-	var m map[string]any
-	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatal(err)
+		panic(err)
 	}
 	return m
 }
@@ -201,7 +195,7 @@ func TestInputTypesCoverTheSchema(t *testing.T) {
 		input string
 		sent  map[string]any
 	}{
-		{"SceneUpdateInput", jsonKeys(t, filled[SceneUpdate]())},
+		{"SceneUpdateInput", must(filled[SceneUpdate]().fields())},
 		{"PerformerCreateInput", filled[PerformerInput]().fields()},
 		{"PerformerUpdateInput", filled[PerformerUpdate]().fields()},
 		{"StudioCreateInput", filled[StudioInput]().fields()},

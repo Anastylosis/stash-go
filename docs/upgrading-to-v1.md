@@ -83,3 +83,12 @@ err = c.MergeTags(ctx, keep, sources, &stash.TagUpdate{Name: &name})
 The update types can now write an empty string or an empty list, which the
 old shared types silently dropped: `Details: &empty` sets an empty
 description, `Aliases: []string{}` removes every alias.
+
+### Behaviour: an empty list in `SceneUpdate` empties it
+
+`UpdateScene` used to return an error for a non-nil empty list
+(`TagIDs: []string{}`); it now sends `[]` and empties that list, as
+`PerformerUpdate`, `StudioUpdate` and `TagUpdate` do. `nil` still means
+"leave it alone". Check code that builds a list by filtering
+(`update.TagIDs = without(scene.TagIDs(), id)`): when the filter removes the
+last entry, the list is now emptied rather than refused.

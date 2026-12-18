@@ -236,16 +236,9 @@ type StashID struct {
 	ID       string `json:"stash_id"`
 }
 
-// SceneUpdate is the payload for a scene update.
-//
-// Pointer and slice fields are omitted when nil, so only what you set is
-// written. That is what makes a partial metadata push non-destructive — an
-// unset Title leaves the existing title alone rather than clearing it.
-//
-// For the same reason an empty list cannot clear anything, so
-// [Client.UpdateScene] rejects a non-nil empty slice instead of dropping it
-// silently. Leave a list nil to keep it; use [Client.ClearSceneFields] to empty
-// it.
+// SceneUpdate changes a scene: a nil field is left alone, a set one is
+// written, and a non-nil empty list empties that list.
+// [Client.ClearSceneFields] empties the others.
 type SceneUpdate struct {
 	ID             string    `json:"id"`
 	Title          *string   `json:"title,omitempty"`

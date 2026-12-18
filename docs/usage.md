@@ -282,12 +282,11 @@ Settable: every field of Stash's `SceneUpdateInput` that is not deprecated —
 `PlayDuration` and `CustomFields`. Play counts and o-counts are not fields
 here: Stash keeps them as histories with their own calls.
 
-The list fields (`URLs`, `TagIDs`, `PerformerIDs`, `GalleryIDs`, `Groups`, `StashIDs`) **replace** what
-is there rather than adding to it, so union them with the scene's current
-values first if that is what you mean. Being slices, they are omitted when nil
-and cannot express "clear this list". `UpdateScene` therefore returns an error
-for a non-nil empty slice, rather than quietly doing nothing; clear a list with
-`ClearSceneFields` (or `SetSceneStashIDs` for stash ids).
+The list fields (`URLs`, `TagIDs`, `PerformerIDs`, `GalleryIDs`, `Groups`,
+`StashIDs`) **replace** what is there rather than adding to it, so union them
+with the scene's current values first if that is what you mean. A nil list is
+left alone; a non-nil empty one empties it — the same rule as every other
+update type. `ClearSceneFields` empties fields by name instead.
 
 ### Cover images
 

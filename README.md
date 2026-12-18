@@ -122,9 +122,8 @@ err := c.UpdateScene(ctx, stash.SceneUpdate{ID: id, Title: &title})
 err = c.ClearSceneFields(ctx, id, "title")   // actually empties it
 ```
 
-For the same reason `UpdateScene` returns an error for a list field that is an
-empty non-nil slice (`TagIDs: []string{}`): it would be omitted and the list
-left alone, so use `ClearSceneFields(ctx, id, "tag_ids")` to clear one.
+Lists have a third state: `nil` leaves the list alone, and a non-nil empty
+slice (`TagIDs: []string{}`) empties it.
 
 `ClearPerformerFields`, `ClearStudioFields` and `ClearTagFields` do the same
 for the others: lists go as `[]`, everything else as `null`, so ratings,

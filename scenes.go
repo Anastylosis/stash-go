@@ -417,26 +417,17 @@ func (c *Client) FindAllScenesSelecting(ctx context.Context, filter SceneFilter,
 }
 
 // UpdateScene writes the fields set on update, leaving the rest untouched.
-//
-// A list field that is a non-nil empty slice is an error. [SceneUpdate] omits
-// empty fields, so such a slice would be dropped from the request and the list
-// left as it was, though the caller meant to clear it. Use
-// [Client.ClearSceneFields] to empty a list, or [Client.SetSceneStashIDs] for
-// stash ids. A nil slice still means "leave it alone".
 func (c *Client) UpdateScene(ctx context.Context, update SceneUpdate) error {
 	if update.ID == "" {
 		return fmt.Errorf("stash: UpdateScene: ID is required")
 	}
-	if field := emptyListField(update); field != "" {
-		hint := "use ClearSceneFields to clear it"
-		if field == "stash_ids" {
-			hint = "use SetSceneStashIDs to clear it"
-		}
-		return fmt.Errorf("stash: UpdateScene: %s is an empty list, which would be dropped and leave the scene unchanged; %s, or leave it nil", field, hint)
+	input, err := update.fields()
+	if err != nil {
+		return fmt.Errorf("stash: updating scene %s: %w", update.ID, err)
 	}
-	_, err := c.do(ctx, graphqlRequest{
+	_, err = c.do(ctx, graphqlRequest{
 		Query:     `mutation($input: SceneUpdateInput!) { sceneUpdate(input: $input) { id } }`,
-		Variables: map[string]any{"input": update},
+		Variables: map[string]any{"input": input},
 	})
 	if err != nil {
 		return fmt.Errorf("stash: updating scene %s: %w", update.ID, err)
@@ -444,25 +435,30 @@ func (c *Client) UpdateScene(ctx context.Context, update SceneUpdate) error {
 	return nil
 }
 
-// emptyListField names the first list field of update that is non-nil and
-// empty, or returns "" when there is none.
-func emptyListField(update SceneUpdate) string {
-	for _, f := range []struct {
-		name  string
-		empty bool
-	}{
-		{"urls", update.URLs != nil && len(update.URLs) == 0},
-		{"tag_ids", update.TagIDs != nil && len(update.TagIDs) == 0},
-		{"performer_ids", update.PerformerIDs != nil && len(update.PerformerIDs) == 0},
-		{"gallery_ids", update.GalleryIDs != nil && len(update.GalleryIDs) == 0},
-		{"stash_ids", update.StashIDs != nil && len(update.StashIDs) == 0},
-		{"groups", update.Groups != nil && len(update.Groups) == 0},
+// fields renders the update: omitted when nil, and a non-nil empty list sent
+// as [] so it empties that list.
+func (u SceneUpdate) fields() (map[string]any, error) {
+	b, err := json.Marshal(u)
+	if err != nil {
+		return nil, err
+	}
+	var in map[string]any
+	if err := json.Unmarshal(b, &in); err != nil {
+		return nil, err
+	}
+	for name, empty := range map[string]bool{
+		"urls":          u.URLs != nil && len(u.URLs) == 0,
+		"tag_ids":       u.TagIDs != nil && len(u.TagIDs) == 0,
+		"performer_ids": u.PerformerIDs != nil && len(u.PerformerIDs) == 0,
+		"gallery_ids":   u.GalleryIDs != nil && len(u.GalleryIDs) == 0,
+		"stash_ids":     u.StashIDs != nil && len(u.StashIDs) == 0,
+		"groups":        u.Groups != nil && len(u.Groups) == 0,
 	} {
-		if f.empty {
-			return f.name
+		if empty {
+			in[name] = []any{}
 		}
 	}
-	return ""
+	return in, nil
 }
 
 // SetSceneStashIDs replaces a scene's stash-box ids, and can clear them.
