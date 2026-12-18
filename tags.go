@@ -8,7 +8,8 @@ import (
 
 // TagFields is the selection the tag queries use.
 const TagFields = `
-	id name sort_name description aliases favorite image_path scene_count
+	id name sort_name description aliases favorite ignore_auto_tag image_path
+	scene_count created_at updated_at
 	stash_ids { endpoint stash_id }
 	parents { id name }
 	children { id name }`
@@ -24,8 +25,9 @@ type TagInput struct {
 	ChildIDs    []string
 	StashIDs    []StashID
 	// Image is a URL (fetched by the server) or a data: URI; write-only.
-	Image    string
-	Favorite *bool
+	Image         string
+	Favorite      *bool
+	IgnoreAutoTag *bool
 }
 
 func (t TagInput) fields() map[string]any {
@@ -35,9 +37,7 @@ func (t TagInput) fields() map[string]any {
 	if len(t.StashIDs) > 0 {
 		in["stash_ids"] = t.StashIDs
 	}
-	if t.Favorite != nil {
-		in["favorite"] = *t.Favorite
-	}
+	putBools(in, map[string]*bool{"favorite": t.Favorite, "ignore_auto_tag": t.IgnoreAutoTag})
 	return in
 }
 
@@ -47,11 +47,12 @@ func (t TagInput) fields() map[string]any {
 type TagUpdate struct {
 	ID string
 
-	Name        *string
-	SortName    *string
-	Description *string
-	Image       *string
-	Favorite    *bool
+	Name          *string
+	SortName      *string
+	Description   *string
+	Image         *string
+	Favorite      *bool
+	IgnoreAutoTag *bool
 
 	// Lists replace what is stored, including the tag's place in the hierarchy.
 	Aliases   []string
@@ -70,9 +71,7 @@ func (t TagUpdate) fields() map[string]any {
 	if t.StashIDs != nil {
 		in["stash_ids"] = t.StashIDs
 	}
-	if t.Favorite != nil {
-		in["favorite"] = *t.Favorite
-	}
+	putBools(in, map[string]*bool{"favorite": t.Favorite, "ignore_auto_tag": t.IgnoreAutoTag})
 	return in
 }
 

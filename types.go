@@ -143,13 +143,16 @@ type Tag struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 
-	SortName    string    `json:"sort_name"`
-	Description string    `json:"description"`
-	Aliases     []string  `json:"aliases"`
-	Favorite    bool      `json:"favorite"`
-	ImagePath   string    `json:"image_path"`
-	SceneCount  int       `json:"scene_count"`
-	StashIDs    []StashID `json:"stash_ids"`
+	SortName      string    `json:"sort_name"`
+	Description   string    `json:"description"`
+	Aliases       []string  `json:"aliases"`
+	Favorite      bool      `json:"favorite"`
+	IgnoreAutoTag bool      `json:"ignore_auto_tag"`
+	CreatedAt     string    `json:"created_at"`
+	UpdatedAt     string    `json:"updated_at"`
+	ImagePath     string    `json:"image_path"`
+	SceneCount    int       `json:"scene_count"`
+	StashIDs      []StashID `json:"stash_ids"`
 	// Parents and Children are one level deep: a hierarchy queried in full
 	// would carry the whole tree on every tag in it.
 	Parents  []Tag `json:"parents"`
@@ -165,36 +168,42 @@ type Tag struct {
 // there so a rule can skip credits without a lookup each.
 // [Client.FindPerformerByID] and [Client.FindPerformers] fill the rest in.
 type Performer struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	Disambiguation string `json:"disambiguation"`
-	Gender         string `json:"gender"`
-	Birthdate      string `json:"birthdate"`
-	DeathDate      string `json:"death_date"`
-	Country        string `json:"country"`
-	Ethnicity      string `json:"ethnicity"`
-	EyeColor       string `json:"eye_color"`
-	HairColor      string `json:"hair_color"`
-	HeightCM       int    `json:"height_cm"`
-	Weight         int    `json:"weight"`
-	Measurements   string `json:"measurements"`
-	FakeTits       string `json:"fake_tits"`
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Disambiguation string   `json:"disambiguation"`
+	Gender         string   `json:"gender"`
+	Birthdate      string   `json:"birthdate"`
+	DeathDate      string   `json:"death_date"`
+	Country        string   `json:"country"`
+	Ethnicity      string   `json:"ethnicity"`
+	EyeColor       string   `json:"eye_color"`
+	HairColor      string   `json:"hair_color"`
+	HeightCM       int      `json:"height_cm"`
+	Weight         int      `json:"weight"`
+	Measurements   string   `json:"measurements"`
+	FakeTits       string   `json:"fake_tits"`
+	PenisLength    *float64 `json:"penis_length"`
+	Circumcised    string   `json:"circumcised"`
 	// CareerStart and CareerEnd are strings on the wire, not numbers: Stash
 	// stores them as years but declares them String, and decoding them as
 	// ints fails every performer query.
-	CareerStart string    `json:"career_start"`
-	CareerEnd   string    `json:"career_end"`
-	Tattoos     string    `json:"tattoos"`
-	Piercings   string    `json:"piercings"`
-	Aliases     []string  `json:"alias_list"`
-	URLs        []string  `json:"urls"`
-	Details     string    `json:"details"`
-	Favorite    bool      `json:"favorite"`
-	Rating100   *int      `json:"rating100"`
-	ImagePath   string    `json:"image_path"`
-	SceneCount  int       `json:"scene_count"`
-	Tags        []Tag     `json:"tags"`
-	StashIDs    []StashID `json:"stash_ids"`
+	CareerStart   string    `json:"career_start"`
+	CareerEnd     string    `json:"career_end"`
+	Tattoos       string    `json:"tattoos"`
+	Piercings     string    `json:"piercings"`
+	Aliases       []string  `json:"alias_list"`
+	URLs          []string  `json:"urls"`
+	Details       string    `json:"details"`
+	Favorite      bool      `json:"favorite"`
+	IgnoreAutoTag bool      `json:"ignore_auto_tag"`
+	Rating100     *int      `json:"rating100"`
+	ImagePath     string    `json:"image_path"`
+	SceneCount    int       `json:"scene_count"`
+	OCounter      int       `json:"o_counter"`
+	Tags          []Tag     `json:"tags"`
+	StashIDs      []StashID `json:"stash_ids"`
+	CreatedAt     string    `json:"created_at"`
+	UpdatedAt     string    `json:"updated_at"`
 }
 
 // Gallery attached to a scene.

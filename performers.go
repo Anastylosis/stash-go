@@ -25,13 +25,20 @@ type PerformerInput struct {
 	Weight         int
 	Measurements   string
 	FakeTits       string
-	CareerStart    string
-	CareerEnd      string
-	Tattoos        string
-	Piercings      string
-	Aliases        []string
-	URLs           []string
-	Details        string
+	PenisLength    float64
+	// Circumcised is "CUT" or "UNCUT".
+	Circumcised   string
+	CareerStart   string
+	CareerEnd     string
+	Tattoos       string
+	Piercings     string
+	Aliases       []string
+	URLs          []string
+	TagIDs        []string
+	Details       string
+	Favorite      *bool
+	Rating100     *int
+	IgnoreAutoTag *bool
 	// Image is either a URL or a data: URI. Given a URL, Stash fetches it
 	// itself — which means the fetch happens from the server, and a URL only
 	// this machine can reach will not work.
@@ -56,6 +63,7 @@ func (p PerformerInput) fields() map[string]any {
 		"hair_color":     p.HairColor,
 		"measurements":   p.Measurements,
 		"fake_tits":      p.FakeTits,
+		"circumcised":    p.Circumcised,
 		"career_start":   p.CareerStart,
 		"career_end":     p.CareerEnd,
 		"tattoos":        p.Tattoos,
@@ -74,18 +82,16 @@ func (p PerformerInput) fields() map[string]any {
 	if p.Weight > 0 {
 		in["weight"] = p.Weight
 	}
-	if len(p.Aliases) > 0 {
-		in["alias_list"] = p.Aliases
+	if p.PenisLength > 0 {
+		in["penis_length"] = p.PenisLength
 	}
-	if len(p.URLs) > 0 {
-		in["urls"] = p.URLs
-	}
+	putLists(in, map[string][]string{"alias_list": p.Aliases, "urls": p.URLs, "tag_ids": p.TagIDs})
 	if len(p.StashIDs) > 0 {
-		ids := make([]map[string]string, len(p.StashIDs))
-		for i, s := range p.StashIDs {
-			ids[i] = map[string]string{"endpoint": s.Endpoint, "stash_id": s.ID}
-		}
-		in["stash_ids"] = ids
+		in["stash_ids"] = p.StashIDs
+	}
+	putBools(in, map[string]*bool{"favorite": p.Favorite, "ignore_auto_tag": p.IgnoreAutoTag})
+	if p.Rating100 != nil {
+		in["rating100"] = *p.Rating100
 	}
 	return in
 }
@@ -181,8 +187,10 @@ func (c *Client) FindPerformerByStashID(ctx context.Context, endpoint, stashID s
 const PerformerFields = `
 	id name disambiguation gender birthdate death_date country ethnicity
 	eye_color hair_color height_cm weight measurements fake_tits
+	penis_length circumcised
 	career_start career_end tattoos piercings alias_list urls details
-	favorite rating100 image_path scene_count
+	favorite ignore_auto_tag rating100 image_path scene_count o_counter
+	created_at updated_at
 	tags { id name }
 	stash_ids { endpoint stash_id }`
 
@@ -337,12 +345,15 @@ type PerformerUpdate struct {
 	Weight         *int
 	Measurements   *string
 	FakeTits       *string
+	PenisLength    *float64
+	Circumcised    *string
 	CareerStart    *string
 	CareerEnd      *string
 	Tattoos        *string
 	Piercings      *string
 	Details        *string
 	Favorite       *bool
+	IgnoreAutoTag  *bool
 	Rating100      *int
 
 	// Aliases, URLs, TagIDs and StashIDs replace what is stored rather than
@@ -363,7 +374,7 @@ func (p PerformerUpdate) fields() map[string]any {
 		"name": p.Name, "disambiguation": p.Disambiguation, "gender": p.Gender,
 		"birthdate": p.Birthdate, "death_date": p.DeathDate, "country": p.Country,
 		"ethnicity": p.Ethnicity, "eye_color": p.EyeColor, "hair_color": p.HairColor,
-		"measurements": p.Measurements, "fake_tits": p.FakeTits,
+		"measurements": p.Measurements, "fake_tits": p.FakeTits, "circumcised": p.Circumcised,
 		"career_start": p.CareerStart, "career_end": p.CareerEnd, "tattoos": p.Tattoos,
 		"piercings": p.Piercings, "details": p.Details, "image": p.Image,
 	} {
@@ -377,12 +388,13 @@ func (p PerformerUpdate) fields() map[string]any {
 	if p.Weight != nil {
 		in["weight"] = *p.Weight
 	}
+	if p.PenisLength != nil {
+		in["penis_length"] = *p.PenisLength
+	}
 	if p.Rating100 != nil {
 		in["rating100"] = *p.Rating100
 	}
-	if p.Favorite != nil {
-		in["favorite"] = *p.Favorite
-	}
+	putBools(in, map[string]*bool{"favorite": p.Favorite, "ignore_auto_tag": p.IgnoreAutoTag})
 	if p.Aliases != nil {
 		in["alias_list"] = p.Aliases
 	}

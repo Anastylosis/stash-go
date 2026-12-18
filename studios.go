@@ -36,7 +36,8 @@ type Studio struct {
 // it. parent_studio is one level deep for the same reason.
 const StudioFields = `
 	id name urls details aliases rating100 favorite image_path scene_count
-	o_counter scene_marker_count
+	o_counter scene_marker_count ignore_auto_tag organized created_at updated_at
+	tags { id name }
 	stash_ids { endpoint stash_id }
 	parent_studio { id name }`
 
@@ -53,9 +54,11 @@ type StudioInput struct {
 	TagIDs   []string
 	StashIDs []StashID
 	// Image is a URL (fetched by the server) or a data: URI; write-only.
-	Image     string
-	Rating100 *int
-	Favorite  *bool
+	Image         string
+	Rating100     *int
+	Favorite      *bool
+	IgnoreAutoTag *bool
+	Organized     *bool
 }
 
 func (s StudioInput) fields() map[string]any {
@@ -68,9 +71,7 @@ func (s StudioInput) fields() map[string]any {
 	if s.Rating100 != nil {
 		in["rating100"] = *s.Rating100
 	}
-	if s.Favorite != nil {
-		in["favorite"] = *s.Favorite
-	}
+	putBools(in, map[string]*bool{"favorite": s.Favorite, "ignore_auto_tag": s.IgnoreAutoTag, "organized": s.Organized})
 	return in
 }
 
@@ -80,12 +81,14 @@ func (s StudioInput) fields() map[string]any {
 type StudioUpdate struct {
 	ID string
 
-	Name      *string
-	Details   *string
-	ParentID  *string
-	Image     *string
-	Rating100 *int
-	Favorite  *bool
+	Name          *string
+	Details       *string
+	ParentID      *string
+	Image         *string
+	Rating100     *int
+	Favorite      *bool
+	IgnoreAutoTag *bool
+	Organized     *bool
 
 	// Lists replace what is stored. ChildIDs: a current child left out loses
 	// its parent.
@@ -106,9 +109,7 @@ func (s StudioUpdate) fields() map[string]any {
 	if s.Rating100 != nil {
 		in["rating100"] = *s.Rating100
 	}
-	if s.Favorite != nil {
-		in["favorite"] = *s.Favorite
-	}
+	putBools(in, map[string]*bool{"favorite": s.Favorite, "ignore_auto_tag": s.IgnoreAutoTag, "organized": s.Organized})
 	return in
 }
 

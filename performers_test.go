@@ -523,3 +523,17 @@ func TestPerformerFilterAlias(t *testing.T) {
 		t.Errorf("aliases = %v", a)
 	}
 }
+
+func TestPerformerDecodesTheRemainingFields(t *testing.T) {
+	_, c := server(t, reply(`{"data":{"findPerformer":{"id":"1","name":"A","penis_length":15.5,
+		"circumcised":"CUT","ignore_auto_tag":true,"o_counter":3,
+		"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-02-01T00:00:00Z"}}}`))
+	p, found, err := c.FindPerformerByID(context.Background(), "1")
+	if err != nil || !found {
+		t.Fatalf("FindPerformerByID: %v, %v", found, err)
+	}
+	if p.PenisLength == nil || *p.PenisLength != 15.5 || p.Circumcised != "CUT" || !p.IgnoreAutoTag ||
+		p.OCounter != 3 || p.CreatedAt == "" || p.UpdatedAt == "" {
+		t.Errorf("performer = %+v", p)
+	}
+}
