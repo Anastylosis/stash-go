@@ -153,7 +153,8 @@ func WithCookie(cookie *http.Cookie) Option {
 // WithHTTPClient supplies the HTTP client used for every request, so retry,
 // backoff, proxying and timeouts stay under the caller's control.
 //
-// The default is a plain client with a 30s timeout and no retry.
+// The default is a plain client with a 30s timeout and no retry. That timeout
+// caps every context deadline: for long calls, pass one with no Timeout.
 func WithHTTPClient(h *http.Client) Option {
 	return func(c *Client) {
 		if h != nil {

@@ -57,6 +57,17 @@ The default is a plain `http.Client` with a 30s timeout and **no retry**. If
 your program already has a transport with backoff and pooling, pass it — the
 library will not fight it.
 
+Every call takes its context, so a deadline set there is a per-call timeout.
+The default client's 30s caps it, though: to give one call longer than that,
+pass a client with no `Timeout` and put a deadline on every context instead.
+
+```go
+c := stash.NewClient(url, stash.WithHTTPClient(&http.Client{}))
+ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+defer cancel()
+candidates, err := c.ScrapeMultiScenes(ctx, endpoint, batch)
+```
+
 ## Reading scenes
 
 ```go
