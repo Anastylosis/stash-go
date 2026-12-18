@@ -104,10 +104,19 @@ scene, found, err := c.FindScene(ctx, "42")
 `found` is false when no scene has that ID. That is not an error.
 
 Every scene query returns the same selection set: the scene's own metadata
-(`Title`, `Code`, `Details`, `Director`, `Date`, `URLs`, `Rating100`,
-`Organized`, `OCounter`), its `Tags`, `Performers`, `Studio`, `StashIDs`,
-`Galleries` and `Captions`, its `Groups` membership, the playback counters
-(`PlayCount`, `PlayDuration`, `LastPlayedAt`, `ResumeTime`), and its files.
+(`Title`, `Code`, `Details`, `Director`, `Date` — the release — and
+`ProductionDate` — the shoot — `URLs`, `Rating100`, `Organized`, `OCounter`),
+its `Tags`, `Performers`, `Studio`, `StashIDs`, `Galleries` and `Captions`, its
+`Groups` membership, the playback counters (`PlayCount`, `PlayDuration` and
+`ResumeTime` in seconds, `LastPlayedAt`), `Interactive` and
+`InteractiveSpeed` (a funscript beside the video), `CustomFields`, the record's
+`CreatedAt`/`UpdatedAt`, and its files.
+
+A tag, performer or studio reached through a scene carries only its id and
+name (and a performer's gender, so a rule can skip credits without a lookup):
+a page of scenes should not drag a full record along for each credit. The
+dedicated queries fill the rest in. `CareerStart` and `CareerEnd` are strings
+because Stash declares them so, though they hold years.
 
 `Captions` lists the subtitle tracks Stash found beside the video. They are
 read-only over GraphQL — Stash discovers them by scanning, so a caption cannot
@@ -206,6 +215,10 @@ if errors.Is(err, stash.ErrPerformerNotFound) {
 
 Stash itself answers a bad name with zero results and no error, which is why
 this distinction is worth an extra lookup.
+
+`TagNames` selects scenes carrying every one of the tags, `ExcludeTagNames`
+scenes carrying none of them; both are resolved to ids first, and a tag name
+that does not exist is an error for the same reason.
 
 To mirror incrementally, keep the newest `updated_at` you have seen and ask
 only for what changed since:
