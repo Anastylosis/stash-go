@@ -37,6 +37,7 @@ type Studio struct {
 const StudioFields = `
 	id name urls details aliases rating100 favorite image_path scene_count
 	o_counter scene_marker_count ignore_auto_tag organized created_at updated_at
+	custom_fields
 	tags { id name }
 	stash_ids { endpoint stash_id }
 	parent_studio { id name }`
@@ -59,6 +60,7 @@ type StudioInput struct {
 	Favorite      *bool
 	IgnoreAutoTag *bool
 	Organized     *bool
+	CustomFields  map[string]any
 }
 
 func (s StudioInput) fields() map[string]any {
@@ -72,6 +74,9 @@ func (s StudioInput) fields() map[string]any {
 		in["rating100"] = *s.Rating100
 	}
 	putBools(in, map[string]*bool{"favorite": s.Favorite, "ignore_auto_tag": s.IgnoreAutoTag, "organized": s.Organized})
+	if len(s.CustomFields) > 0 {
+		in["custom_fields"] = s.CustomFields
+	}
 	return in
 }
 
@@ -89,6 +94,7 @@ type StudioUpdate struct {
 	Favorite      *bool
 	IgnoreAutoTag *bool
 	Organized     *bool
+	CustomFields  *CustomFieldsUpdate
 
 	// Lists replace what is stored. ChildIDs: a current child left out loses
 	// its parent.
@@ -110,6 +116,9 @@ func (s StudioUpdate) fields() map[string]any {
 		in["rating100"] = *s.Rating100
 	}
 	putBools(in, map[string]*bool{"favorite": s.Favorite, "ignore_auto_tag": s.IgnoreAutoTag, "organized": s.Organized})
+	if s.CustomFields != nil {
+		in["custom_fields"] = *s.CustomFields
+	}
 	return in
 }
 

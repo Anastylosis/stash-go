@@ -642,6 +642,25 @@ What goes on the wire follows Stash's own handling of update input:
 A name the input type does not have fails the whole mutation rather than
 being ignored, so the request fails loudly on a typo.
 
+### Custom fields
+
+Scenes, performers, studios and tags carry `CustomFields`, a map of your own
+keys to strings, numbers or booleans (Stash refuses lists and objects).
+Creating takes the map as is; updating takes a `CustomFieldsUpdate`:
+
+```go
+err := c.UpdatePerformer(ctx, stash.PerformerUpdate{ID: id,
+    CustomFields: &stash.CustomFieldsUpdate{
+        Partial: map[string]any{"agency": "Example"}, // set these keys
+        Remove:  []string{"old_key"},                 // delete these
+    }})
+err = c.ClearPerformerFields(ctx, id, "custom_fields") // remove them all
+```
+
+`Full` replaces every custom field with its map; `Partial` touches only its
+own keys. They are alternatives — Stash ignores `Partial` when `Full` is set,
+so stash-go refuses the pair. A key in `Remove` must not also be set.
+
 ## Deduplication, deletion and files
 
 This is the one part of the API that destroys things. The calls are shaped so

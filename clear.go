@@ -40,6 +40,8 @@ func (c *Client) clearFields(ctx context.Context, mutation, inputType, id string
 			return fmt.Errorf("stash: %s: %q is a boolean and cannot be cleared; set it to false", mutation, f)
 		case lists[f]:
 			in[f] = []any{}
+		case f == "custom_fields":
+			in[f] = map[string]any{"full": map[string]any{}}
 		default:
 			in[f] = nil
 		}

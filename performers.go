@@ -39,6 +39,7 @@ type PerformerInput struct {
 	Favorite      *bool
 	Rating100     *int
 	IgnoreAutoTag *bool
+	CustomFields  map[string]any
 	// Image is either a URL or a data: URI. Given a URL, Stash fetches it
 	// itself — which means the fetch happens from the server, and a URL only
 	// this machine can reach will not work.
@@ -92,6 +93,9 @@ func (p PerformerInput) fields() map[string]any {
 	putBools(in, map[string]*bool{"favorite": p.Favorite, "ignore_auto_tag": p.IgnoreAutoTag})
 	if p.Rating100 != nil {
 		in["rating100"] = *p.Rating100
+	}
+	if len(p.CustomFields) > 0 {
+		in["custom_fields"] = p.CustomFields
 	}
 	return in
 }
@@ -190,7 +194,7 @@ const PerformerFields = `
 	penis_length circumcised
 	career_start career_end tattoos piercings alias_list urls details
 	favorite ignore_auto_tag rating100 image_path scene_count o_counter
-	created_at updated_at
+	created_at updated_at custom_fields
 	tags { id name }
 	stash_ids { endpoint stash_id }`
 
@@ -355,6 +359,7 @@ type PerformerUpdate struct {
 	Favorite       *bool
 	IgnoreAutoTag  *bool
 	Rating100      *int
+	CustomFields   *CustomFieldsUpdate
 
 	// Aliases, URLs, TagIDs and StashIDs replace what is stored rather than
 	// adding to it. Read the performer first and send the union if adding is
@@ -395,6 +400,9 @@ func (p PerformerUpdate) fields() map[string]any {
 		in["rating100"] = *p.Rating100
 	}
 	putBools(in, map[string]*bool{"favorite": p.Favorite, "ignore_auto_tag": p.IgnoreAutoTag})
+	if p.CustomFields != nil {
+		in["custom_fields"] = *p.CustomFields
+	}
 	if p.Aliases != nil {
 		in["alias_list"] = p.Aliases
 	}

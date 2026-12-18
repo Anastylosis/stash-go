@@ -56,7 +56,8 @@ const SceneFields = `
   last_played_at
   resume_time
   created_at
-  updated_at`
+  updated_at
+  custom_fields`
 
 // FindScene returns one scene by ID. found is false when no scene has that ID,
 // which is not an error.

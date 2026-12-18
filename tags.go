@@ -9,7 +9,7 @@ import (
 // TagFields is the selection the tag queries use.
 const TagFields = `
 	id name sort_name description aliases favorite ignore_auto_tag image_path
-	scene_count created_at updated_at
+	scene_count created_at updated_at custom_fields
 	stash_ids { endpoint stash_id }
 	parents { id name }
 	children { id name }`
@@ -28,6 +28,7 @@ type TagInput struct {
 	Image         string
 	Favorite      *bool
 	IgnoreAutoTag *bool
+	CustomFields  map[string]any
 }
 
 func (t TagInput) fields() map[string]any {
@@ -38,6 +39,9 @@ func (t TagInput) fields() map[string]any {
 		in["stash_ids"] = t.StashIDs
 	}
 	putBools(in, map[string]*bool{"favorite": t.Favorite, "ignore_auto_tag": t.IgnoreAutoTag})
+	if len(t.CustomFields) > 0 {
+		in["custom_fields"] = t.CustomFields
+	}
 	return in
 }
 
@@ -53,6 +57,7 @@ type TagUpdate struct {
 	Image         *string
 	Favorite      *bool
 	IgnoreAutoTag *bool
+	CustomFields  *CustomFieldsUpdate
 
 	// Lists replace what is stored, including the tag's place in the hierarchy.
 	Aliases   []string
@@ -72,6 +77,9 @@ func (t TagUpdate) fields() map[string]any {
 		in["stash_ids"] = t.StashIDs
 	}
 	putBools(in, map[string]*bool{"favorite": t.Favorite, "ignore_auto_tag": t.IgnoreAutoTag})
+	if t.CustomFields != nil {
+		in["custom_fields"] = *t.CustomFields
+	}
 	return in
 }
 

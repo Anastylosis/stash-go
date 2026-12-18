@@ -35,6 +35,8 @@ type Scene struct {
 	// mirror incrementally.
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
+
+	CustomFields map[string]any `json:"custom_fields"`
 }
 
 // SceneGroup is a scene's membership of a group — what Stash called a movie
@@ -143,16 +145,17 @@ type Tag struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 
-	SortName      string    `json:"sort_name"`
-	Description   string    `json:"description"`
-	Aliases       []string  `json:"aliases"`
-	Favorite      bool      `json:"favorite"`
-	IgnoreAutoTag bool      `json:"ignore_auto_tag"`
-	CreatedAt     string    `json:"created_at"`
-	UpdatedAt     string    `json:"updated_at"`
-	ImagePath     string    `json:"image_path"`
-	SceneCount    int       `json:"scene_count"`
-	StashIDs      []StashID `json:"stash_ids"`
+	SortName      string         `json:"sort_name"`
+	Description   string         `json:"description"`
+	Aliases       []string       `json:"aliases"`
+	Favorite      bool           `json:"favorite"`
+	IgnoreAutoTag bool           `json:"ignore_auto_tag"`
+	CreatedAt     string         `json:"created_at"`
+	UpdatedAt     string         `json:"updated_at"`
+	CustomFields  map[string]any `json:"custom_fields"`
+	ImagePath     string         `json:"image_path"`
+	SceneCount    int            `json:"scene_count"`
+	StashIDs      []StashID      `json:"stash_ids"`
 	// Parents and Children are one level deep: a hierarchy queried in full
 	// would carry the whole tree on every tag in it.
 	Parents  []Tag `json:"parents"`
@@ -204,6 +207,8 @@ type Performer struct {
 	StashIDs      []StashID `json:"stash_ids"`
 	CreatedAt     string    `json:"created_at"`
 	UpdatedAt     string    `json:"updated_at"`
+
+	CustomFields map[string]any `json:"custom_fields"`
 }
 
 // Gallery attached to a scene.
@@ -259,6 +264,8 @@ type SceneUpdate struct {
 	// policy, all of which belong to the calling program rather than to a
 	// Stash client.
 	CoverImage *string `json:"cover_image,omitempty"`
+
+	CustomFields *CustomFieldsUpdate `json:"custom_fields,omitempty"`
 }
 
 // SceneFilter narrows FindScenes.
