@@ -44,7 +44,7 @@ func TestUpdateStudioSendsOnlyWhatIsSet(t *testing.T) {
 	defer srv.Close()
 
 	if err := NewClient(srv.URL).UpdateStudio(context.Background(),
-		StudioInput{ID: "3", Details: "Only this."}); err != nil {
+		StudioUpdate{ID: "3", Details: ptr("Only this.")}); err != nil {
 		t.Fatalf("UpdateStudio: %v", err)
 	}
 	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
@@ -61,7 +61,7 @@ func TestUpdateStudioSendsChildIDs(t *testing.T) {
 	defer srv.Close()
 
 	if err := NewClient(srv.URL).UpdateStudio(context.Background(),
-		StudioInput{ID: "3", ChildIDs: []string{"4", "5"}}); err != nil {
+		StudioUpdate{ID: "3", ChildIDs: []string{"4", "5"}}); err != nil {
 		t.Fatalf("UpdateStudio: %v", err)
 	}
 	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
@@ -72,7 +72,7 @@ func TestUpdateStudioSendsChildIDs(t *testing.T) {
 
 func TestUpdateStudioNeedsAnID(t *testing.T) {
 	_, c := server(t, reply(`{"data":{}}`))
-	if err := c.UpdateStudio(context.Background(), StudioInput{Name: "x"}); err == nil {
+	if err := c.UpdateStudio(context.Background(), StudioUpdate{Name: ptr("x")}); err == nil {
 		t.Error("want an error without an id")
 	}
 	if _, err := c.CreateStudioFrom(context.Background(), StudioInput{}); err == nil {
@@ -82,22 +82,33 @@ func TestUpdateStudioNeedsAnID(t *testing.T) {
 
 // A create must not carry an id, even when the caller reused a struct that
 // had one.
-func TestCreateStudioDropsAnyID(t *testing.T) {
+func TestCreateStudioSendsWhatIsSet(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(`{"data":{"studioCreate":{"id":"9"}}}`))
 	defer srv.Close()
 
-	id, err := NewClient(srv.URL).CreateStudioFrom(context.Background(),
-		StudioInput{ID: "leftover", Name: "New Studio"})
-	if err != nil {
-		t.Fatalf("CreateStudioFrom: %v", err)
-	}
-	if id != "9" {
-		t.Errorf("id = %q", id)
+	id, err := NewClient(srv.URL).CreateStudioFrom(context.Background(), StudioInput{Name: "New Studio", URLs: []string{}})
+	if err != nil || id != "9" {
+		t.Fatalf("CreateStudioFrom = %q, %v", id, err)
 	}
 	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
-	if strings.Contains(string(b), "leftover") {
-		t.Errorf("input = %s, want no id on a create", b)
+	if string(b) != `{"name":"New Studio"}` {
+		t.Errorf("input = %s", b)
+	}
+}
+
+// The third state: a non-nil empty list empties it.
+func TestUpdateStudioEmptiesAListGivenAnEmptyOne(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"studioUpdate":{"id":"3"}}}`))
+	defer srv.Close()
+
+	if err := NewClient(srv.URL).UpdateStudio(context.Background(), StudioUpdate{ID: "3", Aliases: []string{}, Details: ptr("")}); err != nil {
+		t.Fatalf("UpdateStudio: %v", err)
+	}
+	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
+	if string(b) != `{"aliases":[],"details":"","id":"3"}` {
+		t.Errorf("input = %s", b)
 	}
 }
 

@@ -155,7 +155,7 @@ func (c *Client) RemoveStudioTags(ctx context.Context, tagIDs []string, studioID
 }
 
 // AddStudioURLs adds urls to studios, leaving the ones they already have
-// alone. [StudioInput].URLs replaces.
+// alone. [StudioUpdate].URLs replaces.
 func (c *Client) AddStudioURLs(ctx context.Context, urls []string, studioIDs ...string) error {
 	return c.bulkEntityList(ctx, studioBulk, "urls", "values", "ADD", urls, studioIDs)
 }

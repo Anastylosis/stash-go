@@ -13,52 +13,62 @@ const TagFields = `
 	parents { id name }
 	children { id name }`
 
-// TagInput is a tag to create or update. Every field but Name is optional and
-// omitted when empty, so an unset one leaves the stored value alone.
+// TagInput is a tag to create. Every field but Name is optional and omitted
+// when empty.
 type TagInput struct {
-	// ID is set on an update and empty on a create.
-	ID   string
-	Name string
-
+	Name        string
 	SortName    string
 	Description string
 	Aliases     []string
-	// ParentIDs and ChildIDs replace the tag's place in the hierarchy rather
-	// than adding to it. Read the tag first and send the union if adding is
-	// what you meant.
-	ParentIDs []string
-	ChildIDs  []string
-	StashIDs  []StashID
-	Image     string
-	Favorite  *bool
+	ParentIDs   []string
+	ChildIDs    []string
+	StashIDs    []StashID
+	// Image is a URL (fetched by the server) or a data: URI; write-only.
+	Image    string
+	Favorite *bool
 }
 
 func (t TagInput) fields() map[string]any {
+	in := map[string]any{"name": t.Name}
+	putStrings(in, map[string]string{"sort_name": t.SortName, "description": t.Description, "image": t.Image})
+	putLists(in, map[string][]string{"aliases": t.Aliases, "parent_ids": t.ParentIDs, "child_ids": t.ChildIDs})
+	if len(t.StashIDs) > 0 {
+		in["stash_ids"] = t.StashIDs
+	}
+	if t.Favorite != nil {
+		in["favorite"] = *t.Favorite
+	}
+	return in
+}
+
+// TagUpdate changes a tag: a nil field is left alone, a set one is written,
+// and a non-nil empty list empties that list. [Client.ClearTagFields] empties
+// the others.
+type TagUpdate struct {
+	ID string
+
+	Name        *string
+	SortName    *string
+	Description *string
+	Image       *string
+	Favorite    *bool
+
+	// Lists replace what is stored, including the tag's place in the hierarchy.
+	Aliases   []string
+	ParentIDs []string
+	ChildIDs  []string
+	StashIDs  []StashID
+}
+
+func (t TagUpdate) fields() map[string]any {
 	in := map[string]any{}
 	if t.ID != "" {
 		in["id"] = t.ID
 	}
-	for key, v := range map[string]string{
-		"name": t.Name, "sort_name": t.SortName,
-		"description": t.Description, "image": t.Image,
-	} {
-		if v != "" {
-			in[key] = v
-		}
-	}
-	for key, v := range map[string][]string{
-		"aliases": t.Aliases, "parent_ids": t.ParentIDs, "child_ids": t.ChildIDs,
-	} {
-		if len(v) > 0 {
-			in[key] = v
-		}
-	}
-	if len(t.StashIDs) > 0 {
-		ids := make([]map[string]string, len(t.StashIDs))
-		for i, id := range t.StashIDs {
-			ids[i] = map[string]string{"endpoint": id.Endpoint, "stash_id": id.ID}
-		}
-		in["stash_ids"] = ids
+	putStringPtrs(in, map[string]*string{"name": t.Name, "sort_name": t.SortName, "description": t.Description, "image": t.Image})
+	putListPtrs(in, map[string][]string{"aliases": t.Aliases, "parent_ids": t.ParentIDs, "child_ids": t.ChildIDs})
+	if t.StashIDs != nil {
+		in["stash_ids"] = t.StashIDs
 	}
 	if t.Favorite != nil {
 		in["favorite"] = *t.Favorite
@@ -168,26 +178,25 @@ func (c *Client) CreateTagFrom(ctx context.Context, in TagInput) (string, error)
 	if in.Name == "" {
 		return "", fmt.Errorf("stash: creating tag: no name")
 	}
-	in.ID = ""
-	return c.tagMutation(ctx, "tagCreate", "TagCreateInput", in)
+	return c.tagMutation(ctx, "tagCreate", "TagCreateInput", in.Name, in.fields())
 }
 
 // UpdateTag writes the fields that are set and leaves the rest alone.
-func (c *Client) UpdateTag(ctx context.Context, in TagInput) error {
-	if in.ID == "" {
+func (c *Client) UpdateTag(ctx context.Context, update TagUpdate) error {
+	if update.ID == "" {
 		return fmt.Errorf("stash: updating tag: no id")
 	}
-	_, err := c.tagMutation(ctx, "tagUpdate", "TagUpdateInput", in)
+	_, err := c.tagMutation(ctx, "tagUpdate", "TagUpdateInput", update.ID, update.fields())
 	return err
 }
 
-func (c *Client) tagMutation(ctx context.Context, mutation, inputType string, in TagInput) (string, error) {
+func (c *Client) tagMutation(ctx context.Context, mutation, inputType, what string, input map[string]any) (string, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `mutation($input: ` + inputType + `!) { ` + mutation + `(input: $input) { id } }`,
-		Variables: map[string]any{"input": in.fields()},
+		Variables: map[string]any{"input": input},
 	})
 	if err != nil {
-		return "", fmt.Errorf("stash: %s %q: %w", mutation, in.Name, err)
+		return "", fmt.Errorf("stash: %s %q: %w", mutation, what, err)
 	}
 	var result map[string]struct {
 		ID string `json:"id"`
@@ -240,7 +249,7 @@ func (c *Client) DeleteTags(ctx context.Context, ids ...string) error {
 // values, when set, is applied to the destination as part of the merge — the
 // place to keep a source's better name or description, since the sources are
 // gone afterwards. This is not reversible.
-func (c *Client) MergeTags(ctx context.Context, destinationID string, sourceIDs []string, values *TagInput) error {
+func (c *Client) MergeTags(ctx context.Context, destinationID string, sourceIDs []string, values *TagUpdate) error {
 	if destinationID == "" {
 		return fmt.Errorf("stash: merging tags: no destination")
 	}

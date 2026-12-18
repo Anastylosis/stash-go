@@ -61,3 +61,25 @@ Clearing a boolean (`favorite`, `organized`, `ignore_auto_tag`) is now an
 error; set it to `false` with the update type instead. Reading back through
 stash-go shows no difference: a NULL string decodes into a Go `string` as
 `""`. Only code reading Stash's database or raw JSON would see `null`.
+
+### Studio and tag updates have their own types
+
+`UpdateStudio` takes a `StudioUpdate` and `UpdateTag` and `MergeTags` take a
+`TagUpdate`, pointer-shaped like `PerformerUpdate`. `StudioInput` and
+`TagInput` are for creating only and lost their `ID` field.
+
+```go
+// v0.11
+err := c.UpdateStudio(ctx, stash.StudioInput{ID: id, Details: "corrected"})
+err = c.UpdateTag(ctx, stash.TagInput{ID: id, Name: "new name"})
+err = c.MergeTags(ctx, keep, sources, &stash.TagInput{Name: "better name"})
+// v1
+details, name := "corrected", "new name"
+err := c.UpdateStudio(ctx, stash.StudioUpdate{ID: id, Details: &details})
+err = c.UpdateTag(ctx, stash.TagUpdate{ID: id, Name: &name})
+err = c.MergeTags(ctx, keep, sources, &stash.TagUpdate{Name: &name})
+```
+
+The update types can now write an empty string or an empty list, which the
+old shared types silently dropped: `Details: &empty` sets an empty
+description, `Aliases: []string{}` removes every alias.

@@ -412,7 +412,8 @@ and a merge for the duplicates every library grows.
 
 ```go
 studio, found, err := c.FindStudioByID(ctx, id)
-err = c.UpdateStudio(ctx, stash.StudioInput{ID: id, Details: "corrected"})
+details := "corrected"
+err = c.UpdateStudio(ctx, stash.StudioUpdate{ID: id, Details: &details})
 err = c.ClearStudioFields(ctx, id, "aliases")
 
 tag, found, err := c.FindTagByID(ctx, id)
@@ -439,9 +440,15 @@ deletes them. The fourth argument is applied to the destination as part of the
 merge — the place to keep a source's better name, since afterwards there is
 nothing to copy from. Not reversible.
 
+Creating takes `StudioInput` / `TagInput`, where an empty field is simply not
+sent. Updating takes `StudioUpdate` / `TagUpdate`, which have three states per
+field: `nil` leaves it alone, a value writes it, and for lists a non-nil empty
+slice empties it. `MergeTags` takes a `*TagUpdate` for the values it writes.
+
 `Aliases`, `URLs`, `TagIDs`, `ParentIDs` and `ChildIDs` **replace** what is
 stored rather than adding to it. Read first and send the union if adding is
-what you meant.
+what you meant. Setting a studio's `ChildIDs` takes any studio not listed out
+from under it.
 
 ## Tasks
 

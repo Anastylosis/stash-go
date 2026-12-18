@@ -40,63 +40,68 @@ const StudioFields = `
 	stash_ids { endpoint stash_id }
 	parent_studio { id name }`
 
-// StudioInput is a studio to create or update. Every field but Name is
-// optional and omitted when empty, so an unset one leaves the stored value
-// alone — the same shape as [SceneUpdate], with the same limitation:
-// [Client.ClearStudioFields] is what empties one.
+// StudioInput is a studio to create. Every field but Name is optional and
+// omitted when empty.
 type StudioInput struct {
-	// ID is set on an update and empty on a create.
-	ID   string
-	Name string
-
+	Name     string
 	Details  string
 	ParentID string
-	// ChildIDs replaces the children: listed studios move under this one, and a
-	// current child left out loses its parent.
+	// ChildIDs makes these studios its children, taking them from any parent.
 	ChildIDs []string
 	Aliases  []string
 	URLs     []string
 	TagIDs   []string
 	StashIDs []StashID
-	// Image is a URL or a data: URI. Given a URL the server fetches it.
+	// Image is a URL (fetched by the server) or a data: URI; write-only.
 	Image     string
 	Rating100 *int
 	Favorite  *bool
 }
 
 func (s StudioInput) fields() map[string]any {
-	in := map[string]any{}
-	if s.ID != "" {
-		in["id"] = s.ID
-	}
-	if s.Name != "" {
-		in["name"] = s.Name
-	}
-	for key, v := range map[string]string{
-		"details": s.Details, "parent_id": s.ParentID, "image": s.Image,
-	} {
-		if v != "" {
-			in[key] = v
-		}
-	}
-	if len(s.Aliases) > 0 {
-		in["aliases"] = s.Aliases
-	}
-	if len(s.URLs) > 0 {
-		in["urls"] = s.URLs
-	}
-	if len(s.ChildIDs) > 0 {
-		in["child_ids"] = s.ChildIDs
-	}
-	if len(s.TagIDs) > 0 {
-		in["tag_ids"] = s.TagIDs
-	}
+	in := map[string]any{"name": s.Name}
+	putStrings(in, map[string]string{"details": s.Details, "parent_id": s.ParentID, "image": s.Image})
+	putLists(in, map[string][]string{"child_ids": s.ChildIDs, "aliases": s.Aliases, "urls": s.URLs, "tag_ids": s.TagIDs})
 	if len(s.StashIDs) > 0 {
-		ids := make([]map[string]string, len(s.StashIDs))
-		for i, id := range s.StashIDs {
-			ids[i] = map[string]string{"endpoint": id.Endpoint, "stash_id": id.ID}
-		}
-		in["stash_ids"] = ids
+		in["stash_ids"] = s.StashIDs
+	}
+	if s.Rating100 != nil {
+		in["rating100"] = *s.Rating100
+	}
+	if s.Favorite != nil {
+		in["favorite"] = *s.Favorite
+	}
+	return in
+}
+
+// StudioUpdate changes a studio: a nil field is left alone, a set one is
+// written, and a non-nil empty list empties that list. [Client.ClearStudioFields]
+// empties the others.
+type StudioUpdate struct {
+	ID string
+
+	Name      *string
+	Details   *string
+	ParentID  *string
+	Image     *string
+	Rating100 *int
+	Favorite  *bool
+
+	// Lists replace what is stored. ChildIDs: a current child left out loses
+	// its parent.
+	ChildIDs []string
+	Aliases  []string
+	URLs     []string
+	TagIDs   []string
+	StashIDs []StashID
+}
+
+func (s StudioUpdate) fields() map[string]any {
+	in := map[string]any{"id": s.ID}
+	putStringPtrs(in, map[string]*string{"name": s.Name, "details": s.Details, "parent_id": s.ParentID, "image": s.Image})
+	putListPtrs(in, map[string][]string{"child_ids": s.ChildIDs, "aliases": s.Aliases, "urls": s.URLs, "tag_ids": s.TagIDs})
+	if s.StashIDs != nil {
+		in["stash_ids"] = s.StashIDs
 	}
 	if s.Rating100 != nil {
 		in["rating100"] = *s.Rating100
@@ -209,26 +214,25 @@ func (c *Client) CreateStudioFrom(ctx context.Context, in StudioInput) (string, 
 	if in.Name == "" {
 		return "", fmt.Errorf("stash: creating studio: no name")
 	}
-	in.ID = ""
-	return c.studioMutation(ctx, "studioCreate", "StudioCreateInput", in)
+	return c.studioMutation(ctx, "studioCreate", "StudioCreateInput", in.Name, in.fields())
 }
 
 // UpdateStudio writes the fields that are set and leaves the rest alone.
-func (c *Client) UpdateStudio(ctx context.Context, in StudioInput) error {
-	if in.ID == "" {
+func (c *Client) UpdateStudio(ctx context.Context, update StudioUpdate) error {
+	if update.ID == "" {
 		return fmt.Errorf("stash: updating studio: no id")
 	}
-	_, err := c.studioMutation(ctx, "studioUpdate", "StudioUpdateInput", in)
+	_, err := c.studioMutation(ctx, "studioUpdate", "StudioUpdateInput", update.ID, update.fields())
 	return err
 }
 
-func (c *Client) studioMutation(ctx context.Context, mutation, inputType string, in StudioInput) (string, error) {
+func (c *Client) studioMutation(ctx context.Context, mutation, inputType, what string, input map[string]any) (string, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `mutation($input: ` + inputType + `!) { ` + mutation + `(input: $input) { id } }`,
-		Variables: map[string]any{"input": in.fields()},
+		Variables: map[string]any{"input": input},
 	})
 	if err != nil {
-		return "", fmt.Errorf("stash: %s %q: %w", mutation, in.Name, err)
+		return "", fmt.Errorf("stash: %s %q: %w", mutation, what, err)
 	}
 	var result map[string]struct {
 		ID string `json:"id"`

@@ -131,7 +131,7 @@ func everyCall() []call {
 			_, err := c.CreateStudioFrom(ctx, StudioInput{Name: "x"})
 			return err
 		}},
-		{name: "UpdateStudio", run: func(ctx context.Context, c *Client) error { return c.UpdateStudio(ctx, StudioInput{ID: "1"}) }},
+		{name: "UpdateStudio", run: func(ctx context.Context, c *Client) error { return c.UpdateStudio(ctx, StudioUpdate{ID: "1"}) }},
 		{name: "ClearStudioFields", run: func(ctx context.Context, c *Client) error { return c.ClearStudioFields(ctx, "1", "details") }},
 		{name: "DeleteStudio", run: func(ctx context.Context, c *Client) error { return c.DeleteStudio(ctx, "1") }},
 		{name: "DeleteStudios", run: func(ctx context.Context, c *Client) error { return c.DeleteStudios(ctx, "1") }},
@@ -141,7 +141,7 @@ func everyCall() []call {
 			_, err := c.CreateTagFrom(ctx, TagInput{Name: "x"})
 			return err
 		}},
-		{name: "UpdateTag", run: func(ctx context.Context, c *Client) error { return c.UpdateTag(ctx, TagInput{ID: "1"}) }},
+		{name: "UpdateTag", run: func(ctx context.Context, c *Client) error { return c.UpdateTag(ctx, TagUpdate{ID: "1"}) }},
 		{name: "ClearTagFields", run: func(ctx context.Context, c *Client) error { return c.ClearTagFields(ctx, "1", "description") }},
 		{name: "DeleteTag", run: func(ctx context.Context, c *Client) error { return c.DeleteTag(ctx, "1") }},
 		{name: "DeleteTags", run: func(ctx context.Context, c *Client) error { return c.DeleteTags(ctx, "1") }},
@@ -558,13 +558,13 @@ func TestInputBuildersCarryEveryFieldTheyAreGiven(t *testing.T) {
 	}
 
 	studio := StudioInput{
-		ID: "1", Name: "n", Details: "d", ParentID: "2", Image: "img",
+		Name: "n", ChildIDs: []string{"4"}, Details: "d", ParentID: "2", Image: "img",
 		Aliases: []string{"a"}, URLs: []string{"u"}, TagIDs: []string{"3"},
 		StashIDs:  []StashID{{Endpoint: "e", ID: "s"}},
 		Rating100: &rating, Favorite: &favourite,
 	}.fields()
 	for _, key := range []string{
-		"id", "name", "details", "parent_id", "image", "aliases", "urls",
+		"name", "details", "parent_id", "child_ids", "image", "aliases", "urls",
 		"tag_ids", "stash_ids", "rating100", "favorite",
 	} {
 		if _, ok := studio[key]; !ok {
@@ -572,13 +572,27 @@ func TestInputBuildersCarryEveryFieldTheyAreGiven(t *testing.T) {
 		}
 	}
 
+	studioUpdate := StudioUpdate{
+		ID: "1", Name: ptr("n"), Details: ptr("d"), ParentID: ptr("2"), Image: ptr("img"),
+		ChildIDs: []string{"4"}, Aliases: []string{"a"}, URLs: []string{"u"}, TagIDs: []string{"3"},
+		StashIDs: []StashID{{Endpoint: "e", ID: "s"}}, Rating100: &rating, Favorite: &favourite,
+	}.fields()
+	for _, key := range []string{
+		"id", "name", "details", "parent_id", "child_ids", "image", "aliases", "urls",
+		"tag_ids", "stash_ids", "rating100", "favorite",
+	} {
+		if _, ok := studioUpdate[key]; !ok {
+			t.Errorf("StudioUpdate dropped %s", key)
+		}
+	}
+
 	tag := TagInput{
-		ID: "1", Name: "n", SortName: "s", Description: "d", Image: "img",
+		Name: "n", SortName: "s", Description: "d", Image: "img",
 		Aliases: []string{"a"}, ParentIDs: []string{"2"}, ChildIDs: []string{"3"},
 		StashIDs: []StashID{{Endpoint: "e", ID: "s"}}, Favorite: &favourite,
 	}.fields()
 	for _, key := range []string{
-		"id", "name", "sort_name", "description", "image", "aliases",
+		"name", "sort_name", "description", "image", "aliases",
 		"parent_ids", "child_ids", "stash_ids", "favorite",
 	} {
 		if _, ok := tag[key]; !ok {
@@ -586,12 +600,26 @@ func TestInputBuildersCarryEveryFieldTheyAreGiven(t *testing.T) {
 		}
 	}
 
-	// And the other way: an empty one sends nothing but what identifies it.
-	if got := (StudioInput{ID: "1"}).fields(); len(got) != 1 {
-		t.Errorf("an empty StudioInput sent %v", got)
+	tagUpdate := TagUpdate{
+		ID: "1", Name: ptr("n"), SortName: ptr("s"), Description: ptr("d"), Image: ptr("img"),
+		Aliases: []string{"a"}, ParentIDs: []string{"2"}, ChildIDs: []string{"3"},
+		StashIDs: []StashID{{Endpoint: "e", ID: "s"}}, Favorite: &favourite,
+	}.fields()
+	for _, key := range []string{
+		"id", "name", "sort_name", "description", "image", "aliases",
+		"parent_ids", "child_ids", "stash_ids", "favorite",
+	} {
+		if _, ok := tagUpdate[key]; !ok {
+			t.Errorf("TagUpdate dropped %s", key)
+		}
 	}
-	if got := (TagInput{ID: "1"}).fields(); len(got) != 1 {
-		t.Errorf("an empty TagInput sent %v", got)
+
+	// And the other way: an empty update sends nothing but what identifies it.
+	if got := (StudioUpdate{ID: "1"}).fields(); len(got) != 1 {
+		t.Errorf("an empty StudioUpdate sent %v", got)
+	}
+	if got := (TagUpdate{ID: "1"}).fields(); len(got) != 1 {
+		t.Errorf("an empty TagUpdate sent %v", got)
 	}
 }
 

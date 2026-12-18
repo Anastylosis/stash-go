@@ -29,7 +29,7 @@ func TestUpdateTagSendsOnlyWhatIsSet(t *testing.T) {
 	defer srv.Close()
 
 	if err := NewClient(srv.URL).UpdateTag(context.Background(),
-		TagInput{ID: "5", Description: "Only this."}); err != nil {
+		TagUpdate{ID: "5", Description: ptr("Only this.")}); err != nil {
 		t.Fatalf("UpdateTag: %v", err)
 	}
 	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
@@ -46,7 +46,7 @@ func TestMergeTagsSendsSourcesAndDestination(t *testing.T) {
 	defer srv.Close()
 
 	name := "the better name"
-	err := NewClient(srv.URL).MergeTags(context.Background(), "5", []string{"6", "7"}, &TagInput{Name: name})
+	err := NewClient(srv.URL).MergeTags(context.Background(), "5", []string{"6", "7"}, &TagUpdate{Name: &name})
 	if err != nil {
 		t.Fatalf("MergeTags: %v", err)
 	}
@@ -124,7 +124,7 @@ func TestCreateTagFromSendsEverythingGiven(t *testing.T) {
 	defer srv.Close()
 
 	id, err := NewClient(srv.URL).CreateTagFrom(context.Background(), TagInput{
-		ID: "leftover", Name: "a tag", Description: "what it means",
+		Name: "a tag", Description: "what it means",
 		Aliases: []string{"an alias"}, ParentIDs: []string{"1"},
 	})
 	if err != nil {
@@ -134,10 +134,6 @@ func TestCreateTagFromSendsEverythingGiven(t *testing.T) {
 		t.Errorf("id = %q", id)
 	}
 	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
-	// A create must not carry an id, even when the caller reused a struct.
-	if strings.Contains(string(b), "leftover") {
-		t.Errorf("input = %s, want no id on a create", b)
-	}
 	if !strings.Contains(string(b), "an alias") || !strings.Contains(string(b), `"parent_ids"`) {
 		t.Errorf("input = %s", b)
 	}
@@ -148,7 +144,7 @@ func TestCreateTagFromNeedsAName(t *testing.T) {
 	if _, err := c.CreateTagFrom(context.Background(), TagInput{}); err == nil {
 		t.Error("want an error without a name")
 	}
-	if err := c.UpdateTag(context.Background(), TagInput{Name: "x"}); err == nil {
+	if err := c.UpdateTag(context.Background(), TagUpdate{Name: ptr("x")}); err == nil {
 		t.Error("want an error updating without an id")
 	}
 }
