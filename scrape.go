@@ -8,20 +8,14 @@ import (
 	"strings"
 )
 
-// StashBox is one stash-box the server is configured against — stashdb.org
-// and its siblings, the shared metadata databases Stash matches against.
-//
-// The API key is deliberately not carried here. It is the server's
-// credential for a third party, and a library handing it back invites it into
-// a log line.
+// StashBox is one stash-box the server is configured against. Its API key is
+// deliberately not carried.
 type StashBox struct {
 	Endpoint string `json:"endpoint"`
 	Name     string `json:"name"`
 }
 
-// StashBoxes returns the stash-boxes the server is configured against, in the
-// order Stash holds them. A scrape needs one of these endpoints, and an empty
-// result means nothing can be scraped from a stash-box at all.
+// StashBoxes returns the stash-boxes the server is configured against.
 func (c *Client) StashBoxes(ctx context.Context) ([]StashBox, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query: `{ configuration { general { stashBoxes { endpoint name } } } }`,
@@ -42,9 +36,8 @@ func (c *Client) StashBoxes(ctx context.Context) ([]StashBox, error) {
 	return result.Configuration.General.StashBoxes, nil
 }
 
-// ScrapedPerformer is a performer as a scraper describes one. Its fields are
-// strings because that is what scrapers return, including the numeric ones —
-// [ScrapedPerformer.Input] does the converting.
+// ScrapedPerformer is a performer as a scraper describes one; numeric fields
+// are strings, converted by [ScrapedPerformer.Input].
 type ScrapedPerformer struct {
 	Name           string   `json:"name"`
 	Disambiguation string   `json:"disambiguation"`
@@ -64,38 +57,21 @@ type ScrapedPerformer struct {
 	Piercings      string   `json:"piercings"`
 	Details        string   `json:"details"`
 	URLs           []string `json:"urls"`
-	// Aliases is one comma-separated string, not a list. Stash's own input
-	// wants a list, which is half of what Input is for.
-	Aliases string `json:"aliases"`
-	// Images are URLs, best first.
-	Images []string `json:"images"`
-	// RemoteSiteID is the performer's id at the source. For a stash-box that
-	// is the stash id, which is what makes the result worth keeping.
+	// Aliases is one comma-separated string.
+	Aliases string   `json:"aliases"`
+	Images  []string `json:"images"`
+	// RemoteSiteID is the id at the source: the stash id for a stash-box.
 	RemoteSiteID string `json:"remote_site_id"`
-	// StoredID is set when Stash already has this performer, which saves
-	// creating a second one under a name that differs by punctuation.
+	// StoredID is set when Stash already has this performer.
 	StoredID string `json:"stored_id"`
-	// CareerStart and CareerEnd are years. Site scrapers may fill only the
-	// deprecated CareerLength ("2010 - 2015"); Input falls back to it.
+	// CareerStart and CareerEnd are years; some site scrapers fill only CareerLength.
 	CareerStart string `json:"career_start"`
 	CareerEnd   string `json:"career_end"`
-	// Tags are the tags the source gives the performer. Only
-	// [Client.ScrapePerformerURL] asks for them.
+	// Tags are only asked for by [Client.ScrapePerformerURL].
 	Tags []ScrapedTag `json:"tags"`
 }
 
-// ScrapePerformers searches a stash-box through the server and returns what it
-// found.
-//
-// query is matched against names, and a name search returns everything close
-// to it — ten results for a common first name is normal, so a caller picking
-// blindly will pick wrong. Passing a stash id instead returns the one
-// performer it belongs to, which is the reliable way to use this when the id
-// is already known.
-//
-// The server does the scraping, using the API key configured for that
-// stash-box. A stash-box with no key configured returns nothing rather than
-// an error.
+// ScrapePerformers searches a stash-box by name or, reliably, by stash id.
 func (c *Client) ScrapePerformers(ctx context.Context, endpoint, query string) ([]ScrapedPerformer, error) {
 	if endpoint == "" || query == "" {
 		return nil, fmt.Errorf("stash: scraping performer: endpoint and query are both required")
@@ -133,25 +109,18 @@ type ScrapedScene struct {
 	Details        string   `json:"details"`
 	Director       string   `json:"director"`
 	URLs           []string `json:"urls"`
-	// Image is a URL to the scene's cover.
-	Image string `json:"image"`
-	// Duration is in seconds, and is the check worth making before
-	// believing a match: two scenes with the same code and wildly different
-	// lengths are not the same scene.
-	Duration int `json:"duration"`
-	// RemoteSiteID is the scene's stash id.
+	Image          string   `json:"image"`
+	// Duration is in seconds.
+	Duration     int                `json:"duration"`
 	RemoteSiteID string             `json:"remote_site_id"`
 	Studio       *ScrapedStudio     `json:"studio"`
 	Performers   []ScrapedPerformer `json:"performers"`
 	Tags         []ScrapedTag       `json:"tags"`
-	// Fingerprints are the stash-box record's: the evidence for a match.
-	// Empty from a scraper that is not a stash-box.
+	// Fingerprints are the stash-box record's; empty from other scrapers.
 	Fingerprints []ScrapedFingerprint `json:"fingerprints"`
 }
 
-// ScrapedFingerprint is a fingerprint on a stash-box scene. Algorithm is
-// "MD5", "OSHASH" or "PHASH"; Duration is in seconds, as the submitter's
-// file reported it; Submissions is how many users submitted it.
+// ScrapedFingerprint is a fingerprint on a stash-box scene.
 type ScrapedFingerprint struct {
 	Algorithm   string `json:"algorithm"`
 	Hash        string `json:"hash"`
@@ -159,26 +128,21 @@ type ScrapedFingerprint struct {
 	Submissions int    `json:"submissions"`
 }
 
-// ScrapedStudio is a studio as a scraper describes one. StoredID is set when
-// Stash already has it, which saves looking it up by a name that may differ.
+// ScrapedStudio is a studio as a scraper describes one.
 type ScrapedStudio struct {
 	Name         string `json:"name"`
 	StoredID     string `json:"stored_id"`
 	RemoteSiteID string `json:"remote_site_id"`
 	URL          string `json:"url"`
 
-	// The fields below are only asked for by [Client.ScrapeStudios]; a studio
-	// reached through a scene carries the four above.
+	// The fields below are only asked for by [Client.ScrapeStudios].
 
-	// URLs replaces URL, which Stash now marks deprecated. ScrapeStudios
-	// also sets URL to the first of them.
-	URLs []string `json:"urls"`
-	// Parent is the studio's parent, one level up, with only its names and
-	// ids.
+	// URL is set to the first of URLs.
+	URLs    []string       `json:"urls"`
 	Parent  *ScrapedStudio `json:"parent"`
 	Image   string         `json:"image"`
 	Details string         `json:"details"`
-	// Aliases is one comma-separated string, as on [ScrapedPerformer].
+	// Aliases is one comma-separated string.
 	Aliases string       `json:"aliases"`
 	Tags    []ScrapedTag `json:"tags"`
 }
@@ -189,20 +153,13 @@ type ScrapedTag struct {
 	StoredID string `json:"stored_id"`
 
 	// The fields below are only asked for by [Client.ScrapeTags].
-	Description  string   `json:"description"`
-	Aliases      []string `json:"alias_list"`
-	RemoteSiteID string   `json:"remote_site_id"`
-	// Parent is the tag's parent, one level up, with only its names and ids.
-	Parent *ScrapedTag `json:"parent"`
+	Description  string      `json:"description"`
+	Aliases      []string    `json:"alias_list"`
+	RemoteSiteID string      `json:"remote_site_id"`
+	Parent       *ScrapedTag `json:"parent"`
 }
 
-// ScrapeScenes searches a stash-box for scenes through the server.
-//
-// Passing a scene id Stash already knows — see [Client.ScrapeSceneByID] —
-// matches on the file's fingerprints, which is exact. A text query matches on
-// whatever the stash-box searches, so it returns near-misses too: check
-// something about each result before believing it, because "one result" is
-// not the same as "the right one".
+// ScrapeScenes searches a stash-box for scenes by text.
 func (c *Client) ScrapeScenes(ctx context.Context, endpoint, query string) ([]ScrapedScene, error) {
 	if endpoint == "" || query == "" {
 		return nil, fmt.Errorf("stash: scraping scene: endpoint and query are both required")
@@ -210,11 +167,7 @@ func (c *Client) ScrapeScenes(ctx context.Context, endpoint, query string) ([]Sc
 	return c.scrapeScenes(ctx, endpoint, map[string]any{"query": query}, query)
 }
 
-// ScrapeSceneByID asks a stash-box about a scene Stash already has, matched
-// on the file's fingerprints rather than on any text.
-//
-// An empty result is the ordinary answer for a library the stash-box does not
-// cover, not a failure.
+// ScrapeSceneByID asks a stash-box about a scene Stash has, by its fingerprints.
 func (c *Client) ScrapeSceneByID(ctx context.Context, endpoint, sceneID string) ([]ScrapedScene, error) {
 	if endpoint == "" || sceneID == "" {
 		return nil, fmt.Errorf("stash: scraping scene: endpoint and scene id are both required")
@@ -222,18 +175,8 @@ func (c *Client) ScrapeSceneByID(ctx context.Context, endpoint, sceneID string) 
 	return c.scrapeScenes(ctx, endpoint, map[string]any{"scene_id": sceneID}, sceneID)
 }
 
-// ScrapeMultiScenes asks a stash-box about many scenes at once, each matched
-// on its files' fingerprints the way [Client.ScrapeSceneByID] matches one.
-//
-// The result is parallel to sceneIDs: one entry per scene, in the order given,
-// holding that scene's candidates. A scene the stash-box does not recognise
-// gets an empty entry rather than being dropped, so the two slices can be
-// walked together.
-//
-// This is the call to reach for when identifying a whole library. Stash sends
-// the stash-box one request per 40 scenes, so 40 is the natural batch: more
-// only makes one failure cost more, since a failed upstream request fails the
-// whole call.
+// ScrapeMultiScenes is [Client.ScrapeSceneByID] for many scenes; the result is
+// parallel to sceneIDs.
 func (c *Client) ScrapeMultiScenes(ctx context.Context, endpoint string, sceneIDs []string) ([][]ScrapedScene, error) {
 	if endpoint == "" {
 		return nil, fmt.Errorf("stash: scraping scenes: no endpoint")
@@ -289,11 +232,8 @@ func (c *Client) scrapeScenes(ctx context.Context, endpoint string, input map[st
 	return result.ScrapeSingleScene, nil
 }
 
-// ScrapeSceneURL asks Stash's URL scrapers about one URL — the per-site
-// scrapers matched against a studio's own page, not a stash-box.
-//
-// found is false when no scraper matched the URL, which is the ordinary
-// answer for a page nothing recognises, not a failure.
+// ScrapeSceneURL asks Stash's per-site URL scrapers about a page. found is
+// false when no scraper matched.
 func (c *Client) ScrapeSceneURL(ctx context.Context, url string) (ScrapedScene, bool, error) {
 	if url == "" {
 		return ScrapedScene{}, false, fmt.Errorf("stash: scraping scene url: url is required")
@@ -317,14 +257,7 @@ func (c *Client) ScrapeSceneURL(ctx context.Context, url string) (ScrapedScene, 
 	return *result.ScrapeSceneURL, true, nil
 }
 
-// ScrapePerformerURL asks Stash's URL scrapers about one performer page — the
-// per-site scrapers matched against a URL, not a stash-box. It is
-// [Client.ScrapeSceneURL] for performers.
-//
-// found is false when no scraper matched the URL, which is the ordinary
-// answer for a page nothing recognises, not a failure. The server fetches the
-// page itself, so a URL only this machine can reach will not work, and what it
-// does with a page that has changed is up to the scraper.
+// ScrapePerformerURL is [Client.ScrapeSceneURL] for a performer page.
 func (c *Client) ScrapePerformerURL(ctx context.Context, url string) (ScrapedPerformer, bool, error) {
 	if url == "" {
 		return ScrapedPerformer{}, false, fmt.Errorf("stash: scraping performer url: url is required")
@@ -352,13 +285,7 @@ func (c *Client) ScrapePerformerURL(ctx context.Context, url string) (ScrapedPer
 	return *result.ScrapePerformerURL, true, nil
 }
 
-// ScrapeStudios searches a stash-box for studios through the server, the way
-// [Client.ScrapePerformers] does for performers.
-//
-// query is matched against names, so it returns everything close to it;
-// check the name of what comes back rather than taking the first. The server
-// uses the API key configured for that stash-box, and a box with none returns
-// nothing rather than an error.
+// ScrapeStudios searches a stash-box for studios.
 func (c *Client) ScrapeStudios(ctx context.Context, endpoint, query string) ([]ScrapedStudio, error) {
 	if endpoint == "" || query == "" {
 		return nil, fmt.Errorf("stash: scraping studio: endpoint and query are both required")
@@ -392,12 +319,7 @@ func (c *Client) ScrapeStudios(ctx context.Context, endpoint, query string) ([]S
 	return studios, nil
 }
 
-// ScrapeTags searches a stash-box for tags through the server, the way
-// [Client.ScrapePerformers] does for performers.
-//
-// query is matched against names, so check the name of what comes back rather
-// than taking the first. A box with no API key configured returns nothing
-// rather than an error.
+// ScrapeTags searches a stash-box for tags.
 func (c *Client) ScrapeTags(ctx context.Context, endpoint, query string) ([]ScrapedTag, error) {
 	if endpoint == "" || query == "" {
 		return nil, fmt.Errorf("stash: scraping tag: endpoint and query are both required")
@@ -424,12 +346,9 @@ func (c *Client) ScrapeTags(ctx context.Context, endpoint, query string) ([]Scra
 	return result.ScrapeSingleTag, nil
 }
 
-// ScrapeContentType is what a scraper scrapes, as [Client.ListScrapers] asks
-// for it. Stash's own vocabulary; it has values for kinds of object this
-// package does not otherwise cover, and any of them may be passed.
+// ScrapeContentType is a kind of object a scraper handles.
 type ScrapeContentType string
 
-// ScrapeContentType values for the kinds of object this package scrapes.
 const (
 	ScrapesPerformers ScrapeContentType = "PERFORMER"
 	ScrapesScenes     ScrapeContentType = "SCENE"
@@ -437,18 +356,14 @@ const (
 
 // ScraperSpec is what one scraper can do for one kind of object.
 type ScraperSpec struct {
-	// URLs are the address fragments the scraper claims: a page is handed to
-	// it when its URL contains one.
+	// URLs are the address fragments the scraper claims.
 	URLs []string `json:"urls"`
-	// SupportedScrapes are the ways it can be driven, in Stash's own words:
-	// "NAME" for a search, "FRAGMENT" for matching an existing object, and
-	// "URL" for a page address.
+	// SupportedScrapes: "NAME", "FRAGMENT" or "URL".
 	SupportedScrapes []string `json:"supported_scrapes"`
 }
 
-// Scraper is one of the server's installed scrapers, the community and
-// built-in ones that [Client.ScrapePerformerURL] and [Client.ScrapeSceneURL]
-// choose between. A nil spec means it does not scrape that kind.
+// Scraper is one of the server's installed scrapers; a nil spec means it does
+// not handle that kind.
 type Scraper struct {
 	ID        string       `json:"id"`
 	Name      string       `json:"name"`
@@ -456,15 +371,7 @@ type Scraper struct {
 	Scene     *ScraperSpec `json:"scene"`
 }
 
-// ListScrapers returns the installed scrapers that handle any of the given
-// kinds of object, in the order Stash lists them. There is no way to ask for
-// all of them: name the kinds wanted.
-//
-// A scraper's ID is what [IdentifyOptions].Sources takes to name one, and its
-// URLs are what to match a page address against before calling
-// [Client.ScrapePerformerURL] or [Client.ScrapeSceneURL]. Scrapers are
-// installed with the package manager ([Client.InstallPackages]) and picked up
-// with [Client.ReloadScrapers].
+// ListScrapers returns the installed scrapers handling any of the given kinds.
 func (c *Client) ListScrapers(ctx context.Context, types ...ScrapeContentType) ([]Scraper, error) {
 	if len(types) == 0 {
 		return nil, fmt.Errorf("stash: listing scrapers: no content type given")
@@ -492,9 +399,7 @@ func (c *Client) ListScrapers(ctx context.Context, types ...ScrapeContentType) (
 	return result.ListScrapers, nil
 }
 
-// ReloadScrapers makes the server re-read its scrapers directory. Needed after
-// scraper files change on disk; an install through the package manager does it
-// itself.
+// ReloadScrapers makes the server re-read its scrapers directory.
 func (c *Client) ReloadScrapers(ctx context.Context) error {
 	if _, err := c.do(ctx, graphqlRequest{Query: `mutation { reloadScrapers }`}); err != nil {
 		return fmt.Errorf("stash: reloading scrapers: %w", err)
@@ -502,14 +407,8 @@ func (c *Client) ReloadScrapers(ctx context.Context) error {
 	return nil
 }
 
-// Input converts a scraped performer into something [Client.CreatePerformerFrom]
-// can take, with endpoint naming the stash-box it came from so the stash id
-// is recorded against the right one.
-//
-// The conversions are the fiddly part and the reason this exists: heights and
-// weights arrive as strings and sometimes with a unit attached, aliases
-// arrive comma-separated where the input wants a list, and the first image is
-// the one to keep.
+// Input converts a scraped performer for [Client.CreatePerformerFrom], recording
+// its stash id against endpoint.
 func (p ScrapedPerformer) Input(endpoint string) PerformerInput {
 	in := PerformerInput{
 		Name:           p.Name,
@@ -545,8 +444,7 @@ func (p ScrapedPerformer) Input(endpoint string) PerformerInput {
 	return in
 }
 
-// careerYears splits a career range the way Stash does: "2010 - 2015",
-// "2010 -", "2010 - present", "2010".
+// careerYears splits a career range the way Stash does.
 func careerYears(s string) (start, end string) {
 	from, to, ranged := strings.Cut(strings.ToLower(s), "-")
 	if !ranged {
@@ -567,9 +465,7 @@ func year(s string) string {
 	return s[:4]
 }
 
-// measure reads the leading number out of a scraped measurement. "167",
-// "167 cm" and "167cm" all mean the same thing, and a scraper picks whichever
-// the source used.
+// measure reads the leading number of "167", "167 cm" or "167cm".
 func measure(s string) int {
 	s = strings.TrimSpace(s)
 	end := 0

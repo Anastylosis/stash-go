@@ -1327,6 +1327,11 @@ natural batch; a larger one only loses more work when a request fails.
 Each candidate carries the stash-box record's `Fingerprints`. How many of the
 local file's fingerprints appear there, and how far the durations differ, is
 the evidence for a match: one shared phash is weaker than an oshash.
+`Duration` is the other cheap check: two scenes with the same code and wildly
+different lengths are not the same scene. `RemoteSiteID` is the scene's stash
+id on that box, and on scraped studios, performers and tags `StoredID` is set
+when Stash already has the object — which saves creating a second one under a
+name that differs by punctuation.
 
 ### Scraping a scene by URL
 
