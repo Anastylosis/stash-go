@@ -1109,7 +1109,7 @@ others since — the operating system, the working and home directories, the
 resolved ffmpeg and ffprobe paths — and naming one here would fail the whole
 query against a server without it. `Execute` reaches those.
 
-`ServerVersion` is `Version` with the build hash and time attached; a binary
+`ServerVersion` is the release tag with the build hash and time; a binary
 built from source outside a release has an empty version and a hash that
 identifies it. `LatestVersion` asks the *server* to fetch the newest release
 from GitHub, so it fails when the server has no route out — which is not the
@@ -1170,7 +1170,11 @@ c = stash.NewClient(url, stash.WithAPIKey(key))
 There is one key per Stash, so generating a new one invalidates the old — the
 one this client is authenticating with included, which stops working the
 moment the mutation returns. The new key does not apply itself. `ClearAPIKey`
-removes it without issuing another.
+removes it without issuing another; a session login still works.
+
+A server with authentication disabled (no username and password configured)
+refuses to generate one: the key would be the only thing in front of the
+library.
 
 The returned key is a credential in a variable, and nothing redacts it for
 you: the scrubbing applies to the key a client was *built* with, not to one it
