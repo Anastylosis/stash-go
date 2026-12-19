@@ -1,0 +1,20 @@
+# The Stash that stash-go is developed and tested against. See docs/testing.md.
+#
+#   dev/reset.sh          wipe, start, set up, scan; writes dev/credentials.env
+#   dev/test.sh           run the live suites against it
+#
+# Pinned to the release in the README's table; bump deliberately.
+name: stash-go
+services:
+  stash:
+    image: stashapp/stash:v0.32.1
+    restart: unless-stopped
+    environment:
+      STASH_CONFIG_FILE: /data/config.yml
+      STASH_PORT: "9999"
+    ports:
+      - "9998:9999"
+    volumes:
+      - ./_stash-data:/data
+      - ./media:/media:ro
+      - ./scratch:/scratch

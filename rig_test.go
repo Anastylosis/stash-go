@@ -1,0 +1,329 @@
+//go:build integration_rw
+
+package stash
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+)
+
+// The writing suite runs only against the dev rig (dev/reset.sh); see
+// docs/testing.md.
+
+func rig(t *testing.T) *Client {
+	t.Helper()
+	if os.Getenv("STASH_RIG") != "1" {
+		t.Skip("STASH_RIG=1 not set; this suite writes and runs only against dev/reset.sh's rig")
+	}
+	c := NewClient(os.Getenv("STASH_URL"), WithAPIKey(os.Getenv("STASH_API_KEY")))
+	paths, err := c.LibraryPaths(context.Background())
+	if err != nil {
+		t.Fatalf("LibraryPaths: %v", err)
+	}
+	var got []string
+	for _, p := range paths {
+		got = append(got, p.Path)
+	}
+	if !slices.Equal(got, []string{"/media", "/scratch"}) {
+		t.Fatalf("refusing to write: library paths are %v, not the rig's [/media /scratch]", got)
+	}
+	return c
+}
+
+func unique(prefix string) string {
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+	return prefix + " " + hex.EncodeToString(b)
+}
+
+func waitJob(t *testing.T, c *Client, id string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Minute)
+	for time.Now().Before(deadline) {
+		job, found, err := c.FindJob(context.Background(), id)
+		if err != nil {
+			t.Fatalf("FindJob: %v", err)
+		}
+		if !found || job.Status == JobFinished {
+			return
+		}
+		if job.Status.Done() {
+			t.Fatalf("job %s ended %s", id, job.Status)
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	t.Fatalf("job %s did not finish", id)
+}
+
+func sceneByPath(t *testing.T, c *Client, path string) Scene {
+	t.Helper()
+	scenes, _, err := c.FindScenes(context.Background(), SceneFilter{PathContains: path}, 1, 10)
+	if err != nil || len(scenes) != 1 {
+		t.Fatalf("scene at %s: %d scenes, %v", path, len(scenes), err)
+	}
+	return scenes[0]
+}
+
+func TestRigTagRoundTrip(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	parent, err := c.CreateTag(ctx, unique("rig parent"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeleteTag(ctx, parent) })
+	no := false
+	name := unique("rig tag")
+	id, err := c.CreateTagFrom(ctx, TagInput{Name: name, Description: "d", Aliases: []string{name + " alias"},
+		ParentIDs: []string{parent}, IgnoreAutoTag: &no, CustomFields: map[string]any{"source": "rig", "n": 3}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeleteTag(ctx, id) })
+
+	tag, found, err := c.FindTag(ctx, id)
+	if err != nil || !found {
+		t.Fatalf("FindTag: %v %v", found, err)
+	}
+	if tag.Description != "d" || len(tag.Parents) != 1 || tag.CustomFields["source"] != "rig" || tag.CreatedAt == "" {
+		t.Errorf("tag = %+v", tag)
+	}
+	if got, ok, _ := c.FindTagIDByAlias(ctx, name+" alias"); !ok || got != id {
+		t.Errorf("FindTagIDByAlias = %q, %v", got, ok)
+	}
+
+	empty := ""
+	if err := c.UpdateTag(ctx, TagUpdate{ID: id, Description: &empty, Aliases: []string{},
+		CustomFields: &CustomFieldsUpdate{Partial: map[string]any{"n": 4}, Remove: []string{"source"}}}); err != nil {
+		t.Fatal(err)
+	}
+	tag, _, _ = c.FindTag(ctx, id)
+	if tag.Description != "" || len(tag.Aliases) != 0 || tag.CustomFields["source"] != nil || tag.CustomFields["n"] == nil {
+		t.Errorf("after update: %+v", tag)
+	}
+
+	if err := c.ClearTagFields(ctx, id, "parent_ids", "custom_fields"); err != nil {
+		t.Fatal(err)
+	}
+	tag, _, _ = c.FindTag(ctx, id)
+	if len(tag.Parents) != 0 || len(tag.CustomFields) != 0 {
+		t.Errorf("after clear: parents %v, custom %v", tag.Parents, tag.CustomFields)
+	}
+	if err := c.ClearTagFields(ctx, id, "favorite"); err == nil {
+		t.Error("clearing a boolean was not refused")
+	}
+}
+
+func TestRigStudioRoundTrip(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	child, err := c.CreateStudio(ctx, unique("rig child"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeleteStudio(ctx, child) })
+	rating, yes := 80, true
+	id, err := c.CreateStudioFrom(ctx, StudioInput{Name: unique("rig studio"), ChildIDs: []string{child},
+		Rating100: &rating, Organized: &yes, URLs: []string{"https://rig.test/s"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeleteStudio(ctx, id) })
+
+	s, _, err := c.FindStudio(ctx, id)
+	if err != nil || s.Rating100 == nil || *s.Rating100 != 80 || !s.Organized {
+		t.Fatalf("studio = %+v, %v", s, err)
+	}
+	kid, _, _ := c.FindStudio(ctx, child)
+	if kid.ParentStudio == nil || kid.ParentStudio.ID != id {
+		t.Errorf("child's parent = %+v", kid.ParentStudio)
+	}
+
+	if err := c.ClearStudioFields(ctx, id, "rating100", "child_ids", "urls"); err != nil {
+		t.Fatal(err)
+	}
+	s, _, _ = c.FindStudio(ctx, id)
+	kid, _, _ = c.FindStudio(ctx, child)
+	if s.Rating100 != nil || len(s.URLs) != 0 || kid.ParentStudio != nil {
+		t.Errorf("after clear: rating %v, urls %v, child's parent %+v", s.Rating100, s.URLs, kid.ParentStudio)
+	}
+}
+
+func TestRigPerformerRoundTrip(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	rating := 60
+	id, err := c.CreatePerformerFrom(ctx, PerformerInput{Name: unique("rig performer"), Gender: "FEMALE",
+		CareerStart: "2010", CareerEnd: "2015", HeightCM: 170, Weight: 55, PenisLength: 0, Circumcised: "",
+		Rating100: &rating, CustomFields: map[string]any{"agency": "rig"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeletePerformer(ctx, id) })
+
+	p, _, err := c.FindPerformer(ctx, id)
+	if err != nil || p.CareerStart != "2010" || p.CareerEnd != "2015" || p.HeightCM != 170 || p.CustomFields["agency"] != "rig" {
+		t.Fatalf("performer = %+v, %v", p, err)
+	}
+	length, cut := 14.5, "CUT"
+	if err := c.UpdatePerformer(ctx, PerformerUpdate{ID: id, PenisLength: &length, Circumcised: &cut}); err != nil {
+		t.Fatal(err)
+	}
+	p, _, _ = c.FindPerformer(ctx, id)
+	if p.PenisLength == nil || *p.PenisLength != 14.5 || p.Circumcised != "CUT" {
+		t.Errorf("after update: %v %q", p.PenisLength, p.Circumcised)
+	}
+
+	if err := c.ClearPerformerFields(ctx, id, "height_cm", "weight", "rating100", "career_start", "penis_length", "circumcised"); err != nil {
+		t.Fatal(err)
+	}
+	p, _, _ = c.FindPerformer(ctx, id)
+	if p.HeightCM != 0 || p.Weight != 0 || p.Rating100 != nil || p.CareerStart != "" || p.PenisLength != nil || p.Circumcised != "" {
+		t.Errorf("after clear: %+v", p)
+	}
+	if got, ok, _ := c.FindPerformerIDByName(ctx, p.Name); !ok || got != id {
+		t.Errorf("FindPerformerIDByName = %q, %v", got, ok)
+	}
+}
+
+func TestRigSceneUpdateAndClear(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	scene := sceneByPath(t, c, "/media/captioned.mp4")
+	tag, err := c.CreateTag(ctx, unique("rig scene tag"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = c.ClearSceneFields(ctx, scene.ID, "production_date", "rating100", "tag_ids", "custom_fields")
+		_ = c.DeleteTag(ctx, tag)
+	})
+
+	shot, rating := "2020-05-06", 70
+	if err := c.UpdateScene(ctx, SceneUpdate{ID: scene.ID, ProductionDate: &shot, Rating100: &rating,
+		TagIDs:       []string{tag},
+		CustomFields: &CustomFieldsUpdate{Full: map[string]any{"checked": true}}}); err != nil {
+		t.Fatal(err)
+	}
+	got, _, _ := c.FindScene(ctx, scene.ID)
+	if got.ProductionDate != shot || got.Rating100 == nil || *got.Rating100 != 70 ||
+		len(got.Tags) != 1 || got.CustomFields["checked"] != float64(1) {
+		t.Fatalf("after update: %+v", got)
+	}
+
+	if err := c.UpdateScene(ctx, SceneUpdate{ID: scene.ID, TagIDs: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ClearSceneFields(ctx, scene.ID, "production_date", "rating100", "custom_fields"); err != nil {
+		t.Fatal(err)
+	}
+	got, _, _ = c.FindScene(ctx, scene.ID)
+	if got.ProductionDate != "" || got.Rating100 != nil || len(got.Tags) != 0 || len(got.CustomFields) != 0 {
+		t.Errorf("after clear: %+v", got)
+	}
+}
+
+func TestRigFixturesDecode(t *testing.T) {
+	c := rig(t)
+	s := sceneByPath(t, c, "/media/captioned.mp4")
+	if len(s.Captions) != 1 || s.Captions[0].LanguageCode != "en" {
+		t.Errorf("captions = %+v", s.Captions)
+	}
+	if !s.Interactive {
+		t.Error("the funscript did not make the scene interactive")
+	}
+	multi := sceneByPath(t, c, "multifile-take")
+	if len(multi.Files) != 2 {
+		t.Errorf("multi-file scene has %d files", len(multi.Files))
+	}
+}
+
+func TestRigDuplicatesAndCriteria(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	groups, err := c.FindDuplicateScenes(ctx, 0, -1, nil)
+	if err != nil || len(groups) != 1 || len(groups[0]) != 2 {
+		t.Fatalf("duplicates = %d groups, %v", len(groups), err)
+	}
+	groups, err = c.FindDuplicateScenes(ctx, 0, -1, &SceneFilter{PathContains: "multifile"})
+	if err != nil || len(groups) != 0 {
+		t.Errorf("duplicates within multifile = %d groups, %v", len(groups), err)
+	}
+
+	scenes, _, err := c.FindScenes(ctx, SceneFilter{Criteria: map[string]any{"interactive": true}}, 1, 10)
+	if err != nil || len(scenes) != 1 || scenes[0].Files[0].Basename != "captioned.mp4" {
+		t.Errorf("interactive scenes = %+v, %v", scenes, err)
+	}
+	wide, _, err := c.FindScenes(ctx, SceneFilter{Resolution: "STANDARD_HD"}, 1, 10)
+	if err != nil || len(wide) != 1 {
+		t.Errorf("720p scenes = %d, %v", len(wide), err)
+	}
+}
+
+func TestRigBulkTags(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	scene := sceneByPath(t, c, "/media/wide-720p.mp4")
+	a, _ := c.CreateTag(ctx, unique("rig bulk a"))
+	b, _ := c.CreateTag(ctx, unique("rig bulk b"))
+	t.Cleanup(func() { _ = c.DeleteTags(ctx, a, b) })
+
+	if err := c.AddSceneTags(ctx, []string{a, b}, scene.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.RemoveSceneTags(ctx, []string{a}, scene.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, _, _ := c.FindScene(ctx, scene.ID)
+	want := append(scene.TagIDs(), b)
+	ids := got.TagIDs()
+	slices.Sort(want)
+	slices.Sort(ids)
+	if !slices.Equal(ids, want) {
+		t.Errorf("tags = %v, want %v", ids, want)
+	}
+	_ = c.RemoveSceneTags(ctx, []string{b}, scene.ID)
+}
+
+// A file appears in the writable library, a scan picks it up, and deleting
+// the scene with DeleteFile removes it from disk.
+func TestRigScanAndDeleteFromScratch(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	src, err := os.ReadFile("dev/media/captioned.mp4")
+	if err != nil {
+		t.Skipf("dev/media not here: %v", err)
+	}
+	name := unique("rig-scan")
+	name = name[len("rig-scan "):] + ".mp4"
+	host := filepath.Join("dev", "scratch", name)
+	// Trailing bytes change the size, hence the oshash, so this is a new scene.
+	if err := os.WriteFile(host, append(src, []byte("stash-go rig")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Remove(host) })
+
+	job, err := c.MetadataScan(ctx, ScanOptions{Paths: []string{"/scratch"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitJob(t, c, job)
+	file, found, err := c.FindFileByPath(ctx, "/scratch/"+name)
+	if err != nil || !found {
+		t.Fatalf("FindFileByPath: %v %v", found, err)
+	}
+	scene := sceneByPath(t, c, "/scratch/"+name)
+	if scene.Files[0].ID != file.ID {
+		t.Errorf("scene file %s, looked-up file %s", scene.Files[0].ID, file.ID)
+	}
+
+	if err := c.DeleteScene(ctx, scene.ID, DeleteOptions{DeleteFile: true, DeleteGenerated: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(host); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("file still on disk after DeleteFile: %v", err)
+	}
+	if _, found, _ := c.FindScene(ctx, scene.ID); found {
+		t.Error("scene still there")
+	}
+}

@@ -33,8 +33,13 @@ tag, though not worth an approval gate: the sibling repos have one because
 CI genuinely cannot run their smoke tests, and everything that matters here
 runs on every commit.
 
-Before tagging, run the live suite against a real Stash — CI cannot, because
-there is no Stash on a runner:
+Before tagging, run the live suites on the dev rig ([docs/testing.md](docs/testing.md#the-dev-rig)):
+
+```sh
+dev/reset.sh && dev/test.sh
+```
+
+and the read-only suite against a real Stash as well:
 
 ```sh
 # against Stash 0.32.x, the target in the README's table

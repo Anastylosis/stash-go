@@ -45,7 +45,55 @@ On a new target release, replace the directory, change `targetSchema` in
 `schema_test.go`, and run the tests: every request the new schema rejects is
 listed.
 
+## The dev rig
+
+`dev/` holds a disposable Stash pinned to the target release, for the live
+suites and for trying things by hand:
+
+```sh
+dev/reset.sh   # wipe, start, set up, scan, seed; writes dev/credentials.env
+dev/test.sh    # both live suites against it (extra go test flags pass through)
+```
+
+The rig listens on `http://localhost:9998` with authentication on (user
+`admin`, a random password and an API key in `dev/credentials.env`, which is
+gitignored). `reset.sh` runs Stash's headless `setup` with an initial
+username and password — new in 0.32 — then logs in and mints the key, so the
+suites exercise the same API-key path a real deployment uses. It needs
+Docker, `curl`, `jq` and `openssl`.
+
+The library is generated, never copied from anywhere: `dev/make-media.sh`
+renders it with the ffmpeg inside the pinned Stash image, byte-for-byte the
+same on every run.
+
+| file | what it is for |
+|---|---|
+| `multifile-take1.mp4`, `-take2.mp4` | identical bytes, so one scene with two files |
+| `dupe-source.mp4`, `dupe-remux.mkv` | same frames, different container: a phash duplicate pair |
+| `captioned.mp4` + `.en.srt` + `.funscript` | a caption track and an interactive scene |
+| `wide-720p.mp4` | a 720p clip for resolution and duration filters |
+| `images/`, `gallery-folder/`, `gallery-zip.zip` | loose images, a folder and a zip gallery |
+
+`reset.sh` then seeds fictional records — "Rig Performer" with a stash id on
+the invented box `https://stashbox.rig.test/graphql`, "Rig Studio", and the
+tag "rig tag" aliased "rig alias" — credited on the 720p scene, so every
+read-only test has something to find. `/media` is mounted read-only and
+`/scratch` (`dev/scratch` on the host) writable, for tests that add, move and
+delete files.
+
 ## Live suites
 
-- `-tags integration` — read-only, against any real Stash
-  (`STASH_URL`, `STASH_API_KEY`); see CONTRIBUTING.md.
+- `-tags integration` — read-only, against any Stash (`STASH_URL`,
+  `STASH_API_KEY`), including a real library; it queries and never writes.
+- `-tags integration_rw` — creates, updates and deletes, and checks each
+  change by reading it back (`rig_test.go`). It runs only when `STASH_RIG=1`
+  **and** the server's library paths are exactly the rig's `/media` and
+  `/scratch`; anywhere else it refuses before writing anything. Each test
+  removes what it created, so the suite can run repeatedly on one rig.
+
+Both run with the schema check of the unit tests, so every request a live test
+sends is also validated against the target schema.
+
+The writing suite has already caught what stubs could not: a selection field
+the Go type never decoded, and an input field (`resume_time` on a scene
+update) that Stash accepts and ignores.
