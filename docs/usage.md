@@ -284,8 +284,7 @@ tags, _, err := c.FindTags(ctx, stash.TagFilter{Criteria: map[string]any{
 ```
 
 `Criteria` is merged last, so a key there replaces the same key a typed field
-produced. Because it is part of the scene filter, it also goes into saved
-filters made from one.
+produced. `SaveSceneFilter` cannot save it (see [Saved filters](#saved-filters)).
 
 ### Scenes with more than one file
 
@@ -822,6 +821,15 @@ id, err := c.SaveSceneFilter(ctx, "Made before 2010",
 `SceneFilterCriteria` renders a `SceneFilter` as the criteria map Stash
 queries with, resolving names to ids, for a query of your own through
 `Execute`.
+
+`SaveSceneFilter` renders `Organized`, `HasStashID` (with `StashIDEndpoint`),
+`HasDate`, the date bounds, `PathContains`, the tag names, `PerformerName`
+and `StudioName`. The saved notation of the other fields — `TitleContains`,
+`Missing`, the resolution fields, the duration bounds, `MultiFile`,
+`UpdatedAfter` and `Criteria` — is not implemented, and a filter using one is
+refused rather than saved without it (which would match more than asked).
+`SaveFilter` takes an `ObjectFilter` you build yourself, in the saved
+notation, for anything else.
 
 Saving under a name that already exists updates that filter rather than adding
 a second of the same name, and carries its `ui_options` across — Stash allows

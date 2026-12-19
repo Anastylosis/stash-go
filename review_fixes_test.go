@@ -78,3 +78,40 @@ func TestMetadataIdentifyWithoutSourcesOrDefaultsIsAnError(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// #4: SaveSceneFilter refuses fields the saved notation is not rendered for,
+// rather than saving a filter that matches more than was asked.
+func TestSaveSceneFilterRefusesWhatItCannotSave(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{}}`))
+	defer srv.Close()
+	c := NewClient(srv.URL)
+	for name, f := range map[string]SceneFilter{
+		"TitleContains":           {TitleContains: "beach"},
+		"Missing":                 {Missing: "date"},
+		"Resolution":              {ResolutionBelow: "FULL_HD"},
+		"DurationMin/DurationMax": {DurationMin: 300},
+		"MultiFile":               {MultiFile: new(bool)},
+		"UpdatedAfter":            {UpdatedAfter: "2026-01-01"},
+		"Criteria":                {Criteria: map[string]any{"interactive": true}},
+	} {
+		if _, err := c.SaveSceneFilter(context.Background(), "x", f, nil); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	if len(capt.reqs) != 0 {
+		t.Errorf("sent %d requests", len(capt.reqs))
+	}
+}
+
+func TestSavedStashIDCriterionKeepsTheEndpoint(t *testing.T) {
+	yes := true
+	got, err := NewClient("http://unused.invalid").savedSceneCriteria(context.Background(), SceneFilter{HasStashID: &yes, StashIDEndpoint: "https://box.test/graphql"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(got["stash_id_endpoint"])
+	if string(b) != `{"modifier":"NOT_NULL","value":{"endpoint":"https://box.test/graphql","stashID":""}}` {
+		t.Errorf("criterion = %s", b)
+	}
+}

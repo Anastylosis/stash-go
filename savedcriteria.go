@@ -2,6 +2,7 @@ package stash
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"strconv"
 )
@@ -11,6 +12,9 @@ import (
 
 // savedSceneCriteria renders a [SceneFilter] the way a saved filter stores it.
 func (c *Client) savedSceneCriteria(ctx context.Context, filter SceneFilter) (map[string]any, error) {
+	if f := unsavableField(filter); f != "" {
+		return nil, fmt.Errorf("stash: saving a scene filter: %s cannot be saved yet; see docs/usage.md#saved-filters", f)
+	}
 	out := map[string]any{}
 
 	if filter.Organized != nil {
@@ -27,7 +31,7 @@ func (c *Client) savedSceneCriteria(ctx context.Context, filter SceneFilter) (ma
 		}
 		out["stash_id_endpoint"] = map[string]any{
 			"modifier": modifier,
-			"value":    map[string]any{"endpoint": "", "stashID": ""},
+			"value":    map[string]any{"endpoint": filter.StashIDEndpoint, "stashID": ""},
 		}
 	}
 
@@ -124,4 +128,26 @@ func (c *Client) labelled(ctx context.Context, names []string, find finder, miss
 		items = append(items, item)
 	}
 	return items, nil
+}
+
+// unsavableField names the first set SceneFilter field the saved-filter
+// notation is not rendered for, or "".
+func unsavableField(f SceneFilter) string {
+	for _, c := range []struct {
+		name string
+		set  bool
+	}{
+		{"TitleContains", f.TitleContains != ""},
+		{"Missing", f.Missing != ""},
+		{"Resolution", f.Resolution != "" || f.ResolutionBelow != "" || f.ResolutionAbove != ""},
+		{"DurationMin/DurationMax", f.DurationMin != 0 || f.DurationMax != 0},
+		{"MultiFile", f.MultiFile != nil},
+		{"UpdatedAfter", f.UpdatedAfter != ""},
+		{"Criteria", len(f.Criteria) > 0},
+	} {
+		if c.set {
+			return c.name
+		}
+	}
+	return ""
 }

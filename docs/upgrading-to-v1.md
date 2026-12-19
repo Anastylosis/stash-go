@@ -187,3 +187,10 @@ It was documented as replacing a file's fingerprints; Stash in fact changes
 only the types sent and keeps the rest, and refuses `md5` and `oshash`. The
 docs now say so, the call refuses those two before sending, and the new
 `ClearFingerprints(ctx, fileID, types...)` removes a type.
+
+### Behaviour: `SaveSceneFilter` refuses fields it cannot save
+
+It used to drop `TitleContains`, `Missing`, the resolution fields, the
+duration bounds, `MultiFile`, `UpdatedAfter`, `Criteria` and the stash-box
+endpoint without a word, saving a filter that matched more than asked. It now
+returns an error naming the field; the endpoint is saved.
