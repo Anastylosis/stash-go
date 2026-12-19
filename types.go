@@ -36,6 +36,8 @@ type Scene struct {
 	UpdatedAt string `json:"updated_at"`
 
 	CustomFields map[string]any `json:"custom_fields"`
+	// Paths are URLs for [Client.Fetch]; empty where not generated.
+	Paths ScenePaths `json:"paths"`
 
 	Interactive      bool `json:"interactive"`
 	InteractiveSpeed *int `json:"interactive_speed"`
@@ -138,7 +140,16 @@ type Tag struct {
 	CustomFields  map[string]any `json:"custom_fields"`
 	ImagePath     string         `json:"image_path"`
 	SceneCount    int            `json:"scene_count"`
-	StashIDs      []StashID      `json:"stash_ids"`
+	// The counts are of objects carrying this tag itself.
+	SceneMarkerCount int       `json:"scene_marker_count"`
+	ImageCount       int       `json:"image_count"`
+	GalleryCount     int       `json:"gallery_count"`
+	PerformerCount   int       `json:"performer_count"`
+	StudioCount      int       `json:"studio_count"`
+	GroupCount       int       `json:"group_count"`
+	ParentCount      int       `json:"parent_count"`
+	ChildCount       int       `json:"child_count"`
+	StashIDs         []StashID `json:"stash_ids"`
 	// Parents and Children are one level deep.
 	Parents  []Tag `json:"parents"`
 	Children []Tag `json:"children"`
@@ -147,39 +158,46 @@ type Tag struct {
 // Performer is a performer; one reached through a scene carries only ID, Name
 // and Gender.
 type Performer struct {
-	ID             string    `json:"id"`
-	Name           string    `json:"name"`
-	Disambiguation string    `json:"disambiguation"`
-	Gender         string    `json:"gender"`
-	Birthdate      string    `json:"birthdate"`
-	DeathDate      string    `json:"death_date"`
-	Country        string    `json:"country"`
-	Ethnicity      string    `json:"ethnicity"`
-	EyeColor       string    `json:"eye_color"`
-	HairColor      string    `json:"hair_color"`
-	HeightCM       int       `json:"height_cm"`
-	Weight         int       `json:"weight"`
-	Measurements   string    `json:"measurements"`
-	FakeTits       string    `json:"fake_tits"`
-	PenisLength    *float64  `json:"penis_length"`
-	Circumcised    string    `json:"circumcised"`
-	CareerStart    string    `json:"career_start"`
-	CareerEnd      string    `json:"career_end"`
-	Tattoos        string    `json:"tattoos"`
-	Piercings      string    `json:"piercings"`
-	Aliases        []string  `json:"alias_list"`
-	URLs           []string  `json:"urls"`
-	Details        string    `json:"details"`
-	Favorite       bool      `json:"favorite"`
-	IgnoreAutoTag  bool      `json:"ignore_auto_tag"`
-	Rating100      *int      `json:"rating100"`
-	ImagePath      string    `json:"image_path"`
-	SceneCount     int       `json:"scene_count"`
-	OCounter       int       `json:"o_counter"`
-	Tags           []Tag     `json:"tags"`
-	StashIDs       []StashID `json:"stash_ids"`
-	CreatedAt      string    `json:"created_at"`
-	UpdatedAt      string    `json:"updated_at"`
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Disambiguation string   `json:"disambiguation"`
+	Gender         string   `json:"gender"`
+	Birthdate      string   `json:"birthdate"`
+	DeathDate      string   `json:"death_date"`
+	Country        string   `json:"country"`
+	Ethnicity      string   `json:"ethnicity"`
+	EyeColor       string   `json:"eye_color"`
+	HairColor      string   `json:"hair_color"`
+	HeightCM       int      `json:"height_cm"`
+	Weight         int      `json:"weight"`
+	Measurements   string   `json:"measurements"`
+	FakeTits       string   `json:"fake_tits"`
+	PenisLength    *float64 `json:"penis_length"`
+	Circumcised    string   `json:"circumcised"`
+	CareerStart    string   `json:"career_start"`
+	CareerEnd      string   `json:"career_end"`
+	Tattoos        string   `json:"tattoos"`
+	Piercings      string   `json:"piercings"`
+	Aliases        []string `json:"alias_list"`
+	URLs           []string `json:"urls"`
+	Details        string   `json:"details"`
+	Favorite       bool     `json:"favorite"`
+	IgnoreAutoTag  bool     `json:"ignore_auto_tag"`
+	Rating100      *int     `json:"rating100"`
+	ImagePath      string   `json:"image_path"`
+	SceneCount     int      `json:"scene_count"`
+	OCounter       int      `json:"o_counter"`
+	ImageCount     int      `json:"image_count"`
+	GalleryCount   int      `json:"gallery_count"`
+	GroupCount     int      `json:"group_count"`
+	// PerformerCount is how many other performers this one appears with.
+	PerformerCount int `json:"performer_count"`
+	// Groups carry only ID and Name.
+	Groups    []Group   `json:"groups"`
+	Tags      []Tag     `json:"tags"`
+	StashIDs  []StashID `json:"stash_ids"`
+	CreatedAt string    `json:"created_at"`
+	UpdatedAt string    `json:"updated_at"`
 
 	CustomFields map[string]any `json:"custom_fields"`
 }

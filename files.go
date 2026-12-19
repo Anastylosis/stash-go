@@ -15,6 +15,8 @@ type Folder struct {
 	Basename string `json:"basename"`
 	// ParentFolder is nil for a library root.
 	ParentFolder *Folder `json:"parent_folder"`
+	// ParentFolders are every folder above it, in the order Stash gives.
+	ParentFolders []Folder `json:"parent_folders"`
 	// ZipFile is nil for a folder on disk.
 	ZipFile   *File  `json:"zip_file"`
 	CreatedAt string `json:"created_at"`
@@ -25,6 +27,7 @@ type Folder struct {
 const FolderFields = `
 	id path basename created_at updated_at
 	parent_folder { id path }
+	parent_folders { id path }
 	zip_file { id path basename }`
 
 // FileFilter selects files for [Client.FindFiles]. An unset field does not

@@ -54,6 +54,7 @@ const SceneFields = `
   created_at
   updated_at
   custom_fields
+  paths { screenshot preview webp stream sprite vtt funscript interactive_heatmap caption }
   interactive
   interactive_speed`
 

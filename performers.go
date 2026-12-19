@@ -170,6 +170,8 @@ const PerformerFields = `
 	penis_length circumcised
 	career_start career_end tattoos piercings alias_list urls details
 	favorite ignore_auto_tag rating100 image_path scene_count o_counter
+	image_count gallery_count group_count performer_count
+	groups { id name }
 	created_at updated_at custom_fields
 	tags { id name }
 	stash_ids { endpoint stash_id }`

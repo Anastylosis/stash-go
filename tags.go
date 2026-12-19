@@ -9,7 +9,8 @@ import (
 // TagFields is the selection the tag queries use.
 const TagFields = `
 	id name sort_name description aliases favorite ignore_auto_tag image_path
-	scene_count created_at updated_at custom_fields
+	scene_count scene_marker_count image_count gallery_count performer_count
+	studio_count group_count parent_count child_count created_at updated_at custom_fields
 	stash_ids { endpoint stash_id }
 	parents { id name }
 	children { id name }`

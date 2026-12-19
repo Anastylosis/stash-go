@@ -15,13 +15,20 @@ type ScenePaths struct {
 	Stream     string `json:"stream"`
 	Sprite     string `json:"sprite"`
 	VTT        string `json:"vtt"`
+	// Funscript, InteractiveHeatmap and Caption are set for an interactive or
+	// captioned scene.
+	Funscript          string `json:"funscript"`
+	InteractiveHeatmap string `json:"interactive_heatmap"`
+	Caption            string `json:"caption"`
 }
+
+const scenePathFields = `screenshot preview webp stream sprite vtt funscript interactive_heatmap caption`
 
 // ScenePaths returns the media URLs for one scene.
 func (c *Client) ScenePaths(ctx context.Context, id string) (ScenePaths, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query: `query($id: ID!) { findScene(id: $id) {
-			paths { screenshot preview webp stream sprite vtt } } }`,
+			paths { ` + scenePathFields + ` } } }`,
 		Variables: map[string]any{"id": id},
 	})
 	if err != nil {

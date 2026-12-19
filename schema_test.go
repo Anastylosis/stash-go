@@ -18,6 +18,7 @@ import (
 
 	"github.com/vektah/gqlparser/v2"
 	"github.com/vektah/gqlparser/v2/ast"
+	"github.com/vektah/gqlparser/v2/parser"
 	"github.com/vektah/gqlparser/v2/validator"
 )
 
@@ -329,4 +330,39 @@ func topLevelFields(selection string) []string {
 		}
 	}
 	return out
+}
+
+// Every non-deprecated field of each object type is selected, or left out on
+// purpose for the reason given (each is reachable another way).
+func TestSelectionsCoverTheSchema(t *testing.T) {
+	excluded := map[string]string{
+		"Scene.scene_markers": "FindSceneMarkers with SceneIDs",
+		"Scene.sceneStreams":  "SceneStreams",
+		"Group.scenes":        "FindScenes with a groups criterion",
+		"Performer.scenes":    "FindScenes with PerformerName or a performers criterion",
+		"Gallery.image":       "GalleryImage (takes an index)",
+		"Folder.sub_folders":  "FindFolders with ParentFolderIDs",
+		"Folder.mod_time":     "non-null but unset inside zips: selecting it fails the query",
+	}
+	for typ, sel := range map[string]string{"Scene": SceneFields, "Performer": PerformerFields, "Studio": StudioFields, "Tag": TagFields,
+		"Group": GroupFields, "Image": ImageFields, "Gallery": GalleryFields, "SceneMarker": SceneMarkerFields, "Folder": FolderFields} {
+		doc, err := parser.ParseQuery(&ast.Source{Input: "fragment f on " + typ + " {" + sel + "}"})
+		if err != nil {
+			t.Fatalf("%s: %v", typ, err)
+		}
+		chosen := map[string]bool{}
+		for _, s := range doc.Fragments[0].SelectionSet {
+			if f, ok := s.(*ast.Field); ok {
+				chosen[f.Name] = true
+			}
+		}
+		for _, f := range schema.Types[typ].Fields {
+			if f.Directives.ForName("deprecated") != nil || chosen[f.Name] {
+				continue
+			}
+			if reason := excluded[typ+"."+f.Name]; reason == "" {
+				t.Errorf("%s.%s is neither selected nor excluded with a reason", typ, f.Name)
+			}
+		}
+	}
 }

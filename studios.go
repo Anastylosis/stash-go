@@ -18,23 +18,33 @@ type Studio struct {
 	ImagePath  string   `json:"image_path"`
 	SceneCount int      `json:"scene_count"`
 	// OCounter and SceneMarkerCount count this studio alone, not its children.
-	OCounter         int            `json:"o_counter"`
-	SceneMarkerCount int            `json:"scene_marker_count"`
-	IgnoreAutoTag    bool           `json:"ignore_auto_tag"`
-	Organized        bool           `json:"organized"`
-	Tags             []Tag          `json:"tags"`
-	CreatedAt        string         `json:"created_at"`
-	UpdatedAt        string         `json:"updated_at"`
-	CustomFields     map[string]any `json:"custom_fields"`
-	StashIDs         []StashID      `json:"stash_ids"`
-	ParentStudio     *Studio        `json:"parent_studio"`
+	OCounter         int `json:"o_counter"`
+	SceneMarkerCount int `json:"scene_marker_count"`
+	ImageCount       int `json:"image_count"`
+	GalleryCount     int `json:"gallery_count"`
+	PerformerCount   int `json:"performer_count"`
+	GroupCount       int `json:"group_count"`
+	// ChildStudios and Groups carry only ID and Name.
+	ChildStudios  []Studio       `json:"child_studios"`
+	Groups        []Group        `json:"groups"`
+	IgnoreAutoTag bool           `json:"ignore_auto_tag"`
+	Organized     bool           `json:"organized"`
+	Tags          []Tag          `json:"tags"`
+	CreatedAt     string         `json:"created_at"`
+	UpdatedAt     string         `json:"updated_at"`
+	CustomFields  map[string]any `json:"custom_fields"`
+	StashIDs      []StashID      `json:"stash_ids"`
+	ParentStudio  *Studio        `json:"parent_studio"`
 }
 
 // StudioFields is the selection the studio queries use; parent_studio is one
 // level deep and child_studios is left out.
 const StudioFields = `
 	id name urls details aliases rating100 favorite image_path scene_count
-	o_counter scene_marker_count ignore_auto_tag organized created_at updated_at
+	o_counter scene_marker_count image_count gallery_count performer_count group_count
+	ignore_auto_tag organized created_at updated_at
+	child_studios { id name }
+	groups { id name }
 	custom_fields
 	tags { id name }
 	stash_ids { endpoint stash_id }

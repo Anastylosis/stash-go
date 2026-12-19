@@ -35,6 +35,17 @@ field must be reachable from Go, and nothing the Go type sends may be unknown
 to Stash. A new field in a Stash release fails this test until the Go type
 gains it.
 
+## Every field is read, or left out for a reason
+
+`TestSelectionsCoverTheSchema` checks each object type's selection
+(`SceneFields`, `PerformerFields`, …) against the schema: every
+non-deprecated field is selected, or listed in the test as excluded with the
+call that reaches it instead (a scene's markers, a group's scene list, …).
+`TestSelectionsDecodeIntoTheirTypes` checks the other half — that every
+selected field lands in the Go type — and `TestConfigurationFieldsSelectEverything`
+does the same for the configuration tree. A new field in a Stash release
+fails these until it is handled.
+
 ## The schema files
 
 `testdata/schema/v0.32.1/` is `graphql/schema/` from the Stash release this
