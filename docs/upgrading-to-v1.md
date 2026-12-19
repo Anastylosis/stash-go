@@ -1,14 +1,16 @@
-# Upgrading from v0.11
+# Upgrading to v1
 
-v0.12.0 targets **Stash 0.32.x (schema 86)** and carries the API v1.0.0 will
-freeze. This page lists every change a caller of v0.11.x has to make, in the
-order the changes landed; anything that still changes before v1.0.0 is added
-here, so moving to v0.12 now makes the step to v1 a small one.
+v1.0.0 targets **Stash 0.32.x (schema 86)**, wraps its whole API, and freezes
+the Go API: nothing below changes again within v1.
+
+- **From v0.12:** v1 adds to it; the only changes to check are the last two
+  entries of this page.
+- **From v0.11:** make every change below, in the order the changes landed.
 
 ## Bumping
 
 ```sh
-go get github.com/Anastylosis/stash-go@v0.12.0
+go get github.com/Anastylosis/stash-go@v1.0.0
 go build ./... && go vet ./...
 ```
 
@@ -165,3 +167,8 @@ unaffected.
 settings, whatever its documentation said. It now returns every setting
 except the credentials; code reading keys from its map keeps working and sees
 many more.
+
+### `Folder` can no longer be compared with `==`
+
+It gained `ParentFolders`, a slice. Compare folders by `ID`. (The other
+structs could not be compared before either.)

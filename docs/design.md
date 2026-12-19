@@ -138,18 +138,12 @@ for something else writes the two or three methods it actually calls and accepts
 anything satisfying them. A shared interface package would be a coordination
 point with no benefit.
 
-**It does not wrap the whole schema yet.** The covered surface is scenes and
-their files, the performer/studio/tag entities, saved filters, plugins and
-packages, the metadata tasks, backup, stash-box submission, and the server's
-own administration — 32 of 62 queries and 60 of 125 mutations.
-
-The whole API is the goal, so the remainder is a to-do list rather than a
-boundary. It is mostly one shape: galleries, images, groups and markers are
-about half of what is left, object types nothing has needed and therefore
-nothing has tested. That is the constraint, not appetite — an untested wrapper
-is worse than none, because a caller cannot tell the two apart until it fails.
-`Execute` runs any query against the same transport, auth and error handling,
-so an unwrapped corner is an inconvenience rather than a wall.
+**It wraps the whole schema, with three exceptions.** Every query, mutation and
+subscription of the target release that Stash does not mark deprecated has a
+typed call, except raw SQL, `setup` (both below) and `scrapeSingleGroup`, which
+Stash answers with "not supported". Each wrapper is tested against the schema
+offline and against a real server on the dev rig; an untested wrapper would be
+worse than none, because a caller cannot tell the two apart until it fails.
 
 **It does not hand you raw SQL.** Stash exposes `querySQL` and `execSQL`.
 A Go client offering arbitrary SQL against somebody's library is a footgun
@@ -186,6 +180,12 @@ per stash-go minor release:
   absorbed inside stash-go, not passed on as a signature change.
 - **Major** (2.0.0): only for a Go API change that cannot be avoided, such as a
   Stash change with no compatible way to express it.
+
+The selection constants (`SceneFields`, `PerformerFields`, …,
+`ConfigurationFields`) are exported for queries of your own, and their values
+grow whenever a Stash release adds a field; their exact text is not part of
+the compatibility promise. Struct types gain fields the same way, so do not
+compare them with `==`.
 
 Stash patch releases do not change the schema in practice (the schema version
 moves with the database migrations of minor releases), so one target covers
