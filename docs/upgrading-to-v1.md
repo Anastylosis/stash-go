@@ -17,6 +17,11 @@ The compiler finds every signature change below. The entries marked
 Consumers known to be on v0.x: fss, Custodian, Spolia (v0.11.0) and MoanSubs
 (v0.10.0 — read `../stash-go-bump-v0.11.0.md` for the v0.11 changes first).
 
+## License
+
+v1 is MIT-licensed; v0.x releases were GPL-3.0-only. Nothing to change in
+code.
+
 ## Changes
 
 ### `FindDuplicateScenes` takes a scene filter

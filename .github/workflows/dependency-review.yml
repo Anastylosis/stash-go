@@ -24,8 +24,7 @@ jobs:
       # and the step fails for a reason unrelated to the dependencies.
       pull-requests: write
     with:
-      # Block on high and above. This module has no dependencies at all --
-      # standard library only, which is a stated property of the library --
-      # so anything this fires on is a PR proposing the first one, and that
-      # deserves a look regardless.
+      # Block on high and above. Dependencies are few and listed with their
+      # reasons in docs/design.md, so a PR adding one deserves a look
+      # regardless.
       fail-on-severity: high

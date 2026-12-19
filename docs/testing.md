@@ -39,6 +39,8 @@ gains it.
 
 `testdata/schema/v0.32.1/` is `graphql/schema/` from the Stash release this
 module targets, unmodified (Stash is AGPL-3.0; see `testdata/schema/README.md`).
+The directory carries its own `go.mod`, which keeps it out of the module zip
+that dependents download; the tests read it from the checkout.
 On a new target release, replace the directory, change `targetSchema` in
 `schema_test.go`, and run the tests: every request the new schema rejects is
 listed.

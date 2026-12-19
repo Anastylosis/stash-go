@@ -218,6 +218,8 @@ additive — no call has changed its signature or its behaviour.
 
 ## License
 
-Copyright (C) 2026 Wasylq
+MIT — see [LICENSE](LICENSE). Releases before v1.0.0 were GPL-3.0-only.
 
-GPL-3.0-only.
+`testdata/schema/` holds Stash's own GraphQL schema, under Stash's AGPL-3.0,
+used only by the tests; it is a separate module, so it is not part of what
+`go get` downloads.
