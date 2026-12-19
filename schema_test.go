@@ -222,3 +222,60 @@ func TestInputTypesCoverTheSchema(t *testing.T) {
 		}
 	}
 }
+
+// Every field a selection constant asks for is decoded by its Go type, so
+// nothing is fetched and then dropped.
+func TestSelectionsDecodeIntoTheirTypes(t *testing.T) {
+	for _, c := range []struct {
+		selection string
+		typ       reflect.Type
+	}{
+		{SceneFields, reflect.TypeFor[Scene]()},
+		{PerformerFields, reflect.TypeFor[Performer]()},
+		{StudioFields, reflect.TypeFor[Studio]()},
+		{TagFields, reflect.TypeFor[Tag]()},
+		{FileFields, reflect.TypeFor[File]()},
+		{FolderFields, reflect.TypeFor[Folder]()},
+	} {
+		decoded := map[string]bool{}
+		for i := 0; i < c.typ.NumField(); i++ {
+			name, _, _ := strings.Cut(c.typ.Field(i).Tag.Get("json"), ",")
+			decoded[name] = true
+		}
+		for _, f := range topLevelFields(c.selection) {
+			if !decoded[f] {
+				t.Errorf("%s: the selection asks for %q, which the type does not decode", c.typ.Name(), f)
+			}
+		}
+	}
+}
+
+// topLevelFields lists the fields a selection asks for at its top level,
+// counting those inside inline fragments ("... on VideoFile { … }").
+func topLevelFields(selection string) []string {
+	toks := strings.Fields(strings.NewReplacer("{", " { ", "}", " } ").Replace(selection))
+	var out []string
+	var fragment []bool // per open brace: whether it opened an inline fragment
+	depth := 0
+	for i := 0; i < len(toks); i++ {
+		switch tok := toks[i]; tok {
+		case "...":
+			i += 2 // "on" and the type name; the next "{" opens the fragment
+			fragment = append(fragment, true)
+			i++
+		case "{":
+			fragment = append(fragment, false)
+			depth++
+		case "}":
+			if !fragment[len(fragment)-1] {
+				depth--
+			}
+			fragment = fragment[:len(fragment)-1]
+		default:
+			if depth == 0 {
+				out = append(out, tok)
+			}
+		}
+	}
+	return out
+}

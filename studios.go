@@ -18,10 +18,16 @@ type Studio struct {
 	ImagePath  string   `json:"image_path"`
 	SceneCount int      `json:"scene_count"`
 	// OCounter and SceneMarkerCount count this studio alone, not its children.
-	OCounter         int       `json:"o_counter"`
-	SceneMarkerCount int       `json:"scene_marker_count"`
-	StashIDs         []StashID `json:"stash_ids"`
-	ParentStudio     *Studio   `json:"parent_studio"`
+	OCounter         int            `json:"o_counter"`
+	SceneMarkerCount int            `json:"scene_marker_count"`
+	IgnoreAutoTag    bool           `json:"ignore_auto_tag"`
+	Organized        bool           `json:"organized"`
+	Tags             []Tag          `json:"tags"`
+	CreatedAt        string         `json:"created_at"`
+	UpdatedAt        string         `json:"updated_at"`
+	CustomFields     map[string]any `json:"custom_fields"`
+	StashIDs         []StashID      `json:"stash_ids"`
+	ParentStudio     *Studio        `json:"parent_studio"`
 }
 
 // StudioFields is the selection the studio queries use; parent_studio is one
