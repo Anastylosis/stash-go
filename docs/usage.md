@@ -16,7 +16,7 @@ The import path ends in `stash-go`; the package is `stash`.
 
 **Stash-box** · [scraping a scene](#scraping-a-scene) · [scraping a stash-box](#scraping-a-stash-box)
 
-**The rest** · [saved filters](#saved-filters) · [adding tags](#adding-tags-without-replacing-them) · [plugins and packages](#plugins-and-packages) · [interface settings](#interface-settings) · [backup](#backing-up-the-database) · [older servers](#older-servers) · [anything not wrapped](#anything-not-wrapped) · [errors](#errors)
+**The rest** · [saved filters](#saved-filters) · [adding tags](#adding-tags-without-replacing-them) · [plugins and packages](#plugins-and-packages) · [interface settings](#interface-settings) · [backup](#backing-up-the-database) · [import and export](#import-and-export) · [scrapers](#scrapers) · [server settings](#server-settings-by-section) · [following live](#following-the-server-live) · [which Stash](#which-stash-this-targets) · [your own queries](#queries-of-your-own) · [errors](#errors)
 
 ---
 
@@ -1884,29 +1884,33 @@ Introspection runs once per client and is cached.
 `ServerVersion` reports the server's version (with its build hash and time)
 if you need to gate on it directly.
 
-## Anything not wrapped
+## Queries of your own
+
+Every call of the target Stash has a typed method, but a program may want a
+different shape — a narrower selection over a whole library, several queries
+in one request, or a field an aliased query renames. `Execute` sends any
+document with the same transport, auth, size limits and error handling as the
+typed methods, and returns the raw `data` object:
 
 ```go
-data, err := c.Execute(ctx, `query($id: ID!) {
-    findScene(id: $id) { id sceneStreams { url mime_type } }
-}`, map[string]any{"id": id})
+query := `query($f: SceneFilterType) {
+    findScenes(scene_filter: $f, filter: {per_page: -1}) { scenes { id files { path size } } }
+}`
+data, err := c.Execute(ctx, query, map[string]any{"f": criteria})
 ```
 
-`Execute` returns the raw `data` object with the same transport, auth, size
-limits and error handling as the typed methods.
-
-When your query returns scenes, paste in `SceneFields` and decode into `Scene`
-rather than declaring a parallel type and field list that drift apart:
+When it returns scenes (or performers, studios, …), paste in `SceneFields`
+(`PerformerFields`, …) and decode into `Scene` rather than declaring a
+parallel type whose field list drifts:
 
 ```go
-query := `query($q: String) { sceneWall(q: $q) { ` + stash.SceneFields + ` } }`
-data, err := c.Execute(ctx, query, map[string]any{"q": "beach"})
-
-var result struct {
-    Scenes []stash.Scene `json:"sceneWall"`
-}
-err = json.Unmarshal(data, &result)
+data, err := c.Execute(ctx, `{ a: findScene(id: "1") {`+stash.SceneFields+`} b: findScene(id: "2") {`+stash.SceneFields+`} }`, nil)
+var both struct{ A, B *stash.Scene }
+err = json.Unmarshal(data, &both)
 ```
+
+`FindScenesSelecting` and `FindAllScenesSelecting` cover the commonest case —
+your own selection over a scene filter — without writing the query.
 
 ## Errors
 
