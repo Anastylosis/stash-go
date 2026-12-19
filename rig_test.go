@@ -327,3 +327,69 @@ func TestRigScanAndDeleteFromScratch(t *testing.T) {
 		t.Error("scene still there")
 	}
 }
+
+func TestRigSceneMarkers(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	scene := sceneByPath(t, c, "/media/wide-720p.mp4")
+	primary, _ := c.CreateTag(ctx, unique("rig marker primary"))
+	extra, _ := c.CreateTag(ctx, unique("rig marker extra"))
+	t.Cleanup(func() { _ = c.DeleteTags(ctx, primary, extra) })
+
+	end := 3.0
+	id, err := c.CreateSceneMarker(ctx, SceneMarkerInput{SceneID: scene.ID, Title: "rig intro", Seconds: 1, EndSeconds: &end, PrimaryTagID: primary})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := c.CreateSceneMarker(ctx, SceneMarkerInput{SceneID: scene.ID, Title: "rig intro", Seconds: 4, PrimaryTagID: primary})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeleteSceneMarkers(ctx, id, second) })
+
+	m, found, err := c.FindSceneMarker(ctx, id)
+	if err != nil || !found || m.Scene.ID != scene.ID || m.EndSeconds == nil || *m.EndSeconds != 3 || m.PrimaryTag.ID != primary {
+		t.Fatalf("marker = %+v, %v, %v", m, found, err)
+	}
+	if err := c.AddSceneMarkerTags(ctx, []string{extra}, id, second); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ClearSceneMarkerFields(ctx, id, "end_seconds"); err != nil {
+		t.Fatal(err)
+	}
+	title := "rig renamed"
+	if err := c.UpdateSceneMarker(ctx, SceneMarkerUpdate{ID: second, Title: &title}); err != nil {
+		t.Fatal(err)
+	}
+	all, err := c.FindAllSceneMarkers(ctx, SceneMarkerFilter{SceneIDs: []string{scene.ID}}, nil)
+	if err != nil || len(all) != 2 {
+		t.Fatalf("markers on scene = %d, %v", len(all), err)
+	}
+	for _, m := range all {
+		if len(m.Tags) != 1 || m.Tags[0].ID != extra {
+			t.Errorf("marker %s tags = %+v", m.ID, m.Tags)
+		}
+		if m.ID == id && m.EndSeconds != nil {
+			t.Errorf("end_seconds not cleared: %v", *m.EndSeconds)
+		}
+		if m.ID == second && m.Title != title {
+			t.Errorf("title = %q", m.Title)
+		}
+	}
+	byTag, err := c.SceneMarkerTags(ctx, scene.ID)
+	if err != nil || len(byTag) != 1 || len(byTag[0].Markers) != 2 {
+		t.Errorf("SceneMarkerTags = %+v, %v", byTag, err)
+	}
+	strs, err := c.MarkerStrings(ctx, "rig", "")
+	if err != nil || len(strs) == 0 {
+		t.Errorf("MarkerStrings = %+v, %v", strs, err)
+	}
+	if _, err := c.MarkerWall(ctx, "rig"); err != nil {
+		t.Errorf("MarkerWall: %v", err)
+	}
+	if err := c.DeleteSceneMarker(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, _ := c.FindSceneMarker(ctx, id); found {
+		t.Error("marker still there after delete")
+	}
+}

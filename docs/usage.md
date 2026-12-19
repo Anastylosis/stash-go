@@ -8,7 +8,7 @@ The import path ends in `stash-go`; the package is `stash`.
 
 **Connecting** · [the client](#connecting) · [inside a plugin](#inside-a-stash-plugin) · [your HTTP client](#bring-your-own-http-client) · [retrying](#retrying)
 
-**Scenes** · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [any criterion](#any-other-criterion) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
+**Scenes** · [markers](#scene-markers) · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [any criterion](#any-other-criterion) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
 
 **People and places** · [tags, performers, studios](#tags-performers-and-studios) · [performer details](#performers-and-where-their-details-come-from) · [reading and changing](#reading-changing-and-removing-them) · [deleting and merging](#deleting-and-merging) · [find by stash id](#find-by-stash-id-not-by-name) · [studios and tags](#studios-and-tags)
 
@@ -372,6 +372,34 @@ update.CoverImage = &img
 ```
 
 The library will not fetch a URL for you — see [design.md](design.md).
+
+## Scene markers
+
+A marker is a moment (or, with `EndSeconds`, a span) in a scene, labelled by a
+primary tag and optionally a title and more tags.
+
+```go
+end := 95.0
+id, err := c.CreateSceneMarker(ctx, stash.SceneMarkerInput{
+    SceneID: sceneID, Title: "Intro", Seconds: 12, EndSeconds: &end, PrimaryTagID: tagID,
+})
+markers, err := c.FindAllSceneMarkers(ctx, stash.SceneMarkerFilter{SceneIDs: []string{sceneID}}, nil)
+err = c.ClearSceneMarkerFields(ctx, id, "end_seconds")      // a span back to a moment
+err = c.AddSceneMarkerTags(ctx, []string{tagID}, markerIDs...)
+err = c.DeleteSceneMarkers(ctx, markerIDs...)
+```
+
+`SceneMarkerUpdate` follows the update rule of every other type. A marker's
+`Scene` carries only id and title, and `Stream`, `Preview` and `Screenshot`
+are URLs for `Fetch` (the preview exists once generated). Scenes do not carry
+their markers in `SceneFields`: a scene's markers are one `FindSceneMarkers`
+away, and a page of scenes should not drag them along.
+
+The bulk calls (`AddSceneMarkerTags`, `RemoveSceneMarkerTags`,
+`SetSceneMarkersPrimaryTag`, `SetSceneMarkersTitle`) change many markers in
+one request. `MarkerStrings` lists the distinct titles in use with their
+counts, `SceneMarkerTags` groups one scene's markers by primary tag, and
+`MarkerWall` returns what the UI's marker wall shows for a search.
 
 ## Tags, performers and studios
 
