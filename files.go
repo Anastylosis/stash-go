@@ -249,3 +249,36 @@ func isFolderNotFound(err error) bool {
 	return msg == "folder not found" ||
 		(strings.HasPrefix(msg, "getting folder by id ") && strings.HasSuffix(msg, ": sql: no rows in result set"))
 }
+
+// Directory is one directory on the server's filesystem and the directories
+// in it, as the folder picker lists them.
+type Directory struct {
+	Path        string   `json:"path"`
+	Parent      string   `json:"parent"`
+	Directories []string `json:"directories"`
+}
+
+// ListDirectory lists the directories inside path on the server's
+// filesystem (empty: the server's starting point), sorted for locale
+// ("en", "pt-BR"…; empty: "en").
+func (c *Client) ListDirectory(ctx context.Context, path, locale string) (Directory, error) {
+	vars := map[string]any{"path": path}
+	if locale != "" {
+		vars["locale"] = locale
+	}
+	return result[Directory](ctx, c, "listing directory "+path,
+		`query($path: String, $locale: String) { directory(path: $path, locale: $locale) { path parent directories } }`, vars, "directory")
+}
+
+// RevealFileInFileManager opens the server machine's file manager at a file.
+// It acts on the server's desktop, so it is only useful when that is the
+// machine in front of the user.
+func (c *Client) RevealFileInFileManager(ctx context.Context, fileID string) error {
+	return mutate(ctx, c, "revealing file "+fileID, `mutation($id: ID!) { revealFileInFileManager(id: $id) }`, map[string]any{"id": fileID})
+}
+
+// RevealFolderInFileManager opens the server machine's file manager at a
+// folder; see [Client.RevealFileInFileManager].
+func (c *Client) RevealFolderInFileManager(ctx context.Context, folderID string) error {
+	return mutate(ctx, c, "revealing folder "+folderID, `mutation($id: ID!) { revealFolderInFileManager(id: $id) }`, map[string]any{"id": folderID})
+}

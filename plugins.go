@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 )
 
 // Plugin is one plugin the server has loaded.
@@ -81,45 +80,13 @@ func (c *Client) RunPluginOperation(ctx context.Context, pluginID string, args m
 
 // InterfaceConfig returns the named fields of the interface configuration.
 func (c *Client) InterfaceConfig(ctx context.Context, fields ...string) (map[string]any, error) {
-	if len(fields) == 0 {
-		return nil, fmt.Errorf("stash: reading interface configuration: no fields requested")
-	}
-	for _, f := range fields {
-		if !isFieldName(f) {
-			return nil, fmt.Errorf("stash: reading interface configuration: %q is not a field name", f)
-		}
-	}
-	data, err := c.do(ctx, graphqlRequest{
-		Query: `{ configuration { interface { ` + strings.Join(fields, " ") + ` } } }`,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("stash: reading interface configuration: %w", err)
-	}
-	var result struct {
-		Configuration struct {
-			Interface map[string]any `json:"interface"`
-		} `json:"configuration"`
-	}
-	if err := json.Unmarshal(data, &result); err != nil {
-		return nil, fmt.Errorf("stash: decoding interface configuration: %w", err)
-	}
-	return result.Configuration.Interface, nil
+	return c.configSection(ctx, "interface", fields)
 }
 
 // ConfigureInterface writes the given ConfigInterfaceInput keys and leaves the
 // rest alone.
 func (c *Client) ConfigureInterface(ctx context.Context, settings map[string]any) error {
-	if len(settings) == 0 {
-		return nil
-	}
-	_, err := c.do(ctx, graphqlRequest{
-		Query:     `mutation($input: ConfigInterfaceInput!) { configureInterface(input: $input) { __typename } }`,
-		Variables: map[string]any{"input": settings},
-	})
-	if err != nil {
-		return fmt.Errorf("stash: configuring interface: %w", err)
-	}
-	return nil
+	return c.configure(ctx, "configureInterface", "ConfigInterfaceInput", settings)
 }
 
 // isFieldName reports whether s is a plain GraphQL field name.
@@ -136,4 +103,40 @@ func isFieldName(s string) bool {
 		}
 	}
 	return true
+}
+
+// PluginTask is one task a loaded plugin offers in the task list.
+type PluginTask struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// Plugin carries only ID and Name.
+	Plugin Plugin `json:"plugin"`
+}
+
+// PluginTasks lists the tasks every loaded plugin offers.
+func (c *Client) PluginTasks(ctx context.Context) ([]PluginTask, error) {
+	return result[[]PluginTask](ctx, c, "listing plugin tasks",
+		`{ pluginTasks { name description plugin { id name } } }`, nil, "pluginTasks")
+}
+
+// RunPluginTask runs a plugin task as a job and returns its id. taskName
+// picks one of the plugin's tasks (its default arguments apply, then args);
+// empty runs the plugin with args alone. description labels the job.
+func (c *Client) RunPluginTask(ctx context.Context, pluginID, taskName, description string, args map[string]any) (jobID string, err error) {
+	if pluginID == "" {
+		return "", fmt.Errorf("stash: running plugin task: no plugin id")
+	}
+	vars := map[string]any{"id": pluginID}
+	if taskName != "" {
+		vars["task"] = taskName
+	}
+	if description != "" {
+		vars["desc"] = description
+	}
+	if args != nil {
+		vars["args"] = args
+	}
+	return result[string](ctx, c, "running task of plugin "+pluginID,
+		`mutation($id: ID!, $task: String, $desc: String, $args: Map) { runPluginTask(plugin_id: $id, task_name: $task, description: $desc, args_map: $args) }`,
+		vars, "runPluginTask")
 }

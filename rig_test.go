@@ -754,3 +754,78 @@ func hasScrapedTag(tags []ScrapedTag, id string) bool {
 	}
 	return false
 }
+
+func TestRigConfiguration(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	all, err := c.Configuration(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	general, _ := all["general"].(map[string]any)
+	if general["databasePath"] != "/data/stash.sqlite" {
+		t.Errorf("general.databasePath = %v", general["databasePath"])
+	}
+	if _, leaked := general["apiKey"]; leaked {
+		t.Error("Configuration returned the API key")
+	}
+	for _, section := range []string{"interface", "dlna", "scraping", "defaults", "ui", "plugins"} {
+		if _, ok := all[section]; !ok {
+			t.Errorf("Configuration lacks %s", section)
+		}
+	}
+
+	dlna, err := c.DLNAConfig(ctx, "serverName")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.ConfigureDLNA(ctx, map[string]any{"serverName": dlna["serverName"]}) })
+	if err := c.ConfigureDLNA(ctx, map[string]any{"serverName": "rig dlna"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := c.DLNAConfig(ctx, "serverName"); got["serverName"] != "rig dlna" {
+		t.Errorf("serverName = %v", got["serverName"])
+	}
+
+	defaults, err := c.DefaultsConfig(ctx, "deleteFile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.ConfigureDefaults(ctx, map[string]any{"deleteFile": defaults["deleteFile"]}) })
+	if err := c.ConfigureDefaults(ctx, map[string]any{"deleteFile": true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := c.DefaultsConfig(ctx, "deleteFile"); got["deleteFile"] != true {
+		t.Errorf("deleteFile = %v", got["deleteFile"])
+	}
+	if _, err := c.ScrapingConfig(ctx, "scraperUserAgent"); err != nil {
+		t.Error(err)
+	}
+
+	t.Cleanup(func() { _ = c.SetUISetting(ctx, "rigKey", nil); _ = c.SetUISetting(ctx, "rigNested", nil) })
+	if err := c.MergeUIConfig(ctx, map[string]any{"rigKey": "on"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetUISetting(ctx, "rigNested.flag", true); err != nil {
+		t.Fatal(err)
+	}
+	ui, _ := c.UIConfig(ctx)
+	nested, _ := ui["rigNested"].(map[string]any)
+	if ui["rigKey"] != "on" || nested["flag"] != true {
+		t.Errorf("ui = %v", ui)
+	}
+
+	t.Cleanup(func() { _ = c.SetPluginSettings(ctx, "rig-plugin", map[string]any{}) })
+	if err := c.SetPluginSettings(ctx, "rig-plugin", map[string]any{"level": 2}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := c.PluginSettings(ctx, "rig-plugin"); got["level"] != float64(2) {
+		t.Errorf("plugin settings = %v", got)
+	}
+	if _, err := c.PluginTasks(ctx); err != nil {
+		t.Error(err)
+	}
+	dir, err := c.ListDirectory(ctx, "/media", "")
+	if err != nil || !slices.Contains(dir.Directories, "/media/images") {
+		t.Errorf("ListDirectory = %+v, %v", dir, err)
+	}
+}

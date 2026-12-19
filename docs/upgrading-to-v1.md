@@ -158,3 +158,10 @@ with spaces if **any one** of its words appears: `NameContains: "big red"`
 matched every name containing "big" or "red". stash-go now quotes the value,
 which is Stash's own syntax for "this exact text". Single-word values are
 unaffected.
+
+### Behaviour: `Configuration` returns every setting
+
+`Configuration` used to return only the database path and the plugin
+settings, whatever its documentation said. It now returns every setting
+except the credentials; code reading keys from its map keeps working and sees
+many more.

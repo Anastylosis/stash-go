@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 )
 
 // SystemState is the server's readiness, in Stash's own vocabulary.
@@ -117,45 +116,13 @@ func (c *Client) Logs(ctx context.Context) ([]LogEntry, error) {
 
 // GeneralConfig returns the named fields of the server's general configuration.
 func (c *Client) GeneralConfig(ctx context.Context, fields ...string) (map[string]any, error) {
-	if len(fields) == 0 {
-		return nil, fmt.Errorf("stash: reading general configuration: no fields requested")
-	}
-	for _, f := range fields {
-		if !isFieldName(f) {
-			return nil, fmt.Errorf("stash: reading general configuration: %q is not a field name", f)
-		}
-	}
-	data, err := c.do(ctx, graphqlRequest{
-		Query: `{ configuration { general { ` + strings.Join(fields, " ") + ` } } }`,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("stash: reading general configuration: %w", err)
-	}
-	var result struct {
-		Configuration struct {
-			General map[string]any `json:"general"`
-		} `json:"configuration"`
-	}
-	if err := json.Unmarshal(data, &result); err != nil {
-		return nil, fmt.Errorf("stash: decoding general configuration: %w", err)
-	}
-	return result.Configuration.General, nil
+	return c.configSection(ctx, "general", fields)
 }
 
 // ConfigureGeneral writes the given ConfigGeneralInput keys and leaves the rest
 // alone. List values replace, not extend.
 func (c *Client) ConfigureGeneral(ctx context.Context, settings map[string]any) error {
-	if len(settings) == 0 {
-		return nil
-	}
-	_, err := c.do(ctx, graphqlRequest{
-		Query:     `mutation($input: ConfigGeneralInput!) { configureGeneral(input: $input) { __typename } }`,
-		Variables: map[string]any{"input": settings},
-	})
-	if err != nil {
-		return fmt.Errorf("stash: configuring general settings: %w", err)
-	}
-	return nil
+	return c.configure(ctx, "configureGeneral", "ConfigGeneralInput", settings)
 }
 
 // LibraryPath is one library folder the server scans.

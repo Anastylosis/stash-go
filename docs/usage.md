@@ -1273,8 +1273,11 @@ err = json.Unmarshal(raw, &result)
 ## Plugin settings and the whole configuration
 
 ```go
-settings, err := c.PluginSettings(ctx, "example") // from example.yml
-all, err := c.Configuration(ctx)                   // the whole tree, decoded
+settings, err := c.PluginSettings(ctx, "example")           // from example.yml
+err = c.SetPluginSettings(ctx, "example", map[string]any{"level": 2}) // replaces all of them
+tasks, err := c.PluginTasks(ctx)                            // what every plugin offers in the task list
+job, err := c.RunPluginTask(ctx, "example", "Scan", "", map[string]any{"mode": "full"})
+all, err := c.Configuration(ctx)                            // every setting, decoded
 ```
 
 A plugin's id is its config filename without `.yml`. An unconfigured or
@@ -1282,11 +1285,41 @@ unknown plugin returns an empty map, not an error: settings all left at their
 defaults look exactly like a plugin that is not installed. Values are
 whatever JSON Stash stored — a boolean the user never touched can be nil
 rather than false, and a task's declared default arrives as a string.
+`SetPluginSettings` replaces the plugin's settings whole. `RunPluginTask`
+with a task name applies that task's default arguments, then `args`;
+`RunPluginOperation` is the raw entry point without a task.
 
-`Configuration` returns everything as a `map[string]any` on purpose: the tree
-gains and loses fields between releases, and a typed struct would fail the
-whole query the first time one it names went away. Prefer the narrower calls
-(`GeneralConfig`, `InterfaceConfig`, `PluginSettings`) when they will do.
+`Configuration` returns every setting of the target Stash release as a
+`map[string]any` — general, interface, DLNA, scraping, task defaults, UI and
+plugins — except the credentials (the API key, the password hash, stash-box
+keys and the Handy key), which have calls of their own. Its selection is
+`ConfigurationFields`, generated from the schema and checked by a test, so a
+new setting in a Stash release fails the build until it is added.
+
+## Server settings by section
+
+Each section reads named fields and writes only the keys it is given, like
+the general settings:
+
+| section | read | write |
+|---|---|---|
+| general (Settings > System) | `GeneralConfig` | `ConfigureGeneral` |
+| interface | `InterfaceConfig` | `ConfigureInterface` |
+| DLNA | `DLNAConfig` | `ConfigureDLNA` |
+| scraping (user agent, CDP path, …) | `ScrapingConfig` | `ConfigureScraping` |
+| task defaults (scan, generate, identify, auto-tag, delete) | `DefaultsConfig` | `ConfigureDefaults` |
+
+The UI's own settings are a free-form map the web interface keeps on the
+server: `UIConfig` reads it, `MergeUIConfig` merges keys in,
+`SetUISetting(ctx, "a.b.c", value)` sets one by its dot-separated path (`nil`
+removes it), and `ReplaceUIConfig` replaces the lot.
+
+`ListDirectory(ctx, path, locale)` lists the directories inside a path on the
+server's filesystem, as the folder picker does — the way to offer library
+paths the server can actually see. `RevealFileInFileManager` and
+`RevealFolderInFileManager` open a file manager window **on the server
+machine's desktop**; useful only when that is the machine in front of the
+user.
 
 ## Interface settings
 
