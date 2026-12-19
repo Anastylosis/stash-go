@@ -1419,9 +1419,26 @@ entries, err := c.Logs(ctx)   // newest first
 This is not the log file. Stash keeps a bounded in-memory ring of the last few
 hundred entries and serves that, so a server restarted since the event has
 nothing to say about it and a busy one has already dropped it. For anything
-that must not be missed, read the file `logFile` names. There is no way to
-follow the log from here: new entries arrive over a GraphQL subscription,
-which is a websocket this package does not open.
+that must not be missed, read the file `logFile` names. To follow new entries
+as they arrive, use `WatchLogs` ([Following the server live](#following-the-server-live)).
+
+### Following the server live
+
+```go
+err := c.WatchJobs(ctx, func(u stash.JobUpdate) error {
+    fmt.Println(u.Type, u.Job.Description, u.Job.Progress) // ADD, UPDATE, REMOVE
+    return nil
+})
+err = c.WatchLogs(ctx, func(entries []stash.LogEntry) error { … })
+err = c.WatchScanComplete(ctx, func() error { … })
+```
+
+Stash's three subscriptions, over a websocket with the client's credential.
+Each call blocks, calling back for every event, and returns `nil` when `ctx`
+ends or the server closes the stream, the callback's own error when it
+returns one, or the connection's error when it drops — reconnecting is up to
+you. Events that happen while nothing is watching are not replayed: start
+watching before starting the job you care about.
 
 ### General settings
 

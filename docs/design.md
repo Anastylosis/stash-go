@@ -22,6 +22,10 @@ A dependency is taken where it does a job better than code written here would,
 and only if it stays small: a client for one service should not drag a GraphQL
 framework into someone's binary.
 
+- `github.com/coder/websocket` — the websocket under the subscriptions. Small,
+  no dependencies of its own. Pinned at v1.8.15: v1.8.16 and later declare
+  `go 1.26`, which would raise the minimum Go of everything importing
+  stash-go; take a newer one when the module moves its own `go` line.
 - `github.com/vektah/gqlparser/v2` — **tests only**: checks every request the
   unit tests send against Stash's schema ([testing.md](testing.md)). It is not
   linked into anything that imports this package.
@@ -157,10 +161,13 @@ for a server that has none, naming directories on the server's filesystem that
 a client cannot see, validate or create. `SystemStatus` reports `SETUP` so a
 program can say what is wrong and stop, which is the useful half.
 
-**It does not follow the log.** New entries arrive over a GraphQL
-subscription: a websocket, a second transport, and a reconnect-and-backoff
-policy of its own — in a package whose entire transport story is "pass your
-own `http.Client`". `Logs` reads the ring buffer the server already keeps.
+**Subscriptions run over a websocket, and reconnecting is the caller's.**
+`WatchJobs`, `WatchLogs` and `WatchScanComplete` speak `graphql-transport-ws`
+through the caller's HTTP client (its transport and proxy settings, without
+its timeout, which a stream would trip). Each blocks and calls back rather
+than handing out a channel, so nothing outlives the call. When the connection
+drops they return the error; whether and how soon to reconnect is application
+policy.
 
 **It does not claim to support every Stash version.** Everything here is
 verified against 0.32.x, schema 86. Older servers are likely to work and are

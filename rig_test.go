@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -873,4 +874,68 @@ func TestRigExportAndImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitJob(t, c, job)
+}
+
+func TestRigSubscriptions(t *testing.T) {
+	c := rig(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	type seen struct {
+		jobs  []string
+		scans int
+		logs  int
+	}
+	var mu sync.Mutex
+	var s seen
+	done := make(chan error, 3)
+	watching := make(chan struct{}, 3)
+	go func() {
+		watching <- struct{}{}
+		done <- c.WatchJobs(ctx, func(u JobUpdate) error {
+			mu.Lock()
+			s.jobs = append(s.jobs, u.Type)
+			mu.Unlock()
+			return nil
+		})
+	}()
+	go func() {
+		watching <- struct{}{}
+		done <- c.WatchScanComplete(ctx, func() error { mu.Lock(); s.scans++; mu.Unlock(); return nil })
+	}()
+	go func() {
+		watching <- struct{}{}
+		done <- c.WatchLogs(ctx, func(e []LogEntry) error { mu.Lock(); s.logs += len(e); mu.Unlock(); return nil })
+	}()
+	for range 3 {
+		<-watching
+	}
+	time.Sleep(500 * time.Millisecond) // let the three subscriptions register
+
+	job, err := c.MetadataScan(context.Background(), ScanOptions{Paths: []string{"/scratch"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitJob(t, c, job)
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		ok := s.scans > 0 && slices.Contains(s.jobs, "ADD") && slices.Contains(s.jobs, "REMOVE") && s.logs > 0
+		mu.Unlock()
+		if ok {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	cancel()
+	for range 3 {
+		if err := <-done; err != nil {
+			t.Errorf("watch ended with %v", err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if s.scans == 0 || !slices.Contains(s.jobs, "ADD") || !slices.Contains(s.jobs, "REMOVE") || s.logs == 0 {
+		t.Errorf("saw jobs %v, %d scans, %d log entries", s.jobs, s.scans, s.logs)
+	}
 }
