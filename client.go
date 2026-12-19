@@ -128,13 +128,6 @@ func WithMaxResponseBytes(n int64) Option {
 	}
 }
 
-// WithCaptions is a no-op: captions are always selected.
-//
-// Deprecated: remove the option.
-func WithCaptions() Option {
-	return func(*Client) {}
-}
-
 // NewClient returns a client for the Stash server at baseURL, the server root;
 // "/graphql" is appended unless already there.
 func NewClient(baseURL string, opts ...Option) *Client {

@@ -60,21 +60,6 @@ func TestNoCaptionsIsNotAnError(t *testing.T) {
 	}
 }
 
-// WithCaptions is kept so callers written against it still compile.
-func TestWithCaptionsIsANoOp(t *testing.T) {
-	capt := &capture{}
-	srv := httptest.NewServer(capt.handler(`{"data":{"findScene":{"id":"1"}}}`))
-	defer srv.Close()
-
-	c := NewClient(srv.URL, WithCaptions())
-	if _, _, err := c.FindScene(context.Background(), "1"); err != nil {
-		t.Fatalf("FindScene: %v", err)
-	}
-	if len(capt.reqs) != 1 {
-		t.Errorf("made %d requests with the option set, want 1 — it must not probe", len(capt.reqs))
-	}
-}
-
 func TestSceneGroupsAndPlaybackDecode(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findScene":{"id":"1",
 		"groups":[{"group":{"id":"7","name":"A Series"},"scene_index":3}],

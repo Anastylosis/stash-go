@@ -137,3 +137,8 @@ studios, count, err := c.FindStudios(ctx, stash.StudioFilter{}, page, perPage)
 tags, count, err := c.FindTags(ctx, stash.TagFilter{}, page, perPage)
 sv, err := c.ServerVersion(ctx) // sv.Version
 ```
+
+### Removed: `WithCaptions`
+
+It has been a no-op since captions joined the default selection. Delete the
+option from `NewClient` calls; captions are always read.
