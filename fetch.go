@@ -9,24 +9,11 @@ import (
 	"strings"
 )
 
-// ErrNotFound is what [Client.Fetch] returns for a 404, so a caller can tell
-// it from the other failures without inspecting a status code. Stash
-// generates sprites, previews and covers lazily, which makes a missing one an
-// ordinary state of a scene rather than a reason to stop.
+// ErrNotFound is what [Client.Fetch] returns for a 404.
 var ErrNotFound = errors.New("stash: not found")
 
-// Fetch streams one of the server's plain HTTP resources to w and returns its
-// content type and length.
-//
-// Scenes carry URLs to things GraphQL will not hand over as data — the sprite
-// sheet, its WebVTT, the cover, the stream — and those routes want the same
-// credential as /graphql. This applies it, and re-roots the URL the way
-// [Client.DownloadBackup] does, so a URL the server built from a proxied
-// request still resolves to the address this client was given.
-//
-// url may be absolute or a path. As with the backup download, neither
-// [WithMaxResponseBytes] nor a short HTTP client timeout suits a stream; bound
-// it with ctx.
+// Fetch streams one of the server's plain HTTP resources to w, authenticated,
+// and returns its content type and length. url may be absolute or a path.
 func (c *Client) Fetch(ctx context.Context, url string, w io.Writer) (contentType string, n int64, err error) {
 	loc, err := c.resolveServerURL(url)
 	if err != nil {

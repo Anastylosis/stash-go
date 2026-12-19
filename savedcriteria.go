@@ -6,22 +6,10 @@ import (
 	"strconv"
 )
 
-// A saved filter's criteria are not written the way a query's are, and the
-// difference is silent: Stash accepts the query notation, stores it, and the
-// filter then does nothing in the UI.
-//
-//	query:  "date": {"modifier": "NOT_NULL", "value": ""}
-//	saved:  "date": {"modifier": "NOT_NULL", "value": {"value": ""}}
-//
-//	query:  "tags": {"modifier": "EXCLUDES", "value": ["4"], "depth": 0}
-//	saved:  "tags": {"modifier": "EXCLUDES", "value": {"depth": 0,
-//	                 "items": [{"id": 4, "label": "HD%20Available"}]}}
-//
-// Booleans are stringly typed there too — "organized" is the string "false".
-// This file writes the second notation, which is the one the UI reads back.
+// Saved filters store criteria in a notation of their own; see
+// docs/usage.md#saved-filters.
 
-// savedSceneCriteria renders a [SceneFilter] the way a saved filter stores
-// it, resolving names to ids as [Client.SceneFilterCriteria] does.
+// savedSceneCriteria renders a [SceneFilter] the way a saved filter stores it.
 func (c *Client) savedSceneCriteria(ctx context.Context, filter SceneFilter) (map[string]any, error) {
 	out := map[string]any{}
 
@@ -115,11 +103,8 @@ func (c *Client) savedSceneCriteria(ctx context.Context, filter SceneFilter) (ma
 
 type finder func(ctx context.Context, name string) (string, bool, error)
 
-// labelled turns names into the {id, label} pairs a saved filter lists.
-//
-// The label is what the UI prints; the id is what it filters on. Stash writes
-// the label percent-encoded, so this does too — a filter whose label reads
-// "HD%20Available" is Stash's own doing, not a bug here.
+// labelled turns names into the {id, label} pairs a saved filter lists, the
+// label percent-encoded as Stash writes it.
 func (c *Client) labelled(ctx context.Context, names []string, find finder, missing error) ([]map[string]any, error) {
 	items := make([]map[string]any, 0, len(names))
 	for _, name := range names {
@@ -131,7 +116,6 @@ func (c *Client) labelled(ctx context.Context, names []string, find finder, miss
 			return nil, wrapMissing(missing, name)
 		}
 		item := map[string]any{"label": url.PathEscape(name)}
-		// Stash writes these as numbers where they are numbers.
 		if n, err := strconv.Atoi(id); err == nil {
 			item["id"] = n
 		} else {

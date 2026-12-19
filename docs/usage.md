@@ -1018,9 +1018,20 @@ sheet, its WebVTT, the cover, the stream — and those routes want the same
 credential as `/graphql`.
 
 ```go
+paths, err := c.ScenePaths(ctx, sceneID)
 var sprite bytes.Buffer
-contentType, n, err := c.Fetch(ctx, scene.Paths.Sprite, &sprite)
+contentType, n, err := c.Fetch(ctx, paths.Sprite, &sprite)
 ```
+
+`ScenePaths` is a call of its own rather than part of every scene, and an
+empty field means Stash has not generated that piece. `Sprite` and `VTT` go
+together: the sheet is a grid of frames and the WebVTT says which frame is
+which moment. `Screenshot` is the cover at the video's resolution, `Preview` a
+short video and `Webp` a short animation. `Stream` serves the video itself and
+honours range requests, so a frame can be pulled from the middle of a file
+without downloading it. `Fetch` takes an absolute URL or a path; like a backup
+download it is a stream, so bound it with `ctx` rather than a short client
+timeout.
 
 `Fetch` applies the credential and re-roots the URL the way `DownloadBackup`
 does, so one the server built from a proxied request still resolves. Stash
@@ -1100,6 +1111,24 @@ raw, err := c.RunPluginOperation(ctx, "example", map[string]any{"mode": "scan"})
 var result struct{ Ok bool }
 err = json.Unmarshal(raw, &result)
 ```
+
+## Plugin settings and the whole configuration
+
+```go
+settings, err := c.PluginSettings(ctx, "moansubs") // from moansubs.yml
+all, err := c.Configuration(ctx)                   // the whole tree, decoded
+```
+
+A plugin's id is its config filename without `.yml`. An unconfigured or
+unknown plugin returns an empty map, not an error: settings all left at their
+defaults look exactly like a plugin that is not installed. Values are
+whatever JSON Stash stored — a boolean the user never touched can be nil
+rather than false, and a task's declared default arrives as a string.
+
+`Configuration` returns everything as a `map[string]any` on purpose: the tree
+gains and loses fields between releases, and a typed struct would fail the
+whole query the first time one it names went away. Prefer the narrower calls
+(`GeneralConfig`, `InterfaceConfig`, `PluginSettings`) when they will do.
 
 ## Interface settings
 
@@ -1554,7 +1583,11 @@ job, err := c.StashBoxBatchTag(ctx, stash.BatchTagPerformers, stash.BatchTagOpti
 })
 ```
 
-Stash's own batch tagger, run as a job (follow it with `FindJob`). It matches
+Stash's own batch tagger, run as a job (follow it with `FindJob`). `IDs` and
+`Names` are alternatives: ids name entities the library has, names ask the box
+to find ones the library knows only by name. `Endpoint` is required even with
+one box configured. `ExcludeFields` takes the box's field names (`name`,
+`aliases`, `description`, `image`). It matches
 each entity against the box and writes back the stash id and every field not
 excluded; nothing is reviewable in advance, so on a library that trusts its
 own data, exclude everything but the stash id. `MergeFields` adds the box's

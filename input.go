@@ -45,9 +45,8 @@ func putBools(in map[string]any, fields map[string]*bool) {
 	}
 }
 
-// CustomFieldsUpdate changes an object's custom fields. Full replaces them all
-// (an empty, non-nil map removes every one), Partial sets only its keys, and
-// Remove deletes keys. Values are strings, numbers or booleans.
+// CustomFieldsUpdate changes custom fields: Full replaces them all, Partial
+// sets its keys, Remove deletes keys.
 type CustomFieldsUpdate struct {
 	Full    map[string]any
 	Partial map[string]any

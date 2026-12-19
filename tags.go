@@ -46,8 +46,7 @@ func (t TagInput) fields() map[string]any {
 }
 
 // TagUpdate changes a tag: a nil field is left alone, a set one is written,
-// and a non-nil empty list empties that list. [Client.ClearTagFields] empties
-// the others.
+// and a non-nil empty list empties that list.
 type TagUpdate struct {
 	ID string
 
@@ -83,7 +82,7 @@ func (t TagUpdate) fields() map[string]any {
 	return in
 }
 
-// FindTag returns one tag with everything Stash stores about it.
+// FindTag returns one tag by id.
 func (c *Client) FindTag(ctx context.Context, id string) (tag *Tag, found bool, err error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `query($id: ID!) { findTag(id: $id) {` + TagFields + `} }`,
@@ -106,14 +105,11 @@ func (c *Client) FindTag(ctx context.Context, id string) (tag *Tag, found bool, 
 
 // TagFilter narrows [Client.FindTags]. The zero value matches every tag.
 type TagFilter struct {
-	// NameContains matches anywhere in the name, case-insensitively.
 	NameContains string
-	// AliasContains matches anywhere in any alias, case-insensitively. Set
-	// with NameContains, both must match; search twice for either.
+	// AliasContains and NameContains must both match when both are set.
 	AliasContains string
 
-	// Criteria is merged into the criteria last, overriding a typed field on
-	// the same key: any criterion of Stash's TagFilterType, in its own notation.
+	// Criteria is merged last: any TagFilterType criterion.
 	Criteria map[string]any
 }
 
@@ -129,10 +125,8 @@ func (f TagFilter) criteria() map[string]any {
 	return out
 }
 
-// FindTags returns one page of tags matching the filter plus the total
-// count. Pages are 1-based and sorted by name, so paging is stable. Matching
-// is by substring: check the name or alias of each result before treating it
-// as the one meant.
+// FindTags returns one page of tags, sorted by name, and the total. Matching
+// is by substring.
 func (c *Client) FindTags(ctx context.Context, filter TagFilter, page, perPage int) ([]Tag, int, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query: `query($filter: FindFilterType, $tag_filter: TagFilterType) {
@@ -160,8 +154,7 @@ func (c *Client) FindTags(ctx context.Context, filter TagFilter, page, perPage i
 	return result.FindTags.Tags, result.FindTags.Count, nil
 }
 
-// CreateTagFrom creates a tag with full details and returns its ID.
-// [Client.CreateTag] is the same call for a name alone.
+// CreateTagFrom creates a tag and returns its ID.
 func (c *Client) CreateTagFrom(ctx context.Context, in TagInput) (string, error) {
 	if in.Name == "" {
 		return "", fmt.Errorf("stash: creating tag: no name")
@@ -200,7 +193,7 @@ func (c *Client) ClearTagFields(ctx context.Context, id string, fields ...string
 	return c.clearFields(ctx, "tagUpdate", "TagUpdateInput", id, fields, tagLists)
 }
 
-// DeleteTag removes a tag. Scenes carrying it simply lose it.
+// DeleteTag removes a tag; scenes carrying it lose it.
 func (c *Client) DeleteTag(ctx context.Context, id string) error {
 	if id == "" {
 		return fmt.Errorf("stash: deleting tag: no id")
@@ -215,8 +208,7 @@ func (c *Client) DeleteTag(ctx context.Context, id string) error {
 	return nil
 }
 
-// DeleteTags removes several tags in one request. All or nothing: one id that
-// does not exist fails the call with nothing deleted.
+// DeleteTags removes several tags; one missing id fails the whole call.
 func (c *Client) DeleteTags(ctx context.Context, ids ...string) error {
 	if len(ids) == 0 {
 		return nil
@@ -231,12 +223,8 @@ func (c *Client) DeleteTags(ctx context.Context, ids ...string) error {
 	return nil
 }
 
-// MergeTags folds the source tags into the destination and deletes them,
-// moving everything they were on across.
-//
-// values, when set, is applied to the destination as part of the merge — the
-// place to keep a source's better name or description, since the sources are
-// gone afterwards. This is not reversible.
+// MergeTags folds the sources into the destination, moving what they were on,
+// and deletes them; values is applied to the destination. Not reversible.
 func (c *Client) MergeTags(ctx context.Context, destinationID string, sourceIDs []string, values *TagUpdate) error {
 	if destinationID == "" {
 		return fmt.Errorf("stash: merging tags: no destination")

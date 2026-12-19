@@ -6,15 +6,8 @@ import (
 	"fmt"
 )
 
-// Configuration returns the server's whole configuration tree as decoded
-// JSON. Stash's ConfigResult is a large, version-dependent shape whose
-// sections gain and lose fields between releases, so this deliberately does
-// not model it: a typed struct would fail the entire query the first time a
-// field it names is dropped, which is the failure mode this library exists
-// to spare callers.
-//
-// Prefer [Client.PluginSettings] when that is what you want — it asks for
-// one section rather than the whole tree.
+// Configuration returns the server's whole configuration tree, decoded but not
+// modelled.
 func (c *Client) Configuration(ctx context.Context) (map[string]any, error) {
 	data, err := c.do(ctx, graphqlRequest{Query: `{ configuration { general { databasePath } plugins } }`})
 	if err != nil {
@@ -29,19 +22,8 @@ func (c *Client) Configuration(ctx context.Context) (map[string]any, error) {
 	return result.Configuration, nil
 }
 
-// PluginSettings returns the stored settings for one plugin, keyed by the
-// setting name its YAML declares. The plugin id is what Stash derives from
-// the config filename — `moansubs.yml` gives "moansubs".
-//
-// An unconfigured plugin, or one Stash has never heard of, returns an empty
-// map rather than an error: a plugin whose settings have all been left at
-// their defaults is indistinguishable from one that is not installed, and
-// both mean "nothing has been set".
-//
-// Values are whatever JSON Stash stored, so a caller asserting a type must
-// tolerate what the UI actually writes. In particular a boolean setting the
-// user has never touched can come back as nil rather than false, and a
-// task's declared default arrives as a string.
+// PluginSettings returns one plugin's stored settings; an unconfigured or
+// unknown plugin gives an empty map.
 func (c *Client) PluginSettings(ctx context.Context, pluginID string) (map[string]any, error) {
 	data, err := c.do(ctx, graphqlRequest{Query: `{ configuration { plugins } }`})
 	if err != nil {

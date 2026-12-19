@@ -8,9 +8,8 @@ import (
 	"strings"
 )
 
-// IsRetryable reports whether err is worth retrying unchanged: a timeout, a
-// server that is overloaded or restarting, or Stash's database being busy.
-// See docs/usage.md#retrying.
+// IsRetryable reports whether err is worth retrying unchanged. See
+// docs/usage.md#retrying.
 func IsRetryable(err error) bool {
 	if err == nil || errors.Is(err, context.Canceled) {
 		return false
