@@ -45,6 +45,9 @@ type GraphQLError struct {
 // HTTP level.
 type APIError struct {
 	Errors []GraphQLError
+	// StatusCode is the HTTP status: 200 for errors from a resolver, 400 for a
+	// query Stash rejected before running it.
+	StatusCode int
 }
 
 // Messages returns the message strings.
@@ -185,8 +188,16 @@ func (c *Client) send(req *http.Request) (json.RawMessage, error) {
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		// Keep the start of the body: Stash explains auth failures and bad endpoints there.
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, c.maxBytes))
+		// Stash answers a query it rejects (validation, parse) with 400 and
+		// GraphQL errors; anything else keeps the start of the body.
+		var gqlResp graphqlResponse
+		if json.Unmarshal(b, &gqlResp) == nil && len(gqlResp.Errors) > 0 {
+			return nil, c.apiError(gqlResp.Errors, resp.StatusCode)
+		}
+		if len(b) > maxErrorBody {
+			b = b[:maxErrorBody]
+		}
 		return nil, &HTTPError{
 			StatusCode: resp.StatusCode,
 			Status:     resp.Status,
@@ -207,15 +218,20 @@ func (c *Client) send(req *http.Request) (json.RawMessage, error) {
 		return nil, fmt.Errorf("stash: parsing response: %w", err)
 	}
 	if len(gqlResp.Errors) > 0 {
-		items := make([]GraphQLError, len(gqlResp.Errors))
-		for i, e := range gqlResp.Errors {
-			// Some middlewares echo the request back on auth failure.
-			e.Message = c.redactString(e.Message)
-			items[i] = e
-		}
-		return nil, &APIError{Errors: items}
+		return nil, c.apiError(gqlResp.Errors, resp.StatusCode)
 	}
 	return gqlResp.Data, nil
+}
+
+// apiError scrubs the API key from each message; some middlewares echo the
+// request back on auth failure.
+func (c *Client) apiError(errs []GraphQLError, status int) *APIError {
+	items := make([]GraphQLError, len(errs))
+	for i, e := range errs {
+		e.Message = c.redactString(e.Message)
+		items[i] = e
+	}
+	return &APIError{Errors: items, StatusCode: status}
 }
 
 // authorize applies the client's credential, on /graphql and plain HTTP routes alike.

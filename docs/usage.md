@@ -1934,10 +1934,13 @@ case errors.As(err, &apiErr):
 }
 ```
 
-Branch on the type rather than the message text. `extensions.code` is set by
-Stash's GraphQL layer for validation and parse failures
+Branch on the type rather than the message text. A query Stash rejects
+before running it (a field it lacks, a parse error) comes back with HTTP 400
+and is an `*APIError` with `StatusCode` 400 and `extensions.code` set
 (`GRAPHQL_VALIDATION_FAILED`, `GRAPHQL_PARSE_FAILED`); errors from a resolver
-carry only a message and the failing `path`. `HTTPError.Body` keeps the start
+come with HTTP 200 and carry only a message and the failing `path`. An
+`*HTTPError` is a response with no GraphQL errors in it — a bad key, a wrong
+URL, a proxy's error page. `HTTPError.Body` keeps the start
 of what the server said, which on an auth failure or a wrong endpoint is the
 useful part. The API key is stripped from error strings before they leave the
 client, so these are safe to log. `IsRetryable` sorts the transient ones from

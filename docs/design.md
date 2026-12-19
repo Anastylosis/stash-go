@@ -44,8 +44,8 @@ error message is unreliable, so both surface as values:
 
 | type | meaning |
 |---|---|
-| `*APIError` | request reached the resolver; `Messages` holds what it said |
-| `*HTTPError` | non-2xx; `StatusCode` holds it |
+| `*APIError` | the server answered with GraphQL errors — a resolver failing (HTTP 200) or a query rejected before running (HTTP 400, `StatusCode`) |
+| `*HTTPError` | a non-2xx response with no GraphQL errors in it; `StatusCode` and the start of `Body` |
 
 ### Sentinel errors for missing filter targets
 

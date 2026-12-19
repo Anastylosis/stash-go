@@ -939,3 +939,13 @@ func TestRigSubscriptions(t *testing.T) {
 		t.Errorf("saw jobs %v, %d scans, %d log entries", s.jobs, s.scans, s.logs)
 	}
 }
+
+// A query Stash rejects arrives as *APIError with the validation code.
+func TestRigRejectedQuery(t *testing.T) {
+	c := rig(t)
+	_, err := c.Execute(context.Background(), `{ findScene(id: "1") { id notAField } }`, nil)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) || apiErr.Errors[0].Extensions["code"] != "GRAPHQL_VALIDATION_FAILED" {
+		t.Fatalf("err = %#v", err)
+	}
+}

@@ -27,6 +27,10 @@ func IsRetryable(err error) bool {
 	}
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
+		switch apiErr.StatusCode {
+		case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			return true
+		}
 		for _, m := range apiErr.Messages() {
 			if strings.Contains(m, "database is locked") {
 				return true

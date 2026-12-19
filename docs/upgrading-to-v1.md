@@ -3,8 +3,8 @@
 v1.0.0 targets **Stash 0.32.x (schema 86)**, wraps its whole API, and freezes
 the Go API: nothing below changes again within v1.
 
-- **From v0.12:** v1 adds to it; the only changes to check are the last two
-  entries of this page.
+- **From v0.12:** v1 adds to it; the changes to check are the entries from
+  "`Configuration` returns every setting" on.
 - **From v0.11:** make every change below, in the order the changes landed.
 
 ## Bumping
@@ -172,3 +172,11 @@ many more.
 
 It gained `ParentFolders`, a slice. Compare folders by `ID`. (The other
 structs could not be compared before either.)
+
+### Behaviour: a rejected query is an `*APIError`
+
+Stash answers a query it rejects (a field it lacks, a parse error) with HTTP
+400. stash-go used to report that as `*HTTPError` with the JSON in `Body`; it
+now parses it into `*APIError`, with the new `StatusCode` field set to 400 and
+`extensions.code` available. Code that matched 400 as `*HTTPError` should
+match `*APIError` instead.
