@@ -57,7 +57,8 @@ dev/test.sh    # both live suites against it (extra go test flags pass through)
 
 The rig listens on `http://localhost:9998` with authentication on (user
 `admin`, a random password and an API key in `dev/credentials.env`, which is
-gitignored). `reset.sh` runs Stash's headless `setup` with an initial
+gitignored), and a metadata directory set so full exports work. `reset.sh`
+runs Stash's headless `setup` with an initial
 username and password — new in 0.32 — then logs in and mints the key, so the
 suites exercise the same API-key path a real deployment uses. It needs
 Docker, `curl`, `jq` and `openssl`.

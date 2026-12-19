@@ -3,6 +3,8 @@
 package stash
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -10,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -828,4 +831,46 @@ func TestRigConfiguration(t *testing.T) {
 	if err != nil || !slices.Contains(dir.Directories, "/media/images") {
 		t.Errorf("ListDirectory = %+v, %v", dir, err)
 	}
+}
+
+func TestRigExportAndImport(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	tagID, found, err := c.FindTagIDByName(ctx, "rig tag")
+	if err != nil || !found {
+		t.Fatalf("seeded tag: %v %v", found, err)
+	}
+	scene := sceneByPath(t, c, "/media/wide-720p.mp4")
+	var zipped bytes.Buffer
+	name, n, err := c.DownloadExport(ctx, ExportSelection{Tags: ExportSet{IDs: []string{tagID}}, Scenes: ExportSet{IDs: []string{scene.ID}}, IncludeDependencies: true}, &zipped)
+	if err != nil || n == 0 || !strings.HasSuffix(name, ".zip") {
+		t.Fatalf("DownloadExport = %q, %d, %v", name, n, err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(zipped.Bytes()), int64(zipped.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[string]bool{}
+	for _, f := range zr.File {
+		kinds[strings.SplitN(f.Name, "/", 2)[0]] = true
+	}
+	for _, k := range []string{"tags", "scenes", "performers", "studios"} {
+		if !kinds[k] {
+			t.Errorf("export has no %s/: %v", k, kinds)
+		}
+	}
+
+	job, err := c.ImportObjects(ctx, bytes.NewReader(zipped.Bytes()), name, ImportDuplicatesIgnore, ImportMissingRefsFail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitJob(t, c, job)
+	if tags, _, _ := c.FindTags(ctx, TagFilter{NameContains: "rig tag"}, 1, 10); len(tags) != 1 {
+		t.Errorf("after re-import there are %d tags named rig tag", len(tags))
+	}
+
+	job, err = c.MetadataExport(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitJob(t, c, job)
 }

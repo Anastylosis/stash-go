@@ -170,6 +170,11 @@ func (c *Client) do(ctx context.Context, gql graphqlRequest) (json.RawMessage, e
 		return nil, fmt.Errorf("stash: building request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	return c.send(req)
+}
+
+// send runs a GraphQL request built by the caller and returns its data.
+func (c *Client) send(req *http.Request) (json.RawMessage, error) {
 	req.Header.Set("Accept", "application/json")
 	c.authorize(req)
 

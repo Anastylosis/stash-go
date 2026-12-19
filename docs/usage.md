@@ -1211,6 +1211,32 @@ in MP4, WebM, HLS and DASH — not something it has done. Listing starts no
 transcode; fetching one of the URLs does, and that is the expensive part.
 `ScenePaths` has the original stream alone.
 
+## Import and export
+
+```go
+var buf bytes.Buffer
+name, n, err := c.DownloadExport(ctx, stash.ExportSelection{
+    Performers: stash.ExportSet{IDs: ids}, IncludeDependencies: true,
+}, &buf)                                                         // a zip of JSON, streamed here
+job, err := c.ImportObjects(ctx, &buf, name, stash.ImportDuplicatesIgnore, stash.ImportMissingRefsFail)
+
+job, err = c.MetadataExport(ctx) // the whole library into the server's metadata directory
+job, err = c.MetadataImport(ctx) // WIPES THE DATABASE, then rebuilds it from that directory
+```
+
+`DownloadExport` has the server pack the chosen objects (`ExportSet{All:
+true}` for a whole kind) and streams the zip, with the transfer caveats of
+`DownloadBackup`. `IncludeDependencies` adds what they refer to — a scene's
+performers, studio, tags and so on. `ImportObjects` uploads such a zip and
+merges it in as a job; `ImportDuplicates` decides what happens to objects that
+already exist (ignore, overwrite, fail) and `ImportMissingRefs` what happens to
+references the zip does not resolve (ignore, fail, create).
+
+`MetadataExport` and `MetadataImport` work on the server's metadata directory
+(the general setting `metadataPath`, which must be set). **`MetadataImport`
+deletes everything in the database first** — it is a restore, not a merge —
+and is not reversible; take a `DownloadVerifiedBackup` before it.
+
 ## Plugins and packages
 
 The package manager, which arrived in Stash 0.25, installs plugins and

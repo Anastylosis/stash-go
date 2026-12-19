@@ -63,6 +63,8 @@ until [ "$(gql '{ systemStatus { status } }' | jq -r .data.systemStatus.status)"
 	sleep 1
 done
 KEY=$(gql 'mutation { generateAPIKey(input: {}) }' | jq -r .data.generateAPIKey)
+# setup has no metadata directory, which a full export and import need.
+gql 'mutation { configureGeneral(input: {metadataPath: "/data/metadata"}) { metadataPath } }' >/dev/null
 [ -n "$KEY" ] || { echo "reset: no API key" >&2; exit 1; }
 
 job=$(gql 'mutation { metadataScan(input: {scanGenerateCovers: true, scanGeneratePhashes: true, scanGenerateThumbnails: true}) }' | jq -r .data.metadataScan)

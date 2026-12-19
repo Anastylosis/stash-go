@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -79,16 +81,53 @@ func loadSchema(dir string) (*ast.Schema, error) {
 type schemaCheckingTransport struct{ next http.RoundTripper }
 
 func (t schemaCheckingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.Body != nil && r.Method == http.MethodPost && strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
+	ct := r.Header.Get("Content-Type")
+	if r.Body != nil && r.Method == http.MethodPost && (strings.HasPrefix(ct, "application/json") || strings.HasPrefix(ct, "multipart/form-data")) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
 			return nil, err
 		}
 		_ = r.Body.Close()
 		r.Body = io.NopCloser(bytes.NewReader(body))
+		if strings.HasPrefix(ct, "multipart/") {
+			body = multipartOperations(body, ct)
+		}
 		checkAgainstSchema(body)
 	}
 	return t.next.RoundTrip(r)
+}
+
+// multipartOperations returns a GraphQL multipart request's operations with
+// each uploaded file's null replaced by a placeholder, so it validates.
+func multipartOperations(body []byte, contentType string) []byte {
+	_, params, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return nil
+	}
+	form, err := multipart.NewReader(bytes.NewReader(body), params["boundary"]).ReadForm(1 << 20)
+	if err != nil || len(form.Value["operations"]) == 0 {
+		return nil
+	}
+	var ops map[string]any
+	var files map[string][]string
+	if json.Unmarshal([]byte(form.Value["operations"][0]), &ops) != nil || json.Unmarshal([]byte(form.Value["map"][0]), &files) != nil {
+		return nil
+	}
+	for _, paths := range files {
+		for _, p := range paths {
+			parts := strings.Split(p, ".")
+			node := ops
+			for _, k := range parts[:len(parts)-1] {
+				node, _ = node[k].(map[string]any)
+				if node == nil {
+					return nil
+				}
+			}
+			node[parts[len(parts)-1]] = "upload"
+		}
+	}
+	out, _ := json.Marshal(ops)
+	return out
 }
 
 func checkAgainstSchema(body []byte) {
