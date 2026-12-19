@@ -695,3 +695,18 @@ func TestRigSceneHistory(t *testing.T) {
 		t.Errorf("after resets: resume %v, duration %v, plays %d", s.ResumeTime, s.PlayDuration, s.PlayCount)
 	}
 }
+
+func TestRigParseSceneFilenames(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	got, n, err := c.ParseSceneFilenames(ctx, "{title}-{}.mp4", FilenameParserOptions{CapitalizeTitle: true}, 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	titles := map[string]bool{}
+	for _, r := range got {
+		titles[r.Title] = true
+	}
+	if n == 0 || !titles["Multifile"] && !titles["Dupe"] {
+		t.Errorf("parsed %d: %+v", n, got)
+	}
+}

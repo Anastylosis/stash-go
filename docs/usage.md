@@ -396,6 +396,20 @@ Each history call returns the new count and the recorded times. A scene
 carries `PlayHistory` and `OHistory` alongside `PlayCount`, `OCounter`,
 `ResumeTime` and `PlayDuration`.
 
+### Stash's filename parser
+
+```go
+parsed, total, err := c.ParseSceneFilenames(ctx, "{date}.{performer}.{title}.{ext}",
+    stash.FilenameParserOptions{WhitespaceCharacters: "._", CapitalizeTitle: true}, 1, 100)
+```
+
+This is the UI's "Scene Filename Parser": Stash matches the pattern against
+each scene's filename and reports what each placeholder captured, plus the
+ids of existing performers, studios, tags and groups a captured name matched.
+It writes nothing — apply what you accept with `UpdateScene`. `{}` matches
+anything and captures nothing. It is a different thing from `ParseFilename`,
+which reads one fixed naming convention locally, without a server.
+
 ### Cover images
 
 `CoverImage` takes a data URI you have already produced:
