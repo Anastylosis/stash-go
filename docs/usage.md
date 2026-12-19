@@ -662,6 +662,10 @@ id, err := c.SaveSceneFilter(ctx, "Made before 2010",
     &stash.FindFilter{Sort: "date", Direction: "ASC", PerPage: 100})
 ```
 
+`SceneFilterCriteria` renders a `SceneFilter` as the criteria map Stash
+queries with, resolving names to ids, for a query of your own through
+`Execute`.
+
 Saving under a name that already exists updates that filter rather than adding
 a second of the same name, and carries its `ui_options` across — Stash allows
 the duplicate, and a program run twice should not leave two identical entries
@@ -805,6 +809,10 @@ half of the test — phashes collide across unrelated videos often enough to
 matter, but a collision that also agrees on length rarely does. Leave it out
 and nothing fails; you simply get a much noisier answer. Pass a negative value
 to mean it deliberately.
+
+The whole result arrives in one response, every scene with the full
+selection set — megabytes on a large library. There is no paged form: Stash
+computes the grouping in one pass and has nowhere to keep it between calls.
 
 The last argument narrows the search to the scenes a `SceneFilter`
 selects (see [Filtering](#filtering)) — one studio, say, or only unorganized scenes; `nil` searches the

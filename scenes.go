@@ -8,14 +8,8 @@ import (
 	"strings"
 )
 
-// SceneFields is the selection set [Scene] decodes from, exported so a caller
-// writing its own query with [Client.Execute] fills the same type completely
-// rather than maintaining a parallel field list that drifts.
-//
-//	query := `query { sceneWall(q: "beach") { ` + stash.SceneFields + ` } }`
-//
-// Every field here must exist on the oldest supported server — see
-// docs/design.md.
+// SceneFields is the selection set [Scene] decodes from, for queries of your
+// own through [Client.Execute].
 const SceneFields = `
   id
   title
@@ -61,8 +55,7 @@ const SceneFields = `
   interactive
   interactive_speed`
 
-// FindScene returns one scene by ID. found is false when no scene has that ID,
-// which is not an error.
+// FindScene returns one scene by ID.
 func (c *Client) FindScene(ctx context.Context, id string) (scene *Scene, found bool, err error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `query($id: ID!) { findScene(id: $id) {` + SceneFields + ` } }`,
@@ -83,8 +76,6 @@ func (c *Client) FindScene(ctx context.Context, id string) (scene *Scene, found 
 	return result.FindScene, true, nil
 }
 
-// findScenesQuery is built per call rather than being a constant: the
-// selection set depends on what the server supports.
 func findScenesQuery(selection string) string {
 	return `
 query FindScenes($filter: FindFilterType, $scene_filter: SceneFilterType) {
@@ -150,9 +141,8 @@ func resolutionCriterion(filter SceneFilter) (map[string]any, error) {
 	}
 }
 
-// durationCriterion bounds whole seconds, inclusive at both ends. Stash's
-// BETWEEN is inclusive but its one-sided forms are strict, hence the
-// off-by-one.
+// durationCriterion bounds whole seconds inclusively; Stash's one-sided forms
+// are strict.
 func durationCriterion(lo, hi int) map[string]any {
 	switch {
 	case lo > 0 && hi > 0:
@@ -165,12 +155,8 @@ func durationCriterion(lo, hi int) map[string]any {
 	return nil
 }
 
-// SceneFilterCriteria renders a [SceneFilter] as the criterion map Stash
-// speaks, resolving performer, studio and tag names to ids on the way.
-//
-// Exported because it is what a saved filter stores: the same filter that
-// selects scenes here can be handed to [Client.SaveSceneFilter] and appear in
-// the UI, rather than being described twice in two notations.
+// SceneFilterCriteria renders a [SceneFilter] as Stash's criteria map,
+// resolving names to ids.
 func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (map[string]any, error) {
 	sceneFilter := map[string]any{}
 
@@ -216,7 +202,7 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 		if !found {
 			return nil, fmt.Errorf("%w: %q", ErrStudioNotFound, filter.StudioName)
 		}
-		// depth 0: this studio only, not its children.
+		// depth 0: this studio only.
 		sceneFilter["studios"] = map[string]any{
 			"value":    []string{id},
 			"modifier": "INCLUDES_ALL",
@@ -224,8 +210,7 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 		}
 	}
 
-	// Stash takes one tags criterion, so "has these" and "has none of
-	// these" cannot both be sent — the second would overwrite the first.
+	// Stash takes one tags criterion.
 	if len(filter.TagNames) > 0 && len(filter.ExcludeTagNames) > 0 {
 		return nil, errTwoTagFilters
 	}
@@ -262,15 +247,11 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 		if *filter.HasDate {
 			modifier = "NOT_NULL"
 		}
-		// value is required even where the modifier ignores it: Stash's
-		// DateCriterionInput declares it non-null, and omitting it fails
-		// the query rather than defaulting.
+		// value is required even where the modifier ignores it.
 		sceneFilter["date"] = map[string]any{"modifier": modifier, "value": ""}
 	}
 
-	// Stash takes one date criterion, so the two bounds become a range
-	// rather than two filters — asking for both separately would silently
-	// keep only the last.
+	// Stash takes one date criterion, so two bounds become a range.
 	switch {
 	case filter.DateAfter != "" && filter.DateBefore != "":
 		sceneFilter["date"] = map[string]any{
@@ -316,25 +297,13 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 	return sceneFilter, nil
 }
 
-// FindScenes returns one page of scenes plus the total count matching the
-// filter. Pages are 1-based and sorted by path, so paging is stable.
-//
-// A filter naming a performer or studio that does not exist returns
-// [ErrPerformerNotFound] or [ErrStudioNotFound] rather than an empty page —
-// otherwise a typo is indistinguishable from a genuine zero-result query.
+// FindScenes returns one page of scenes, sorted by path, and the total count.
 func (c *Client) FindScenes(ctx context.Context, filter SceneFilter, page, perPage int) ([]Scene, int, error) {
 	return c.FindScenesSelecting(ctx, filter, SceneFields, page, perPage)
 }
 
-// FindScenesSelecting is [Client.FindScenes] with the caller's selection set
-// in place of [SceneFields]. Fields left out of selection stay zero on the
-// returned scenes, so a narrow selection suits a pass that reads a few fields
-// across a whole library:
-//
-//	scenes, total, err := c.FindScenesSelecting(ctx, stash.SceneFilter{},
-//	    `id title files { basename size }`, 1, 1000)
-//
-// A field the server does not have fails the whole query.
+// FindScenesSelecting is [Client.FindScenes] with the caller's selection set;
+// fields left out stay zero.
 func (c *Client) FindScenesSelecting(ctx context.Context, filter SceneFilter, selection string, page, perPage int) ([]Scene, int, error) {
 	if strings.TrimSpace(selection) == "" {
 		return nil, 0, errors.New("stash: finding scenes: empty selection")
@@ -372,24 +341,17 @@ func (c *Client) FindScenesSelecting(ctx context.Context, filter SceneFilter, se
 	return result.FindScenes.Scenes, result.FindScenes.Count, nil
 }
 
-// Progress reports pagination advancing. total is the count reported by the
-// first page.
+// Progress reports pagination: fetched so far and the first page's total.
 type Progress func(fetched, total int)
 
-// FindAllScenes pages through every scene matching the filter.
-//
-// On a large library this is a long operation — a 61k-scene instance takes
-// several minutes and hundreds of requests. Pass a non-nil progress to report
-// it, and a cancellable context: cancellation returns what was collected so
-// far alongside ctx.Err().
+// FindAllScenes pages through every scene matching the filter. Cancelling
+// returns what was collected with ctx.Err().
 func (c *Client) FindAllScenes(ctx context.Context, filter SceneFilter, progress Progress) ([]Scene, error) {
 	return c.FindAllScenesSelecting(ctx, filter, SceneFields, 100, progress)
 }
 
-// FindAllScenesSelecting is [Client.FindAllScenes] with the caller's
-// selection set and page size, as for [Client.FindScenesSelecting]. A narrow
-// selection is what makes large pages affordable: a few fields at 1000 per
-// page reads a 60k-scene library in about sixty requests.
+// FindAllScenesSelecting is [Client.FindAllScenes] with the caller's selection
+// set and page size.
 func (c *Client) FindAllScenesSelecting(ctx context.Context, filter SceneFilter, selection string, perPage int, progress Progress) ([]Scene, error) {
 	if perPage < 1 {
 		return nil, fmt.Errorf("stash: paginating scenes: page size %d", perPage)
@@ -436,8 +398,6 @@ func (c *Client) UpdateScene(ctx context.Context, update SceneUpdate) error {
 	return nil
 }
 
-// fields renders the update: omitted when nil, and a non-nil empty list sent
-// as [] so it empties that list.
 func (u SceneUpdate) fields() (map[string]any, error) {
 	b, err := json.Marshal(u)
 	if err != nil {
@@ -462,15 +422,7 @@ func (u SceneUpdate) fields() (map[string]any, error) {
 	return in, nil
 }
 
-// SetSceneStashIDs replaces a scene's stash-box ids, and can clear them.
-//
-// [SceneUpdate] cannot. Its fields are omitted when empty so that an unset
-// one leaves the stored value alone, which is what makes partial updates
-// safe — and it means an empty StashIDs slice is indistinguishable from "do
-// not touch the stash ids". Removing the last one therefore needs a call that
-// always sends the field.
-//
-// Passing nil clears them.
+// SetSceneStashIDs replaces a scene's stash ids; nil clears them.
 func (c *Client) SetSceneStashIDs(ctx context.Context, sceneID string, ids []StashID) error {
 	if sceneID == "" {
 		return fmt.Errorf("stash: setting stash ids: no scene id")
@@ -492,34 +444,14 @@ func (c *Client) SetSceneStashIDs(ctx context.Context, sceneID string, ids []Sta
 	return nil
 }
 
-// ClearSceneFields empties the named SceneUpdateInput fields ("title",
-// "date", "studio_id", "urls" …), which [SceneUpdate] cannot.
+// ClearSceneFields empties the named SceneUpdateInput fields.
 func (c *Client) ClearSceneFields(ctx context.Context, id string, fields ...string) error {
 	return c.clearFields(ctx, "sceneUpdate", "SceneUpdateInput", id, fields, sceneLists)
 }
 
-// FindDuplicateScenes returns groups of scenes Stash considers the same
-// content, matched on the perceptual hash of the video rather than on any
-// metadata. Each group holds two or more scenes; a library with no duplicates
-// returns none.
-//
-// distance is the hamming distance allowed between two phashes. 0 demands
-// identical hashes, which finds the same encode stored twice. 4 is the useful
-// setting and catches re-encodes and resolution changes. Past 8 the matches
-// stop being trustworthy.
-//
-// durationDiff bounds how far apart two scenes' runtimes may be, in seconds,
-// and is the strong filter of the two: phash collides across unrelated videos
-// often enough to matter, but a collision that also agrees on length to
-// within a second rarely does. Pass 0 to demand equal durations, or a
-// negative value to leave duration out of it.
-//
-// The whole result arrives in one response, and every scene in it carries the
-// full selection set — on a large library that is megabytes. There is no
-// paged form of this query: Stash computes the grouping in one pass and has
-// nowhere to hold it between calls.
-//
-// filter limits the search to the scenes it selects; nil searches the library.
+// FindDuplicateScenes returns groups of scenes whose phashes are within distance
+// and runtimes within durationDiff seconds (negative: any). filter narrows the
+// search; nil searches the library.
 func (c *Client) FindDuplicateScenes(ctx context.Context, distance int, durationDiff float64, filter *SceneFilter) ([][]Scene, error) {
 	vars := map[string]any{"distance": distance, "duration_diff": durationDiff}
 	if filter != nil {
