@@ -811,14 +811,14 @@ func TestUpdateSceneSendsGroupsAndPlayback(t *testing.T) {
 	srv := httptest.NewServer(capt.handler(`{"data":{"sceneUpdate":{"id":"1"}}}`))
 	defer srv.Close()
 
-	index, resume := 2, 61.5
+	index, played := 2, 61.5
 	err := NewClient(srv.URL).UpdateScene(context.Background(), SceneUpdate{ID: "1",
-		Groups: []SceneGroupInput{{GroupID: "7", SceneIndex: &index}, {GroupID: "8"}}, ResumeTime: &resume})
+		Groups: []SceneGroupInput{{GroupID: "7", SceneIndex: &index}, {GroupID: "8"}}, PlayDuration: &played})
 	if err != nil {
 		t.Fatalf("UpdateScene: %v", err)
 	}
 	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
-	if string(b) != `{"groups":[{"group_id":"7","scene_index":2},{"group_id":"8"}],"id":"1","resume_time":61.5}` {
+	if string(b) != `{"groups":[{"group_id":"7","scene_index":2},{"group_id":"8"}],"id":"1","play_duration":61.5}` {
 		t.Errorf("input = %s", b)
 	}
 }

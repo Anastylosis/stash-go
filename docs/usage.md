@@ -351,9 +351,10 @@ to empty" (`&""`) from "do not touch this" (`nil`).
 Settable: every field of Stash's `SceneUpdateInput` that is not deprecated —
 `Title`, `Code`, `Details`, `Director`, `Date`, `ProductionDate`, `Rating100`,
 `URLs`, `TagIDs`, `PerformerIDs`, `StudioID`, `GalleryIDs`, `Groups`,
-`Organized`, `StashIDs`, `PrimaryFileID`, `CoverImage`, `ResumeTime`,
-`PlayDuration` and `CustomFields`. Play counts and o-counts are not fields
-here: Stash keeps them as histories with their own calls.
+`Organized`, `StashIDs`, `PrimaryFileID`, `CoverImage`, `PlayDuration` and
+`CustomFields`. Play counts and o-counts are not fields here: Stash keeps them
+as histories with their own calls. Nor is the resume point: Stash 0.32 accepts
+`resume_time` on a scene update and ignores it.
 
 The list fields (`URLs`, `TagIDs`, `PerformerIDs`, `GalleryIDs`, `Groups`,
 `StashIDs`) **replace** what is there rather than adding to it, so union them
@@ -778,6 +779,9 @@ err = c.ClearPerformerFields(ctx, id, "custom_fields") // remove them all
 `Full` replaces every custom field with its map; `Partial` touches only its
 own keys. They are alternatives — Stash ignores `Partial` when `Full` is set,
 so stash-go refuses the pair. A key in `Remove` must not also be set.
+
+Stash stores the values in SQLite, which has no boolean: `true` reads back as
+`1` and `false` as `0` (decoded as `float64`).
 
 ## Deduplication, deletion and files
 

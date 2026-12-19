@@ -189,8 +189,9 @@ func must(m map[string]any, err error) map[string]any {
 // Every input field Stash accepts can be set from the Go type, and nothing
 // the Go type sends is unknown to Stash.
 func TestInputTypesCoverTheSchema(t *testing.T) {
-	// Not worth a field: a client-side correlation id, and deprecated inputs.
-	skip := set("clientMutationId")
+	// clientMutationId is a client-side correlation id; Stash's sceneUpdate
+	// accepts resume_time and ignores it (sceneSaveActivity sets it).
+	skip := set("clientMutationId", "resume_time")
 	for _, c := range []struct {
 		input string
 		sent  map[string]any

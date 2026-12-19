@@ -220,7 +220,6 @@ type SceneUpdate struct {
 	Organized      *bool             `json:"organized,omitempty"`
 	StashIDs       []StashID         `json:"stash_ids,omitempty"`
 	Groups         []SceneGroupInput `json:"groups,omitempty"`
-	ResumeTime     *float64          `json:"resume_time,omitempty"`
 	PlayDuration   *float64          `json:"play_duration,omitempty"`
 
 	// PrimaryFileID picks which of the scene's own files it streams.
