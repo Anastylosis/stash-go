@@ -44,31 +44,26 @@ scenes, err := c.FindAllScenes(ctx, stash.SceneFilter{StudioName: "Example"}, ni
 Scenes, scene markers, groups, images and galleries; performers, studios and
 tags; the files and fingerprints behind them, and the library walked file by
 file and folder by folder; the merge, delete and move calls behind
-deduplication; saved filters; bulk edits across every object type; plugins and
-the package manager; the metadata tasks and the jobs they run; database
-backup; scraping through the server, from a stash-box or a page URL, and
-listing its scrapers; submitting to a stash-box; and administering the server
-itself — status, logs, general and interface settings, the API key, the
-database migrations and DLNA.
+deduplication; plays, o-counts and the resume point; saved filters; bulk
+edits across every object type; plugins, plugin tasks and the package
+manager; the metadata tasks and the jobs they run, followed live; database
+backup, import and export; scraping from a stash-box, an installed scraper
+or a page URL; submitting to a stash-box; and administering the server
+itself — status, logs, every settings section, the API key, the database
+migrations and DLNA.
 
-That is **50 of Stash's 62 queries and 99 of its 126 mutations**, not counting
-the ones Stash marks deprecated, and none of its 3 subscriptions yet.
+That is **61 of Stash's 62 queries, 122 of its 125 mutations and 3 of its 3 subscriptions**,
+not counting the ones Stash marks deprecated — the whole API of Stash 0.32.
+A test keeps that sentence true.
 
-The goal is the whole API, and v1.0.0 is where it lands. What is left: creating
-scenes and updating many at once, the play and o-counter histories, the resume
-point and screenshots; scraping groups, images and galleries, scraping many
-performers at once and the generic URL scraper; filename parsing and the scene
-wall; plugin tasks and server directory listing; the scraping, defaults, DLNA,
-plugin and UI settings sections; whole-library import and export; and the
-subscriptions.
+What is not wrapped is deliberate. Raw SQL (`querySQL`, `execSQL`): arbitrary
+SQL against somebody's library is a footgun with no matching benefit.
+`setup`, which configures a server that has none, naming directories a client
+cannot see or validate. And `scrapeSingleGroup`, which Stash 0.32 answers with
+"not supported" whatever it is asked.
 
-Two things are deliberate rather than pending. Raw SQL (`querySQL`, `execSQL`)
-will not be wrapped: arbitrary SQL against somebody's library is a footgun with
-no matching benefit. Neither will `setup`, which configures a server that has
-none, naming directories a client cannot see or validate.
-
-Until a call is wrapped, `Execute` reaches it with the same transport, auth and
-error handling as the typed methods.
+`Execute` reaches anything with the same transport, auth and error handling
+as the typed methods.
 
 ## Which Stash it works against
 
@@ -80,7 +75,7 @@ its patch releases:
 
 | stash-go | Stash | Schema |
 |---|---|---|
-| 1.0.x (next) | 0.32.x | 86 |
+| 1.0.x | 0.32.x | 86 |
 | 0.12.x | 0.32.x | 86 |
 | 0.11.x | 0.31.x | 85 |
 
@@ -210,8 +205,8 @@ credential to prove it can.
 
 ## Status
 
-Useful and in production against one library; v0.12 is the last step before
-v1.0.0.
+v1: the whole Stash 0.32 API, and an API frozen within v1 — nothing changes
+in a way that breaks a caller until v2. In production against one library.
 
 Every call is tested against a stub that checks each request against Stash's
 own schema, and against a real Stash 0.32.1 — read-only and writing suites —
@@ -219,9 +214,8 @@ on every push (see [docs/testing.md](docs/testing.md)).
 
 Versions follow `vMAJOR.MINOR.PATCH`, with each minor release targeting one
 Stash minor release (see [Which Stash it works against](#which-stash-it-works-against)).
-v0.12 changes signatures and behaviour; [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md)
-lists every change for a v0.11 caller. v1.0.0 adds the rest of the API on top
-and then freezes it.
+Coming from v0.11 or v0.12, [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md)
+lists every change to make.
 
 ## License
 

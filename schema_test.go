@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -364,5 +365,51 @@ func TestSelectionsCoverTheSchema(t *testing.T) {
 				t.Errorf("%s.%s is neither selected nor excluded with a reason", typ, f.Name)
 			}
 		}
+	}
+}
+
+// The README's coverage sentence matches what the code wraps: every
+// non-deprecated root field of the target schema whose name the non-test
+// sources use, outside comments.
+func TestREADMECoverageIsCurrent(t *testing.T) {
+	var src strings.Builder
+	files, _ := filepath.Glob("*.go")
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range strings.Split(string(b), "\n") {
+			if !strings.HasPrefix(strings.TrimSpace(line), "//") {
+				src.WriteString(line + "\n")
+			}
+		}
+	}
+	code := src.String()
+	count := func(def *ast.Definition) (wrapped, total int) {
+		for _, f := range def.Fields {
+			if f.Directives.ForName("deprecated") != nil || strings.HasPrefix(f.Name, "__") {
+				continue
+			}
+			total++
+			if regexp.MustCompile(`\b` + f.Name + `\b`).MatchString(code) {
+				wrapped++
+			}
+		}
+		return
+	}
+	qw, qt := count(schema.Query)
+	mw, mt := count(schema.Mutation)
+	sw, st := count(schema.Subscription)
+	want := fmt.Sprintf("**%d of Stash's %d queries, %d of its %d mutations and %d of its %d subscriptions**", qw, qt, mw, mt, sw, st)
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(readme), want) {
+		t.Errorf("README.md should say %s", want)
 	}
 }
