@@ -613,3 +613,44 @@ func rigTrimGallery(t *testing.T, c *Client, id, chapter, imageID string) {
 		t.Errorf("after removals: %+v", g)
 	}
 }
+
+func TestRigSceneCreateAndScreenshot(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	id, err := c.CreateScene(ctx, SceneInput{Title: unique("rig created"), Details: "rig wall details", Date: "2026-03-04",
+		CustomFields: map[string]any{"k": "v"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeleteScene(ctx, id, DeleteOptions{}) })
+	s, found, err := c.FindScene(ctx, id)
+	if err != nil || !found || s.Date != "2026-03-04" || len(s.Files) != 0 || s.CustomFields["k"] != "v" {
+		t.Fatalf("created scene = %+v, %v, %v", s, found, err)
+	}
+
+	a := sceneByPath(t, c, "/media/dupe-source.mp4")
+	b := sceneByPath(t, c, "/media/dupe-remux.mkv")
+	t.Cleanup(func() {
+		_ = c.UpdateScenes(ctx, SceneUpdate{ID: a.ID, Organized: &a.Organized}, SceneUpdate{ID: b.ID, Organized: &b.Organized})
+	})
+	yes := true
+	if err := c.UpdateScenes(ctx, SceneUpdate{ID: a.ID, Organized: &yes}, SceneUpdate{ID: b.ID, Organized: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	for _, sid := range []string{a.ID, b.ID} {
+		if got, _, _ := c.FindScene(ctx, sid); !got.Organized {
+			t.Errorf("scene %s not organized", sid)
+		}
+	}
+
+	at := 1.0
+	job, err := c.GenerateSceneScreenshot(ctx, a.ID, &at)
+	if err != nil || job == "" {
+		t.Fatalf("GenerateSceneScreenshot = %q, %v", job, err)
+	}
+	waitJob(t, c, job)
+
+	wall, err := c.SceneWall(ctx, "rig wall")
+	if err != nil || len(wall) != 1 || wall[0].ID != id {
+		t.Errorf("SceneWall = %d scenes, %v", len(wall), err)
+	}
+}

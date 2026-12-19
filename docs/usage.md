@@ -362,6 +362,22 @@ with the scene's current values first if that is what you mean. A nil list is
 left alone; a non-nil empty one empties it — the same rule as every other
 update type. `ClearSceneFields` empties fields by name instead.
 
+### Creating scenes and updating many
+
+```go
+id, err := c.CreateScene(ctx, stash.SceneInput{Title: "Placeholder", Date: "2026-01-02"})
+id, err = c.CreateScene(ctx, stash.SceneInput{FileIDs: []string{fileID}}) // around an existing file
+err = c.UpdateScenes(ctx, stash.SceneUpdate{ID: a, Organized: &yes}, stash.SceneUpdate{ID: b, Organized: &yes})
+job, err := c.GenerateSceneScreenshot(ctx, id, &at) // the cover from the frame at `at` seconds; nil: the default frame
+```
+
+Scenes normally come from scans; `CreateScene` makes one by hand, with no
+files, or around files Stash already knows (the first becomes the primary;
+a file is taken from another scene, unless it is that scene's primary).
+`UpdateScenes` sends several updates in one request. `SceneWall` returns up to
+80 random scenes whose details contain the query — what the UI's scene wall
+shows; scenes without details never appear.
+
 ### Cover images
 
 `CoverImage` takes a data URI you have already produced:
@@ -399,7 +415,8 @@ The bulk calls (`AddSceneMarkerTags`, `RemoveSceneMarkerTags`,
 `SetSceneMarkersPrimaryTag`, `SetSceneMarkersTitle`) change many markers in
 one request. `MarkerStrings` lists the distinct titles in use with their
 counts, `SceneMarkerTags` groups one scene's markers by primary tag, and
-`MarkerWall` returns what the UI's marker wall shows for a search.
+`MarkerWall` returns up to 80 random markers whose title contains the query —
+the UI's marker wall.
 
 ## Groups
 

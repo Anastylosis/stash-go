@@ -187,8 +187,7 @@ func (c *Client) bulkMarkers(ctx context.Context, what string, ids []string, inp
 		map[string]any{"input": input})
 }
 
-// MarkerWall returns the markers the UI's marker wall shows for a search; an
-// empty q gives a random selection.
+// MarkerWall returns up to 80 random markers whose title contains q.
 func (c *Client) MarkerWall(ctx context.Context, q string) ([]SceneMarker, error) {
 	return result[[]SceneMarker](ctx, c, "reading the marker wall",
 		`query($q: String) { markerWall(q: $q) {`+SceneMarkerFields+`} }`, map[string]any{"q": q}, "markerWall")

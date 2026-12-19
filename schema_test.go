@@ -209,6 +209,7 @@ func TestInputTypesCoverTheSchema(t *testing.T) {
 		{"ImageUpdateInput", filled[ImageUpdate]().fields()},
 		{"GalleryCreateInput", filled[GalleryInput]().fields()},
 		{"GalleryUpdateInput", filled[GalleryUpdate]().fields()},
+		{"SceneCreateInput", filled[SceneInput]().fields()},
 	} {
 		def := schema.Types[c.input]
 		if def == nil {

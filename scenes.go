@@ -475,3 +475,92 @@ func (c *Client) FindDuplicateScenes(ctx context.Context, distance int, duration
 	}
 	return result.FindDuplicateScenes, nil
 }
+
+// SceneInput is a scene to create. Every field is optional and omitted when
+// empty; FileIDs attaches existing files, the first becoming the primary one
+// (taken from another scene if needed, but not if primary there).
+type SceneInput struct {
+	Title          string
+	Code           string
+	Details        string
+	Director       string
+	URLs           []string
+	Date           string
+	ProductionDate string
+	Rating100      *int
+	Organized      *bool
+	StudioID       string
+	GalleryIDs     []string
+	PerformerIDs   []string
+	Groups         []SceneGroupInput
+	TagIDs         []string
+	// CoverImage is a data URI; write-only.
+	CoverImage   string
+	StashIDs     []StashID
+	FileIDs      []string
+	CustomFields map[string]any
+}
+
+func (s SceneInput) fields() map[string]any {
+	in := map[string]any{}
+	putStrings(in, map[string]string{"title": s.Title, "code": s.Code, "details": s.Details, "director": s.Director,
+		"date": s.Date, "production_date": s.ProductionDate, "studio_id": s.StudioID, "cover_image": s.CoverImage})
+	putLists(in, map[string][]string{"urls": s.URLs, "gallery_ids": s.GalleryIDs, "performer_ids": s.PerformerIDs,
+		"tag_ids": s.TagIDs, "file_ids": s.FileIDs})
+	putBools(in, map[string]*bool{"organized": s.Organized})
+	if s.Rating100 != nil {
+		in["rating100"] = *s.Rating100
+	}
+	if len(s.Groups) > 0 {
+		in["groups"] = s.Groups
+	}
+	if len(s.StashIDs) > 0 {
+		in["stash_ids"] = s.StashIDs
+	}
+	if len(s.CustomFields) > 0 {
+		in["custom_fields"] = s.CustomFields
+	}
+	return in
+}
+
+// CreateScene creates a scene and returns its id.
+func (c *Client) CreateScene(ctx context.Context, in SceneInput) (string, error) {
+	return mutateID(ctx, c, "sceneCreate", "SceneCreateInput", in.fields())
+}
+
+// UpdateScenes applies several updates in one request.
+func (c *Client) UpdateScenes(ctx context.Context, updates ...SceneUpdate) error {
+	if len(updates) == 0 {
+		return nil
+	}
+	inputs := make([]map[string]any, len(updates))
+	for i, u := range updates {
+		if u.ID == "" {
+			return fmt.Errorf("stash: updating scenes: update %d has no id", i)
+		}
+		in, err := u.fields()
+		if err != nil {
+			return fmt.Errorf("stash: updating scenes: %w", err)
+		}
+		inputs[i] = in
+	}
+	return mutate(ctx, c, fmt.Sprintf("updating %d scenes", len(updates)),
+		`mutation($input: [SceneUpdateInput!]!) { scenesUpdate(input: $input) { id } }`, map[string]any{"input": inputs})
+}
+
+// GenerateSceneScreenshot regenerates a scene's cover from the frame at the
+// given second, or Stash's default frame when at is nil, and returns the job id.
+func (c *Client) GenerateSceneScreenshot(ctx context.Context, id string, at *float64) (jobID string, err error) {
+	vars := map[string]any{"id": id}
+	if at != nil {
+		vars["at"] = *at
+	}
+	return result[string](ctx, c, "generating a screenshot of scene "+id,
+		`mutation($id: ID!, $at: Float) { sceneGenerateScreenshot(id: $id, at: $at) }`, vars, "sceneGenerateScreenshot")
+}
+
+// SceneWall returns up to 80 random scenes whose details contain q.
+func (c *Client) SceneWall(ctx context.Context, q string) ([]Scene, error) {
+	return result[[]Scene](ctx, c, "reading the scene wall",
+		`query($q: String) { sceneWall(q: $q) {`+SceneFields+`} }`, map[string]any{"q": q}, "sceneWall")
+}
