@@ -2,9 +2,12 @@ package stash
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -43,5 +46,35 @@ func TestGraphQLErrorsOnA503AreRetryable(t *testing.T) {
 	})
 	if err := c.Ping(context.Background()); !IsRetryable(err) {
 		t.Fatalf("IsRetryable(%v) = false", err)
+	}
+}
+
+// #2: with no Sources, MetadataIdentify sends the server's defaults.
+func TestMetadataIdentifyUsesTheServerDefaults(t *testing.T) {
+	capt := &capture{}
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		h := capt.handler(`{"data":{"configuration":{"defaults":{"identify":{"sources":[{"source":{"stash_box_endpoint":null,"scraper_id":"builtin_autotag"},"options":null}],"options":{"setOrganized":true,"fieldOptions":[],"performerGenders":null,"setCoverImage":false,"skipMultipleMatches":true,"skipMultipleMatchTag":null,"skipSingleNamePerformers":false,"skipSingleNamePerformerTag":null}}}}}}`)
+		if calls == 2 {
+			h = capt.handler(`{"data":{"metadataIdentify":"9"}}`)
+		}
+		h(w, r)
+	}))
+	defer srv.Close()
+	job, err := NewClient(srv.URL).MetadataIdentify(context.Background(), IdentifyOptions{SceneIDs: []string{"1"}})
+	if err != nil || job != "9" {
+		t.Fatalf("job = %q, %v", job, err)
+	}
+	b, _ := json.Marshal(capt.reqs[1].Variables["input"])
+	if !strings.Contains(string(b), `"scraper_id":"builtin_autotag"`) || !strings.Contains(string(b), `"setOrganized":true`) || !strings.Contains(string(b), `"sceneIDs":["1"]`) {
+		t.Errorf("input = %s", b)
+	}
+}
+
+func TestMetadataIdentifyWithoutSourcesOrDefaultsIsAnError(t *testing.T) {
+	_, c := server(t, reply(`{"data":{"configuration":{"defaults":{"identify":{"sources":[],"options":null}}}}}`))
+	if _, err := c.MetadataIdentify(context.Background(), IdentifyOptions{}); err == nil || !strings.Contains(err.Error(), "no default identify sources") {
+		t.Fatalf("err = %v", err)
 	}
 }

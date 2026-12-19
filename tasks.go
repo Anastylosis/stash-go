@@ -180,7 +180,7 @@ func (c *Client) MetadataGenerate(ctx context.Context, opts GenerateOptions) (jo
 // IdentifyOptions configures [Client.MetadataIdentify].
 type IdentifyOptions struct {
 	// Sources are stash-box endpoints or scraper ids, tried in order; empty uses
-	// the server's defaults.
+	// the server's default identify sources and options (an error if it has none).
 	Sources []string
 	// SceneIDs and Paths restrict the job; both empty means everything.
 	SceneIDs []string
@@ -200,9 +200,16 @@ func (c *Client) MetadataIdentify(ctx context.Context, opts IdentifyOptions) (jo
 		}
 		sources = append(sources, map[string]any{"source": source})
 	}
-	input := map[string]any{}
-	if len(sources) > 0 {
-		input["sources"] = sources
+	input := map[string]any{"sources": sources}
+	if len(sources) == 0 {
+		defaults, err := c.identifyDefaults(ctx)
+		if err != nil {
+			return "", err
+		}
+		input["sources"] = defaults["sources"]
+		if o, ok := defaults["options"]; ok && o != nil {
+			input["options"] = o
+		}
 	}
 	if len(opts.SceneIDs) > 0 {
 		input["sceneIDs"] = opts.SceneIDs
@@ -341,4 +348,24 @@ func (c *Client) startJob(ctx context.Context, mutation, inputType string, input
 		return "", fmt.Errorf("stash: decoding %s job id: %w", mutation, err)
 	}
 	return result[mutation], nil
+}
+
+const identifyOptionFields = `fieldOptions { field strategy createMissing } performerGenders setCoverImage
+	setOrganized skipMultipleMatches skipMultipleMatchTag skipSingleNamePerformers skipSingleNamePerformerTag`
+
+// identifyDefaults reads the server's default identify sources and options,
+// in the shape IdentifyMetadataInput takes.
+func (c *Client) identifyDefaults(ctx context.Context) (map[string]any, error) {
+	r, err := result[map[string]map[string]map[string]any](ctx, c, "reading the default identify sources",
+		`{ configuration { defaults { identify {
+			sources { source { stash_box_endpoint scraper_id } options { `+identifyOptionFields+` } }
+			options { `+identifyOptionFields+` } } } } }`, nil, "configuration")
+	if err != nil {
+		return nil, err
+	}
+	identify := r["defaults"]["identify"]
+	if s, _ := identify["sources"].([]any); len(s) == 0 {
+		return nil, fmt.Errorf("stash: identifying: no sources given and the server has no default identify sources")
+	}
+	return identify, nil
 }

@@ -746,7 +746,9 @@ being worse than it looks:
   finds. Whether it overwrites existing fields is decided by rules configured
   on the server, which this call cannot see. `Sources` are tried in order; a
   stash-box endpoint and an installed scraper's id are both accepted, and
-  empty uses the server's configured defaults.
+  empty uses the server's default identify sources with their options (set
+  them with `ConfigureDefaults`); with no defaults configured that is an
+  error rather than a request Stash would refuse.
 - **`MetadataClean`** removes the records of files that are no longer on disk.
   An unmounted drive presents as a library whose files were all deleted. Use
   `DryRun` first.

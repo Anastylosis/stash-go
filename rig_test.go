@@ -949,3 +949,18 @@ func TestRigRejectedQuery(t *testing.T) {
 		t.Fatalf("err = %#v", err)
 	}
 }
+
+func TestRigIdentifyWithServerDefaults(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	if err := c.ConfigureDefaults(ctx, map[string]any{"identify": map[string]any{
+		"sources": []any{map[string]any{"source": map[string]any{"scraper_id": "builtin_autotag"}}}}}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.ConfigureDefaults(ctx, map[string]any{"identify": map[string]any{"sources": []any{}}}) })
+	scene := sceneByPath(t, c, "/media/captioned.mp4")
+	job, err := c.MetadataIdentify(ctx, IdentifyOptions{SceneIDs: []string{scene.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitJob(t, c, job)
+}
