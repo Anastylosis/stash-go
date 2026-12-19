@@ -722,7 +722,10 @@ err = c.AddTagParents(ctx, []string{parentID}, tagIDs...)   // one parent on man
 (`AddPerformerTags`, `RemovePerformerTags`, and so on.) Removing something an
 entity does not have is not an error, and an empty list on either side sends
 nothing. A studio or tag named as its own parent is refused before the request
-is sent.
+is sent; a longer cycle is Stash's to refuse, and fails the request. Aliases
+and URLs are matched as whole strings, as Stash stores them. `AddTagAliases`
+fails the whole request if another tag already uses one of the aliases as its
+name or alias.
 
 Deliberately left out: the bulk input's replace mode (`SET`), which is what the
 `*Update` calls already do and is how a list gets wiped by mistake; the scalar
@@ -1227,6 +1230,15 @@ The rest are background jobs, returning an id for `FindJob`:
 
 `MigrateBlobs` takes `deleteOld`. Leaving it false writes the data to its new
 home without removing it from the old one, which is the undoable way round.
+
+`MigrateHashNaming` only has work on a library older than oshash naming, is
+not reversible, and while it runs the files it has not reached are the ones
+the UI cannot find. `MigrateSceneScreenshots` is the one-off after upgrading
+past the release where covers stopped being files; `OverwriteExisting`
+replaces covers scenes already have, `DeleteFiles` removes each screenshot
+once read in. `DownloadFFMpeg` is the server downloading for its own
+platform: needed by a Stash with no ffmpeg on its PATH, and otherwise gives it
+a copy of its own to prefer.
 
 `AnonymiseDatabase` writes a copy with every name, path, URL and free-text
 field stripped — the thing a bug report attaches. It keeps the shape of a

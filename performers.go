@@ -6,11 +6,8 @@ import (
 	"fmt"
 )
 
-// PerformerInput is a performer to create, with everything Stash will accept
-// about one.
-//
-// Every field but Name is optional and omitted when empty, so a caller that
-// knows only a name sends the same request [Client.CreatePerformer] does.
+// PerformerInput is a performer to create. Every field but Name is optional and
+// omitted when empty.
 type PerformerInput struct {
 	Name           string
 	Disambiguation string
@@ -40,14 +37,8 @@ type PerformerInput struct {
 	Rating100     *int
 	IgnoreAutoTag *bool
 	CustomFields  map[string]any
-	// Image is either a URL or a data: URI. Given a URL, Stash fetches it
-	// itself — which means the fetch happens from the server, and a URL only
-	// this machine can reach will not work.
-	Image string
-	// StashIDs ties the performer to its entry in a stash-box. Worth setting
-	// whenever it is known: it is the only stable identity a performer has,
-	// and it is what stops the same person being created twice under two
-	// spellings.
+	// Image is a URL (fetched by the server) or a data: URI; write-only.
+	Image    string
 	StashIDs []StashID
 }
 
@@ -100,8 +91,7 @@ func (p PerformerInput) fields() map[string]any {
 	return in
 }
 
-// CreatePerformerFrom creates a performer with full details and returns its
-// ID. [Client.CreatePerformer] is the same call for a name alone.
+// CreatePerformerFrom creates a performer and returns its ID.
 func (c *Client) CreatePerformerFrom(ctx context.Context, in PerformerInput) (string, error) {
 	if in.Name == "" {
 		return "", fmt.Errorf("stash: creating performer: no name")
@@ -124,20 +114,8 @@ func (c *Client) CreatePerformerFrom(ctx context.Context, in PerformerInput) (st
 	return result.PerformerCreate.ID, nil
 }
 
-// FindPerformerIDByStashID returns the ID of the performer carrying this
-// stash-box id.
-//
-// This is the identity check worth making before creating anything.
-// [Client.FindPerformerIDByName] matches on a name, and a name is neither unique nor
-// stable — two performers share one, one performer changes theirs, and a
-// scraper writes it with different punctuation. A stash-box id is the same
-// string forever.
-//
-// Only a performer holding exactly this id is returned, byte for byte. Stash
-// compares the id with SQL LIKE, so "_" and "%" are wildcards on the server
-// and case is ignored; the ids that come back are compared here, and every page
-// is read so that wildcard matches cannot crowd the real one out. An empty
-// endpoint matches the id under any endpoint, as it does on the server.
+// FindPerformerIDByStashID returns the performer carrying exactly this stash
+// id; an empty endpoint matches any.
 func (c *Client) FindPerformerIDByStashID(ctx context.Context, endpoint, stashID string) (id string, found bool, err error) {
 	if stashID == "" {
 		return "", false, fmt.Errorf("stash: finding performer: no stash id")
@@ -185,9 +163,7 @@ func (c *Client) FindPerformerIDByStashID(ctx context.Context, endpoint, stashID
 	}
 }
 
-// PerformerFields is the selection the performer queries use. Exported for
-// the same reason [SceneFields] is: a caller writing its own query through
-// [Client.Execute] can drop it in and decode the result into [Performer].
+// PerformerFields is the selection the performer queries use.
 const PerformerFields = `
 	id name disambiguation gender birthdate death_date country ethnicity
 	eye_color hair_color height_cm weight measurements fake_tits
@@ -198,9 +174,7 @@ const PerformerFields = `
 	tags { id name }
 	stash_ids { endpoint stash_id }`
 
-// FindPerformer returns one performer with everything Stash stores about
-// them. found is false when there is no such performer, which is not an
-// error.
+// FindPerformer returns one performer by id.
 func (c *Client) FindPerformer(ctx context.Context, id string) (performer *Performer, found bool, err error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `query($id: ID!) { findPerformer(id: $id) {` + PerformerFields + `} }`,
@@ -223,25 +197,16 @@ func (c *Client) FindPerformer(ctx context.Context, id string) (performer *Perfo
 
 // PerformerFilter selects performers. An unset field does not filter.
 type PerformerFilter struct {
-	// NameContains matches anywhere in the name, case-insensitively.
 	NameContains string
-	// AliasContains matches anywhere in any alias, case-insensitively. Set
-	// with NameContains, both must match; search twice for either.
+	// AliasContains and NameContains must both match when both are set.
 	AliasContains string
-	// Gender is Stash's own vocabulary — "FEMALE", "MALE",
-	// "TRANSGENDER_FEMALE" and the rest.
-	Gender string
-	// Favorite selects favourites (true) or everything else (false).
-	Favorite *bool
-	// HasStashID selects performers that do (true) or do not (false) carry
-	// stash-box metadata.
+	// Gender is Stash's own vocabulary: "FEMALE", "MALE", "TRANSGENDER_FEMALE" …
+	Gender     string
+	Favorite   *bool
 	HasStashID *bool
-	// HasScenes selects performers with at least one scene (true) or none
-	// (false). Performers with none are usually leftovers.
-	HasScenes *bool
+	HasScenes  *bool
 
-	// Criteria is merged into the criteria last, overriding a typed field on
-	// the same key: any criterion of Stash's PerformerFilterType, in its own notation.
+	// Criteria is merged last: any PerformerFilterType criterion.
 	Criteria map[string]any
 }
 
@@ -267,8 +232,6 @@ func (f PerformerFilter) criteria() map[string]any {
 		out["stash_id_endpoint"] = map[string]any{"modifier": modifier}
 	}
 	if f.HasScenes != nil {
-		// GREATER_THAN 0 rather than NOT_NULL: the count is always present,
-		// and zero is the thing being asked about.
 		modifier := "EQUALS"
 		if *f.HasScenes {
 			modifier = "GREATER_THAN"
@@ -279,8 +242,7 @@ func (f PerformerFilter) criteria() map[string]any {
 	return out
 }
 
-// FindPerformers returns one page of performers plus the total count. Pages
-// are 1-based and sorted by name, so paging is stable.
+// FindPerformers returns one page of performers, sorted by name, and the total.
 func (c *Client) FindPerformers(ctx context.Context, filter PerformerFilter, page, perPage int) ([]Performer, int, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query: `query($filter: FindFilterType, $performer_filter: PerformerFilterType) {
@@ -308,14 +270,8 @@ func (c *Client) FindPerformers(ctx context.Context, filter PerformerFilter, pag
 	return result.FindPerformers.Performers, result.FindPerformers.Count, nil
 }
 
-// AllPerformers returns every performer in one request, with the selection
-// [Client.FindPerformers] uses.
-//
-// This is Stash's allPerformers, which is not paged: on a library with
-// thousands of performers the whole list arrives in one response, which can
-// exceed [WithMaxResponseBytes] and is slow to decode. [Client.FindPerformers]
-// is the paged form, sorted by name and filterable, and is the better choice
-// for anything but a small library.
+// AllPerformers returns every performer in one unpaged response;
+// [Client.FindAllPerformers] pages.
 func (c *Client) AllPerformers(ctx context.Context) ([]Performer, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query: `{ allPerformers {` + PerformerFields + `} }`,
@@ -332,12 +288,8 @@ func (c *Client) AllPerformers(ctx context.Context) ([]Performer, error) {
 	return result.AllPerformers, nil
 }
 
-// PerformerUpdate is the payload for [Client.UpdatePerformer].
-//
-// Only the fields you set are sent, so an unset one leaves the stored value
-// alone — the same shape as [SceneUpdate], and with the same limitation: it
-// cannot clear a field, because empty and absent look identical on the wire.
-// [Client.ClearPerformerFields] is the way to empty one.
+// PerformerUpdate changes a performer: a nil field is left alone, a set one is
+// written, and a non-nil empty list empties that list.
 type PerformerUpdate struct {
 	ID string
 
@@ -366,15 +318,13 @@ type PerformerUpdate struct {
 	Rating100      *int
 	CustomFields   *CustomFieldsUpdate
 
-	// Aliases, URLs, TagIDs and StashIDs replace what is stored rather than
-	// adding to it. Read the performer first and send the union if adding is
-	// what you meant.
+	// Lists replace what is stored.
 	Aliases  []string
 	URLs     []string
 	TagIDs   []string
 	StashIDs []StashID
 
-	// Image is a URL or a data: URI. Given a URL, the server fetches it.
+	// Image is a URL or a data: URI; write-only.
 	Image *string
 }
 
@@ -442,16 +392,12 @@ func (c *Client) UpdatePerformer(ctx context.Context, update PerformerUpdate) er
 	return nil
 }
 
-// ClearPerformerFields empties the named PerformerUpdateInput fields
-// ("birthdate", "height_cm", "alias_list" …), which [PerformerUpdate] cannot.
+// ClearPerformerFields empties the named PerformerUpdateInput fields.
 func (c *Client) ClearPerformerFields(ctx context.Context, id string, fields ...string) error {
 	return c.clearFields(ctx, "performerUpdate", "PerformerUpdateInput", id, fields, performerLists)
 }
 
-// DeletePerformer removes a performer.
-//
-// The performer's scenes are not touched; they simply lose the credit. There
-// is no undo, and no confirmation — Stash deletes on being asked.
+// DeletePerformer removes a performer; its scenes lose the credit.
 func (c *Client) DeletePerformer(ctx context.Context, id string) error {
 	if id == "" {
 		return fmt.Errorf("stash: deleting performer: no id")
@@ -466,12 +412,8 @@ func (c *Client) DeletePerformer(ctx context.Context, id string) error {
 	return nil
 }
 
-// DeletePerformers removes several performers in one request.
-//
-// All or nothing: Stash checks every id first, and one that does not exist
-// fails the whole call with nothing deleted. That matters after a merge,
-// which has already removed its sources — passing them again deletes none of
-// the rest.
+// DeletePerformers removes several performers; one missing id fails the whole
+// call.
 func (c *Client) DeletePerformers(ctx context.Context, ids ...string) error {
 	if len(ids) == 0 {
 		return nil
@@ -491,14 +433,8 @@ func (c *Client) DeletePerformers(ctx context.Context, ids ...string) error {
 	return nil
 }
 
-// MergePerformers folds the source performers into the destination and
-// deletes them, moving their scenes across.
-//
-// values, when set, is applied to the destination as part of the merge — the
-// place to keep a source's better name or birthdate, since the destination's
-// own fields otherwise win and the sources are gone afterwards.
-//
-// This is not reversible.
+// MergePerformers folds the sources into the destination, moving their scenes,
+// and deletes them; values is applied to the destination. Not reversible.
 func (c *Client) MergePerformers(ctx context.Context, destinationID string, sourceIDs []string, values *PerformerUpdate) error {
 	if destinationID == "" {
 		return fmt.Errorf("stash: merging performers: no destination")
