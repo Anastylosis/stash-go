@@ -18,11 +18,6 @@ type Plugin struct {
 }
 
 // Plugins returns every plugin the server has loaded, enabled or not.
-//
-// This is not the same list as [Client.InstalledPackages]: a plugin installed
-// from a source appears in both, one dropped into the plugins directory by
-// hand appears only here, and one whose files are present but unparseable
-// appears in neither.
 func (c *Client) Plugins(ctx context.Context) ([]Plugin, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query: `{ plugins { id name description url version enabled } }`,
@@ -39,8 +34,7 @@ func (c *Client) Plugins(ctx context.Context) ([]Plugin, error) {
 	return result.Plugins, nil
 }
 
-// SetPluginsEnabled enables and disables plugins by id. Plugins not named are
-// left as they are.
+// SetPluginsEnabled enables and disables plugins by id.
 func (c *Client) SetPluginsEnabled(ctx context.Context, enabled map[string]bool) error {
 	if len(enabled) == 0 {
 		return nil
@@ -55,9 +49,7 @@ func (c *Client) SetPluginsEnabled(ctx context.Context, enabled map[string]bool)
 	return nil
 }
 
-// ReloadPlugins makes the server re-read its plugin directory. Needed after
-// files change on disk; an install through the package manager does it
-// itself.
+// ReloadPlugins makes the server re-read its plugin directory.
 func (c *Client) ReloadPlugins(ctx context.Context) error {
 	if _, err := c.do(ctx, graphqlRequest{Query: `mutation { reloadPlugins }`}); err != nil {
 		return fmt.Errorf("stash: reloading plugins: %w", err)
@@ -65,12 +57,8 @@ func (c *Client) ReloadPlugins(ctx context.Context) error {
 	return nil
 }
 
-// RunPluginOperation calls a plugin's raw entry point directly, outside the
-// task-list UI, and returns whatever it answered.
-//
-// The return type is Stash's own `Any`: a plugin can send back an object, a
-// string, a number or nothing at all, so this hands back the undecoded JSON
-// for the caller to unmarshal into whatever shape that plugin promises.
+// RunPluginOperation calls a plugin's raw entry point and returns its answer
+// undecoded.
 func (c *Client) RunPluginOperation(ctx context.Context, pluginID string, args map[string]any) (json.RawMessage, error) {
 	if pluginID == "" {
 		return nil, fmt.Errorf("stash: running plugin operation: no plugin id given")
@@ -91,13 +79,7 @@ func (c *Client) RunPluginOperation(ctx context.Context, pluginID string, args m
 	return result.RunPluginOperation, nil
 }
 
-// InterfaceConfig returns the named fields of the server's interface
-// configuration.
-//
-// The caller names the fields because the section is large and changes
-// between releases, and one field the schema lacks fails the whole query. A
-// caller asking for what it is about to write cannot be broken by a field it
-// does not use.
+// InterfaceConfig returns the named fields of the interface configuration.
 func (c *Client) InterfaceConfig(ctx context.Context, fields ...string) (map[string]any, error) {
 	if len(fields) == 0 {
 		return nil, fmt.Errorf("stash: reading interface configuration: no fields requested")
@@ -124,18 +106,8 @@ func (c *Client) InterfaceConfig(ctx context.Context, fields ...string) (map[str
 	return result.Configuration.Interface, nil
 }
 
-// ConfigureInterface writes the given interface settings and leaves the rest
-// alone, the same way [Client.UpdateScene] does — Stash applies only the keys
-// present in the input.
-//
-// Keys are the ConfigInterfaceInput field names ("javascript",
-// "javascriptEnabled", "css", "cssEnabled", …). They are not modelled here
-// for the reason [Client.Configuration] gives: the section gains and loses
-// fields between releases, and a struct naming them all would fail the whole
-// mutation the first time one went away.
-//
-// Custom JavaScript in particular runs in every browser that opens this
-// Stash. Read it before writing it, and preserve what is there.
+// ConfigureInterface writes the given ConfigInterfaceInput keys and leaves the
+// rest alone.
 func (c *Client) ConfigureInterface(ctx context.Context, settings map[string]any) error {
 	if len(settings) == 0 {
 		return nil
@@ -150,8 +122,7 @@ func (c *Client) ConfigureInterface(ctx context.Context, settings map[string]any
 	return nil
 }
 
-// isFieldName reports whether s is a plain GraphQL field name, which is what
-// keeps [Client.InterfaceConfig] from splicing anything else into a query.
+// isFieldName reports whether s is a plain GraphQL field name.
 func isFieldName(s string) bool {
 	if s == "" {
 		return false

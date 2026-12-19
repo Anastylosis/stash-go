@@ -7,26 +7,15 @@ import (
 	"strings"
 )
 
-// Tags, performers and studios all follow the same three-step shape:
-// find by exact name, create, or ensure (find-then-create). Ensure is what
-// callers pushing scraped metadata almost always want.
+// Tags, performers and studios: find by exact name, create, or ensure.
 
-// FindTagIDByName returns the ID of the tag with this exact name. Stash's own name
-// filter treats "_" and "%" as wildcards, so the returned name is checked
-// here; case is ignored, as Stash does when it enforces unique names.
+// FindTagIDByName returns the ID of the tag with this exact name, case ignored.
 func (c *Client) FindTagIDByName(ctx context.Context, name string) (id string, found bool, err error) {
 	return c.findNamed(ctx, "findTags", "tag_filter", "tags", name)
 }
 
-// FindTagIDByAlias returns the ID of a tag carrying this alias. Stash treats
-// aliases as first-class, so a tag can be present under a name the caller does
-// not know — checking aliases before creating avoids duplicates.
-//
-// Only a tag with exactly this alias is returned. Stash compares an alias with
-// SQL LIKE, so "_" and "%" in the value are wildcards on the server and case
-// is ignored; the aliases that come back are compared here, folding case as
-// [Client.FindTagIDByName] does, with an exact-case match winning. Every page is read
-// so that wildcard matches cannot crowd the real one out.
+// FindTagIDByAlias returns the ID of a tag carrying exactly this alias, case
+// ignored, an exact-case match winning.
 func (c *Client) FindTagIDByAlias(ctx context.Context, alias string) (id string, found bool, err error) {
 	const q = `query($v: String!, $f: FindFilterType) {
   findTags(tag_filter: { aliases: { value: $v, modifier: EQUALS } }, filter: $f) { tags { id aliases } }
@@ -72,8 +61,8 @@ func (c *Client) CreateTag(ctx context.Context, name string) (string, error) {
 	return c.create(ctx, "tagCreate", "TagCreateInput", name)
 }
 
-// EnsureTag returns the ID of a tag with this name, creating it if neither the
-// name nor an alias matches.
+// EnsureTag returns the ID of a tag with this name or alias, creating it if
+// none matches.
 func (c *Client) EnsureTag(ctx context.Context, name string) (string, error) {
 	if id, found, err := c.FindTagIDByName(ctx, name); err != nil || found {
 		return id, err
@@ -84,8 +73,7 @@ func (c *Client) EnsureTag(ctx context.Context, name string) (string, error) {
 	return c.CreateTag(ctx, name)
 }
 
-// FindPerformerIDByName returns the ID of the performer with this exact name, checked
-// as for [Client.FindTagIDByName]. Where several share it, an exact-case match wins.
+// FindPerformerIDByName returns the ID of the performer with this exact name.
 func (c *Client) FindPerformerIDByName(ctx context.Context, name string) (id string, found bool, err error) {
 	return c.findNamed(ctx, "findPerformers", "performer_filter", "performers", name)
 }
@@ -104,8 +92,7 @@ func (c *Client) EnsurePerformer(ctx context.Context, name string) (string, erro
 	return c.CreatePerformer(ctx, name)
 }
 
-// FindStudioIDByName returns the ID of the studio with this exact name, checked as for
-// [Client.FindTagIDByName].
+// FindStudioIDByName returns the ID of the studio with this exact name.
 func (c *Client) FindStudioIDByName(ctx context.Context, name string) (id string, found bool, err error) {
 	return c.findNamed(ctx, "findStudios", "studio_filter", "studios", name)
 }
@@ -124,20 +111,11 @@ func (c *Client) EnsureStudio(ctx context.Context, name string) (string, error) 
 	return c.CreateStudio(ctx, name)
 }
 
-// namedPageSize is how many candidates findNamed reads per request.
 const namedPageSize = 100
 
-// findNamed looks a name up and returns only an entity whose own name is the
-// one asked for.
-//
-// Stash implements EQUALS on a string as SQL LIKE, so "_" and "%" in the value
-// are wildcards and the comparison ignores case: "fss_import" also returns
-// "fssXimport". The filter therefore only narrows the candidates, and the
-// names that come back are compared here. The comparison folds case because
-// Stash refuses a second tag or studio whose name differs only in case, so
-// "joi" must find "JOI" rather than try to create it. A candidate that
-// matches exactly wins over one that differs in case, and every page is read
-// so that wildcard matches cannot crowd the real one out.
+// findNamed returns the entity whose own name is the one asked for: Stash's
+// EQUALS is SQL LIKE, so candidates are compared here. See
+// docs/usage.md#tags-performers-and-studios.
 func (c *Client) findNamed(ctx context.Context, query, filterArg, listField, name string) (string, bool, error) {
 	q := fmt.Sprintf(
 		`query($v: String!, $f: FindFilterType) { %s(%s: { name: { value: $v, modifier: EQUALS } }, filter: $f) { %s { id name } } }`,
@@ -205,8 +183,7 @@ func decodeNamed(data json.RawMessage, query, listField string) ([]namedItem, er
 	return outer[query][listField], nil
 }
 
-// wrapMissing attaches the name to a not-found sentinel, so the error says
-// which lookup failed rather than only that one did.
+// wrapMissing attaches the name to a not-found sentinel.
 func wrapMissing(sentinel error, name string) error {
 	return fmt.Errorf("%w: %q", sentinel, name)
 }

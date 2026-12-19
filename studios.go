@@ -6,11 +6,7 @@ import (
 	"fmt"
 )
 
-// Studio a scene belongs to, and as the studio queries return one.
-//
-// A studio reached through a scene carries only ID and Name, for the reason
-// [Performer] does: the shared scene selection asks for no more, because a
-// page of scenes should not drag a full record along for each one.
+// Studio is a studio; one reached through a scene carries only ID and Name.
 type Studio struct {
 	ID         string   `json:"id"`
 	Name       string   `json:"name"`
@@ -21,19 +17,15 @@ type Studio struct {
 	Favorite   bool     `json:"favorite"`
 	ImagePath  string   `json:"image_path"`
 	SceneCount int      `json:"scene_count"`
-	// OCounter (scenes and images) and SceneMarkerCount count this studio alone, not its children.
+	// OCounter and SceneMarkerCount count this studio alone, not its children.
 	OCounter         int       `json:"o_counter"`
 	SceneMarkerCount int       `json:"scene_marker_count"`
 	StashIDs         []StashID `json:"stash_ids"`
 	ParentStudio     *Studio   `json:"parent_studio"`
 }
 
-// StudioFields is the selection the studio queries use. Exported for the same
-// reason [SceneFields] is.
-//
-// child_studios is deliberately absent: a studio with many children would
-// carry them all on every query, and a caller that wants the tree can ask for
-// it. parent_studio is one level deep for the same reason.
+// StudioFields is the selection the studio queries use; parent_studio is one
+// level deep and child_studios is left out.
 const StudioFields = `
 	id name urls details aliases rating100 favorite image_path scene_count
 	o_counter scene_marker_count ignore_auto_tag organized created_at updated_at
@@ -48,7 +40,6 @@ type StudioInput struct {
 	Name     string
 	Details  string
 	ParentID string
-	// ChildIDs makes these studios its children, taking them from any parent.
 	ChildIDs []string
 	Aliases  []string
 	URLs     []string
@@ -81,8 +72,7 @@ func (s StudioInput) fields() map[string]any {
 }
 
 // StudioUpdate changes a studio: a nil field is left alone, a set one is
-// written, and a non-nil empty list empties that list. [Client.ClearStudioFields]
-// empties the others.
+// written, and a non-nil empty list empties that list.
 type StudioUpdate struct {
 	ID string
 
@@ -96,8 +86,7 @@ type StudioUpdate struct {
 	Organized     *bool
 	CustomFields  *CustomFieldsUpdate
 
-	// Lists replace what is stored. ChildIDs: a current child left out loses
-	// its parent.
+	// Lists replace what is stored; a child left out of ChildIDs loses its parent.
 	ChildIDs []string
 	Aliases  []string
 	URLs     []string
@@ -122,7 +111,7 @@ func (s StudioUpdate) fields() map[string]any {
 	return in
 }
 
-// FindStudio returns one studio with everything Stash stores about it.
+// FindStudio returns one studio by id.
 func (c *Client) FindStudio(ctx context.Context, id string) (studio *Studio, found bool, err error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `query($id: ID!) { findStudio(id: $id) {` + StudioFields + `} }`,
@@ -145,14 +134,11 @@ func (c *Client) FindStudio(ctx context.Context, id string) (studio *Studio, fou
 
 // StudioFilter narrows [Client.FindStudios]. The zero value matches every studio.
 type StudioFilter struct {
-	// NameContains matches anywhere in the name, case-insensitively.
 	NameContains string
-	// AliasContains matches anywhere in any alias, case-insensitively. Set
-	// with NameContains, both must match; search twice for either.
+	// AliasContains and NameContains must both match when both are set.
 	AliasContains string
 
-	// Criteria is merged into the criteria last, overriding a typed field on
-	// the same key: any criterion of Stash's StudioFilterType, in its own notation.
+	// Criteria is merged last: any StudioFilterType criterion.
 	Criteria map[string]any
 }
 
@@ -168,10 +154,8 @@ func (f StudioFilter) criteria() map[string]any {
 	return out
 }
 
-// FindStudios returns one page of studios matching the filter plus the total
-// count. Pages are 1-based and sorted by name, so paging is stable. Matching
-// is by substring: check the name or alias of each result before treating it
-// as the one meant.
+// FindStudios returns one page of studios, sorted by name, and the total.
+// Matching is by substring.
 func (c *Client) FindStudios(ctx context.Context, filter StudioFilter, page, perPage int) ([]Studio, int, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query: `query($filter: FindFilterType, $studio_filter: StudioFilterType) {
@@ -199,8 +183,7 @@ func (c *Client) FindStudios(ctx context.Context, filter StudioFilter, page, per
 	return result.FindStudios.Studios, result.FindStudios.Count, nil
 }
 
-// CreateStudioFrom creates a studio with full details and returns its ID.
-// [Client.CreateStudio] is the same call for a name alone.
+// CreateStudioFrom creates a studio and returns its ID.
 func (c *Client) CreateStudioFrom(ctx context.Context, in StudioInput) (string, error) {
 	if in.Name == "" {
 		return "", fmt.Errorf("stash: creating studio: no name")
@@ -239,8 +222,7 @@ func (c *Client) ClearStudioFields(ctx context.Context, id string, fields ...str
 	return c.clearFields(ctx, "studioUpdate", "StudioUpdateInput", id, fields, studioLists)
 }
 
-// DeleteStudio removes a studio. Its scenes are not touched; they lose the
-// studio.
+// DeleteStudio removes a studio; its scenes lose it.
 func (c *Client) DeleteStudio(ctx context.Context, id string) error {
 	if id == "" {
 		return fmt.Errorf("stash: deleting studio: no id")
@@ -255,8 +237,7 @@ func (c *Client) DeleteStudio(ctx context.Context, id string) error {
 	return nil
 }
 
-// DeleteStudios removes several studios in one request. All or nothing: one
-// id that does not exist fails the call with nothing deleted.
+// DeleteStudios removes several studios; one missing id fails the whole call.
 func (c *Client) DeleteStudios(ctx context.Context, ids ...string) error {
 	if len(ids) == 0 {
 		return nil

@@ -9,7 +9,6 @@ import (
 // FilterMode is which list a saved filter belongs to.
 type FilterMode string
 
-// FilterMode values, one per list a saved filter can belong to.
 const (
 	FilterScenes       FilterMode = "SCENES"
 	FilterPerformers   FilterMode = "PERFORMERS"
@@ -21,38 +20,31 @@ const (
 	FilterImages       FilterMode = "IMAGES"
 )
 
-// FindFilter is the sorting and paging half of a filter — what the UI puts
-// above the list rather than in the sidebar.
+// FindFilter is the sorting and paging half of a filter.
 type FindFilter struct {
-	// Query is the free-text box.
 	Query string `json:"q,omitempty"`
-	// Sort is a field name ("date", "path", "title"), and Direction is
-	// "ASC" or "DESC".
+	// Sort is a field name ("date", "path", "title"); Direction "ASC" or "DESC".
 	Sort      string `json:"sort,omitempty"`
 	Direction string `json:"direction,omitempty"`
 	PerPage   int    `json:"per_page,omitempty"`
 }
 
-// SavedFilter is one of the filters that appear in Stash's sidebar.
+// SavedFilter is one of the filters in Stash's sidebar.
 type SavedFilter struct {
-	ID   string     `json:"id"`
-	Mode FilterMode `json:"mode"`
-	Name string     `json:"name"`
-	// FindFilter is the sort and page size.
+	ID         string      `json:"id"`
+	Mode       FilterMode  `json:"mode"`
+	Name       string      `json:"name"`
 	FindFilter *FindFilter `json:"find_filter"`
-	// ObjectFilter is the criteria, in Stash's own notation. Build one for
-	// scenes with [Client.SceneFilterCriteria] rather than by hand.
+	// ObjectFilter is the criteria in the saved-filter notation; see
+	// [Client.SaveSceneFilter].
 	ObjectFilter map[string]any `json:"object_filter"`
-	// UIOptions is what the UI remembers about how to display the list —
-	// card size, zoom, which columns. Carried so an update does not discard
-	// it.
+	// UIOptions is the UI's display state, carried so an update keeps it.
 	UIOptions map[string]any `json:"ui_options"`
 }
 
 const savedFilterFields = `id mode name find_filter { q sort direction per_page } object_filter ui_options`
 
-// SavedFilters returns the saved filters for one list, in the order Stash
-// holds them.
+// SavedFilters returns the saved filters for one list.
 func (c *Client) SavedFilters(ctx context.Context, mode FilterMode) ([]SavedFilter, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query:     `query($mode: FilterMode) { findSavedFilters(mode: $mode) {` + savedFilterFields + `} }`,
@@ -70,11 +62,8 @@ func (c *Client) SavedFilters(ctx context.Context, mode FilterMode) ([]SavedFilt
 	return result.FindSavedFilters, nil
 }
 
-// FindSavedFilterByName returns the saved filter with this name in this list.
-//
-// Stash does not require names to be unique, so this returns the first match
-// and a caller creating filters should check before creating a second one of
-// the same name — which is what [Client.SaveSceneFilter] does.
+// FindSavedFilterByName returns the first saved filter with this name in this
+// list.
 func (c *Client) FindSavedFilterByName(ctx context.Context, mode FilterMode, name string) (filter *SavedFilter, found bool, err error) {
 	all, err := c.SavedFilters(ctx, mode)
 	if err != nil {
@@ -88,11 +77,7 @@ func (c *Client) FindSavedFilterByName(ctx context.Context, mode FilterMode, nam
 	return nil, false, nil
 }
 
-// FindSavedFilter returns the saved filter with this id, whatever list it
-// belongs to. found is false when there is none, which is not an error.
-//
-// The id is the only identity a saved filter has: names repeat, and a filter
-// renamed in the UI keeps its id. [Client.SaveFilter] returns it.
+// FindSavedFilter returns the saved filter with this id.
 func (c *Client) FindSavedFilter(ctx context.Context, id string) (filter *SavedFilter, found bool, err error) {
 	if id == "" {
 		return nil, false, fmt.Errorf("stash: finding saved filter: no id")
@@ -135,8 +120,7 @@ func (c *Client) SaveFilter(ctx context.Context, filter SavedFilter) (string, er
 	if filter.FindFilter != nil {
 		input["find_filter"] = filter.FindFilter
 	}
-	// Sent even when empty: a saved filter with no criteria is "everything",
-	// which is a filter someone may legitimately want.
+	// Sent even when empty: no criteria means everything.
 	input["object_filter"] = orEmpty(filter.ObjectFilter)
 	if filter.UIOptions != nil {
 		input["ui_options"] = filter.UIOptions
@@ -160,14 +144,8 @@ func (c *Client) SaveFilter(ctx context.Context, filter SavedFilter) (string, er
 	return result.SaveFilter.ID, nil
 }
 
-// SaveSceneFilter saves a scene filter under a name, replacing one of that
-// name if it exists.
-//
-// The criteria come from a [SceneFilter], so a filter that selects scenes in
-// a program and a filter the user clicks in the sidebar are the same thing
-// written once — including the translation into the notation saved filters
-// use, which is not the one queries use. find may be nil, in which case
-// Stash's own defaults apply.
+// SaveSceneFilter saves a scene filter under a name, replacing one of that name.
+// find may be nil.
 func (c *Client) SaveSceneFilter(ctx context.Context, name string, filter SceneFilter, find *FindFilter) (string, error) {
 	criteria, err := c.savedSceneCriteria(ctx, filter)
 	if err != nil {
@@ -175,9 +153,6 @@ func (c *Client) SaveSceneFilter(ctx context.Context, name string, filter SceneF
 	}
 	saved := SavedFilter{Mode: FilterScenes, Name: name, FindFilter: find, ObjectFilter: criteria}
 
-	// Updating in place rather than adding a second filter of the same name:
-	// Stash allows the duplicate, and a program run twice should not leave
-	// two identical entries in someone's sidebar.
 	if existing, found, err := c.FindSavedFilterByName(ctx, FilterScenes, name); err != nil {
 		return "", err
 	} else if found {

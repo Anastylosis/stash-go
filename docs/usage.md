@@ -869,6 +869,20 @@ any copy was. Each field's `FieldPolicy` can be set otherwise; the zero policy
 touches nothing. The update comes back partial, and zero when there is nothing
 to carry over.
 
+| policy | effect |
+|---|---|
+| `Keep` (zero) | never touches the field |
+| `FillEmpty` | keeps the destination's value unless empty, then takes the first source's |
+| `PreferSource` | takes the first source that has a value; an empty source never clears |
+| `Combine` | lists: every element of every scene, destination first, deduplicated; `Rating100`: the highest; `Organized`: true if any; plain strings: as `FillEmpty` |
+
+Lists deduplicate by id, stash ids by endpoint and id. A scene holds one stash
+id per stash-box, so when the scenes disagree for one endpoint the destination
+wins over a source and an earlier source over a later one, and each id dropped
+that way is reported as a `Conflict` for a person to settle. `Union` is pure:
+it reads and writes nothing and leaves its arguments alone. Files, markers and
+play history are not in the policy because Stash's merge already carries them.
+
 `MergeOptions` is what the merge carries besides the files. Both fields
 default to false, matching Stash's own default, which discards the sources'
 watch history. When the scenes really are the same content that is the wrong
@@ -1069,6 +1083,13 @@ parse appears in neither.
 ```go
 err := c.SetPluginsEnabled(ctx, map[string]bool{"example": true})
 ```
+
+`Plugins` lists what the server has loaded, enabled or not. That is not the
+package list: a plugin installed from a source appears in both, one dropped
+into the plugins directory by hand only in `Plugins`, and one whose files do
+not parse in neither. `SetPluginsEnabled` changes only the plugins it names;
+`ReloadPlugins` is for files changed by hand, since an install reloads by
+itself.
 
 `RunPluginOperation` calls a plugin's raw entry point directly, bypassing the
 task-list UI. Stash's return type is `Any`, so this hands back undecoded JSON

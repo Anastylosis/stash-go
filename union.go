@@ -1,34 +1,19 @@
 package stash
 
-// FieldPolicy says how Union combines one scene field.
-//
-// The zero value is Keep, so a field left out of a UnionPolicy is never
-// written.
+// FieldPolicy says how Union combines one scene field. The zero value is Keep.
 type FieldPolicy int
 
 const (
-	// Keep never touches the field.
 	Keep FieldPolicy = iota
 
-	// FillEmpty keeps the destination's value unless it is empty, and then
-	// takes the first source that has one. This is what a merge wants: the
-	// scene being kept is right, the ones being folded away fill its gaps.
 	FillEmpty
 
-	// PreferSource takes the first source that has a value, over whatever the
-	// destination has. An empty source never clears the destination.
 	PreferSource
 
-	// Combine takes everything: list fields get every element from every
-	// scene, the destination's first, deduplicated; Rating100 takes the
-	// highest; Organized is true if any scene is. On a plain string field it
-	// behaves as FillEmpty, there being nothing to combine.
 	Combine
 )
 
-// UnionPolicy is a FieldPolicy per scene field Union knows how to combine.
-// Fields Stash's sceneMerge already handles — files, markers, play history —
-// are not here.
+// UnionPolicy is a FieldPolicy per scene field Union can combine.
 type UnionPolicy struct {
 	Title    FieldPolicy
 	Code     FieldPolicy
@@ -47,9 +32,8 @@ type UnionPolicy struct {
 	Organized FieldPolicy
 }
 
-// DefaultUnionPolicy is the policy a merge wants: lists are unioned, scalars
-// are kept unless the destination has none, the rating is the highest and
-// the scene is organized if any copy was.
+// DefaultUnionPolicy unions lists, fills empty scalars, takes the highest
+// rating and is organized if any copy was.
 func DefaultUnionPolicy() UnionPolicy {
 	return UnionPolicy{
 		Title:      FillEmpty,
@@ -68,29 +52,16 @@ func DefaultUnionPolicy() UnionPolicy {
 	}
 }
 
-// Conflict is a stash ID Union dropped because the scene already had a
-// different one for the same endpoint. A scene holds one ID per stash-box,
-// so two IDs for one endpoint means two different remote scenes claim the
-// same local one — which is for a person to settle, not this function.
+// Conflict is a stash id Union dropped because the scene already had another
+// for the same endpoint.
 type Conflict struct {
 	Endpoint string
 	Kept     string
 	Dropped  string
 }
 
-// Union computes the values a merge into dst needs so that nothing the
-// sources know is lost, since sceneMerge on its own keeps only dst's
-// metadata. The result is partial: only fields that would change are set,
-// and it is the zero SceneUpdate when nothing would. Its ID is left empty;
-// [Client.MergeScenes] addresses it at the destination.
-//
-// Lists deduplicate by ID, stash IDs by (endpoint, id), and dst's order comes
-// first. When the scenes disagree on the ID for one endpoint, dst wins over a
-// source and an earlier source over a later one; every ID dropped that way is
-// returned as a Conflict.
-//
-// The function is pure: it neither reads nor writes Stash, and does not
-// modify its arguments.
+// Union computes the partial update a merge into dst needs so that nothing the
+// sources know is lost. It is pure. See docs/usage.md#merging.
 func Union(dst Scene, srcs []Scene, p UnionPolicy) (SceneUpdate, []Conflict) {
 	var u SceneUpdate
 	if len(srcs) == 0 {
@@ -141,8 +112,8 @@ func unionString(p FieldPolicy, have string, srcs []Scene, of func(Scene) string
 	return nil
 }
 
-// unionList returns the new value for a list field, or nil to leave it.
-// Empty elements are dropped, since an empty ID is never one Stash issued.
+// unionList returns the new value for a list field, or nil to leave it; empty
+// ids are dropped.
 func unionList(p FieldPolicy, have []string, srcs []Scene, of func(Scene) []string) []string {
 	var base []string
 	switch p {
@@ -195,8 +166,7 @@ func sameStrings(a, b []string) bool {
 	return true
 }
 
-// unionStashIDs is unionList for stash IDs, keyed on (endpoint, id) and
-// holding one ID per endpoint.
+// unionStashIDs is unionList for stash ids, one per endpoint.
 func unionStashIDs(p FieldPolicy, have []StashID, srcs []Scene) ([]StashID, []Conflict) {
 	var base []StashID
 	switch p {
