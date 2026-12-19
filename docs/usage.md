@@ -1694,6 +1694,37 @@ has it.
 sometimes with a unit attached, aliases arrive comma-separated where the input
 wants a list, and the first image is the one to keep.
 
+### Scrapers
+
+The scraping calls follow one naming rule for where they ask:
+
+| form | asks |
+|---|---|
+| `Scrape…(ctx, endpoint, …)` | a stash-box the server is configured with |
+| `Scrape…With(ctx, scraperID, …)` | an installed scraper, by its `ListScrapers` id |
+| `Scrape…URL(ctx, url)` | whichever URL scraper claims the page |
+
+```go
+scenes, err := c.ScrapeSceneWith(ctx, "builtin_autotag", sceneID)   // by the scene's own data
+found, err := c.ScrapeScenesWith(ctx, scraperID, "search words")     // scrapers that support NAME
+gals, err := c.ScrapeGalleryWith(ctx, scraperID, galleryID)
+imgs, err := c.ScrapeImageWith(ctx, scraperID, imageID)
+perfs, err := c.ScrapeMultiPerformers(ctx, endpoint, performerIDs)   // parallel to the ids, like ScrapeMultiScenes
+group, ok, err := c.ScrapeGroupURL(ctx, "https://studio.example/series/1")
+content, err := c.ScrapeURL(ctx, url, stash.ScrapesGalleries)        // one call for any kind; the matching field is set
+```
+
+What Stash 0.32 supports per kind: scenes and performers from either a
+stash-box or a scraper; studios and tags from a stash-box only; galleries and
+images from a scraper only, by id (a text query is not implemented); groups by
+URL only — Stash answers its group scrape query with "not supported", so
+stash-go does not wrap it. `ListScrapers` reports, per scraper, what it can do
+for each kind (`NAME`, `FRAGMENT`, `URL`).
+
+Stash ships `builtin_autotag`, which scrapes scenes, galleries and images by
+matching existing performer, studio and tag names against the path — the same
+guess as `MetadataAutoTag`, reviewable before anything is written.
+
 ### Configuring stash-boxes
 
 ```go

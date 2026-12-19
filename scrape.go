@@ -353,6 +353,9 @@ type ScrapeContentType string
 const (
 	ScrapesPerformers ScrapeContentType = "PERFORMER"
 	ScrapesScenes     ScrapeContentType = "SCENE"
+	ScrapesGalleries  ScrapeContentType = "GALLERY"
+	ScrapesImages     ScrapeContentType = "IMAGE"
+	ScrapesGroups     ScrapeContentType = "GROUP"
 )
 
 // ScraperSpec is what one scraper can do for one kind of object.
@@ -370,6 +373,9 @@ type Scraper struct {
 	Name      string       `json:"name"`
 	Performer *ScraperSpec `json:"performer"`
 	Scene     *ScraperSpec `json:"scene"`
+	Gallery   *ScraperSpec `json:"gallery"`
+	Image     *ScraperSpec `json:"image"`
+	Group     *ScraperSpec `json:"group"`
 }
 
 // ListScrapers returns the installed scrapers handling any of the given kinds.
@@ -385,7 +391,10 @@ func (c *Client) ListScrapers(ctx context.Context, types ...ScrapeContentType) (
 		Query: `query($types: [ScrapeContentType!]!) { listScrapers(types: $types) {
 			id name
 			performer { urls supported_scrapes }
-			scene { urls supported_scrapes } } }`,
+			scene { urls supported_scrapes }
+			gallery { urls supported_scrapes }
+			image { urls supported_scrapes }
+			group { urls supported_scrapes } } }`,
 		Variables: map[string]any{"types": names},
 	})
 	if err != nil {

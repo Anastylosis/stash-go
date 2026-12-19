@@ -710,3 +710,47 @@ func TestRigParseSceneFilenames(t *testing.T) {
 		t.Errorf("parsed %d: %+v", n, got)
 	}
 }
+
+// builtin_autotag matches object names against paths, so a tag named after
+// a word in a fixture's path comes back as a scraped tag.
+func TestRigScrapeWithAutoTag(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	dupe, err := c.CreateTag(ctx, "dupe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery, err := c.CreateTag(ctx, "gallery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeleteTags(ctx, dupe, gallery) })
+
+	scene := sceneByPath(t, c, "/media/dupe-source.mp4")
+	got, err := c.ScrapeSceneWith(ctx, "builtin_autotag", scene.ID)
+	if err != nil || len(got) != 1 || !hasScrapedTag(got[0].Tags, dupe) {
+		t.Errorf("ScrapeSceneWith = %+v, %v", got, err)
+	}
+	pages, _, _ := c.FindImages(ctx, ImageFilter{PathContains: "/media/gallery-folder/"}, 1, 1)
+	imgs, err := c.ScrapeImageWith(ctx, "builtin_autotag", pages[0].ID)
+	if err != nil || len(imgs) != 1 || !hasScrapedTag(imgs[0].Tags, gallery) {
+		t.Errorf("ScrapeImageWith = %+v, %v", imgs, err)
+	}
+	zips, _, _ := c.FindGalleries(ctx, GalleryFilter{PathContains: "gallery-zip"}, 1, 1)
+	gals, err := c.ScrapeGalleryWith(ctx, "builtin_autotag", zips[0].ID)
+	if err != nil || len(gals) != 1 || !hasScrapedTag(gals[0].Tags, gallery) {
+		t.Errorf("ScrapeGalleryWith = %+v, %v", gals, err)
+	}
+	scrapers, err := c.ListScrapers(ctx, ScrapesGalleries, ScrapesImages)
+	if err != nil || len(scrapers) == 0 || scrapers[0].Gallery == nil {
+		t.Errorf("ListScrapers = %+v, %v", scrapers, err)
+	}
+}
+
+func hasScrapedTag(tags []ScrapedTag, id string) bool {
+	for _, t := range tags {
+		if t.StoredID == id {
+			return true
+		}
+	}
+	return false
+}
