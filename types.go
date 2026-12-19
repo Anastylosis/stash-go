@@ -51,12 +51,6 @@ type SceneGroupInput struct {
 	SceneIndex *int   `json:"scene_index,omitempty"`
 }
 
-// Group is a Stash group, as a scene reports its membership of one.
-type Group struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
 // HasStashID reports whether the scene carries stash-box metadata.
 func (s *Scene) HasStashID() bool { return len(s.StashIDs) > 0 }
 

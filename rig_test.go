@@ -344,7 +344,11 @@ func TestRigSceneMarkers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = c.DeleteSceneMarkers(ctx, id, second) })
+	t.Cleanup(func() {
+		// One by one: a plural delete naming a missing id deletes nothing.
+		_ = c.DeleteSceneMarker(ctx, id)
+		_ = c.DeleteSceneMarker(ctx, second)
+	})
 
 	m, found, err := c.FindSceneMarker(ctx, id)
 	if err != nil || !found || m.Scene.ID != scene.ID || m.EndSeconds == nil || *m.EndSeconds != 3 || m.PrimaryTag.ID != primary {
@@ -360,11 +364,11 @@ func TestRigSceneMarkers(t *testing.T) {
 	if err := c.UpdateSceneMarker(ctx, SceneMarkerUpdate{ID: second, Title: &title}); err != nil {
 		t.Fatal(err)
 	}
-	all, err := c.FindAllSceneMarkers(ctx, SceneMarkerFilter{SceneIDs: []string{scene.ID}}, nil)
-	if err != nil || len(all) != 2 {
-		t.Fatalf("markers on scene = %d, %v", len(all), err)
+	found2, err := c.FindAllSceneMarkers(ctx, SceneMarkerFilter{SceneIDs: []string{scene.ID}, TagIDs: []string{primary}}, nil)
+	if err != nil || len(found2) != 2 {
+		t.Fatalf("markers on scene with the primary tag = %d, %v", len(found2), err)
 	}
-	for _, m := range all {
+	for _, m := range found2 {
 		if len(m.Tags) != 1 || m.Tags[0].ID != extra {
 			t.Errorf("marker %s tags = %+v", m.ID, m.Tags)
 		}
@@ -376,8 +380,17 @@ func TestRigSceneMarkers(t *testing.T) {
 		}
 	}
 	byTag, err := c.SceneMarkerTags(ctx, scene.ID)
-	if err != nil || len(byTag) != 1 || len(byTag[0].Markers) != 2 {
-		t.Errorf("SceneMarkerTags = %+v, %v", byTag, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mine int
+	for _, g := range byTag {
+		if g.Tag.ID == primary {
+			mine = len(g.Markers)
+		}
+	}
+	if mine != 2 {
+		t.Errorf("SceneMarkerTags gave %d markers under the primary tag", mine)
 	}
 	strs, err := c.MarkerStrings(ctx, "rig", "")
 	if err != nil || len(strs) == 0 {
@@ -391,5 +404,61 @@ func TestRigSceneMarkers(t *testing.T) {
 	}
 	if _, found, _ := c.FindSceneMarker(ctx, id); found {
 		t.Error("marker still there after delete")
+	}
+}
+
+func TestRigGroups(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	scene := sceneByPath(t, c, "/media/dupe-source.mp4")
+	tag, _ := c.CreateTag(ctx, unique("rig group tag"))
+	t.Cleanup(func() { _ = c.DeleteTag(ctx, tag) })
+
+	parent, err := c.CreateGroup(ctx, GroupInput{Name: unique("rig series"), Duration: 120, URLs: []string{"https://rig.test/g"},
+		CustomFields: map[string]any{"season": 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := c.CreateGroup(ctx, GroupInput{Name: unique("rig part a")})
+	b, _ := c.CreateGroup(ctx, GroupInput{Name: unique("rig part b")})
+	t.Cleanup(func() { _ = c.DeleteGroups(ctx, parent, a, b) })
+
+	desc := "first"
+	if err := c.AddGroupSubGroups(ctx, parent, []GroupRelation{{GroupID: a, Description: &desc}, {GroupID: b}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ReorderSubGroups(ctx, parent, []string{b}, a, false); err != nil {
+		t.Fatal(err)
+	}
+	g, _, err := c.FindGroup(ctx, parent)
+	if err != nil || len(g.SubGroups) != 2 || g.SubGroups[0].Group.ID != b || g.SubGroups[1].Description != "first" {
+		t.Fatalf("sub-groups = %+v, %v", g.SubGroups, err)
+	}
+	if err := c.RemoveGroupSubGroups(ctx, parent, b); err != nil {
+		t.Fatal(err)
+	}
+
+	index := 2
+	if err := c.UpdateScene(ctx, SceneUpdate{ID: scene.ID, Groups: []SceneGroupInput{{GroupID: parent, SceneIndex: &index}}}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.ClearSceneFields(ctx, scene.ID, "groups") })
+	s, _, _ := c.FindScene(ctx, scene.ID)
+	if len(s.Groups) != 1 || s.Groups[0].Group.ID != parent || s.Groups[0].SceneIndex == nil || *s.Groups[0].SceneIndex != 2 {
+		t.Errorf("scene groups = %+v", s.Groups)
+	}
+
+	if err := c.AddGroupTags(ctx, []string{tag}, parent, a); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ClearGroupFields(ctx, parent, "duration", "urls", "custom_fields"); err != nil {
+		t.Fatal(err)
+	}
+	g, _, _ = c.FindGroup(ctx, parent)
+	if g.Duration != nil || len(g.URLs) != 0 || len(g.CustomFields) != 0 || len(g.Tags) != 1 || len(g.SubGroups) != 1 || g.SceneCount != 1 {
+		t.Errorf("group = %+v", g)
+	}
+	all, err := c.FindAllGroups(ctx, GroupFilter{NameContains: "rig part"}, nil)
+	if err != nil || len(all) != 2 {
+		t.Errorf("FindAllGroups = %d, %v", len(all), err)
 	}
 }

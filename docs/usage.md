@@ -8,7 +8,7 @@ The import path ends in `stash-go`; the package is `stash`.
 
 **Connecting** · [the client](#connecting) · [inside a plugin](#inside-a-stash-plugin) · [your HTTP client](#bring-your-own-http-client) · [retrying](#retrying)
 
-**Scenes** · [markers](#scene-markers) · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [any criterion](#any-other-criterion) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
+**Scenes** · [markers](#scene-markers) · [groups](#groups) · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [any criterion](#any-other-criterion) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
 
 **People and places** · [tags, performers, studios](#tags-performers-and-studios) · [performer details](#performers-and-where-their-details-come-from) · [reading and changing](#reading-changing-and-removing-them) · [deleting and merging](#deleting-and-merging) · [find by stash id](#find-by-stash-id-not-by-name) · [studios and tags](#studios-and-tags)
 
@@ -400,6 +400,30 @@ The bulk calls (`AddSceneMarkerTags`, `RemoveSceneMarkerTags`,
 one request. `MarkerStrings` lists the distinct titles in use with their
 counts, `SceneMarkerTags` groups one scene's markers by primary tag, and
 `MarkerWall` returns what the UI's marker wall shows for a search.
+
+## Groups
+
+Groups are what Stash called movies before 0.28: a named collection of scenes,
+which can itself sit inside other groups.
+
+```go
+id, err := c.CreateGroup(ctx, stash.GroupInput{Name: "A Series", Duration: 5400, StudioID: studioID})
+err = c.AddGroupSubGroups(ctx, id, []stash.GroupRelation{{GroupID: partOne}, {GroupID: partTwo}}, nil)
+err = c.ReorderSubGroups(ctx, id, []string{partTwo}, partOne, false) // partTwo before partOne
+err = c.UpdateScene(ctx, stash.SceneUpdate{ID: sceneID,
+    Groups: []stash.SceneGroupInput{{GroupID: id, SceneIndex: &index}}})
+groups, err := c.FindAllGroups(ctx, stash.GroupFilter{StudioIDs: []string{studioID}}, nil)
+```
+
+A scene joins a group through its own update; the group has no call for it.
+`GroupUpdate`, `ClearGroupFields`, `AddGroupTags`/`RemoveGroupTags` and
+`AddGroupURLs`/`RemoveGroupURLs` follow the same rules as for studios and
+tags. `ContainingGroups` and `SubGroups` on an update replace the whole
+relation; `AddGroupSubGroups` and `RemoveGroupSubGroups` change it piecewise,
+and a `GroupRelation`'s optional description labels that one link ("part 1").
+Related groups in a result carry only id and name, and the group's own scene
+list is not selected — `FindScenes` with a group criterion pages through it.
+`FrontImage` and `BackImage` are write-only, read back as the image paths.
 
 ## Tags, performers and studios
 

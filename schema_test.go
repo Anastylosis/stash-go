@@ -203,6 +203,9 @@ func TestInputTypesCoverTheSchema(t *testing.T) {
 		{"StudioUpdateInput", filled[StudioUpdate]().fields()},
 		{"TagCreateInput", filled[TagInput]().fields()},
 		{"TagUpdateInput", filled[TagUpdate]().fields()},
+		{"GroupCreateInput", filled[GroupInput]().fields()},
+		{"GroupUpdateInput", filled[GroupUpdate]().fields()},
+		{"SceneMarkerUpdateInput", filled[SceneMarkerUpdate]().fields()},
 	} {
 		def := schema.Types[c.input]
 		if def == nil {
@@ -237,6 +240,8 @@ func TestSelectionsDecodeIntoTheirTypes(t *testing.T) {
 		{TagFields, reflect.TypeFor[Tag]()},
 		{FileFields, reflect.TypeFor[File]()},
 		{FolderFields, reflect.TypeFor[Folder]()},
+		{GroupFields, reflect.TypeFor[Group]()},
+		{SceneMarkerFields, reflect.TypeFor[SceneMarker]()},
 	} {
 		decoded := map[string]bool{}
 		for i := 0; i < c.typ.NumField(); i++ {

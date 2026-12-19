@@ -26,6 +26,16 @@ func result[T any](ctx context.Context, c *Client, what, query string, vars map[
 	return v, nil
 }
 
+// findByID fetches root(id: $id) { selection }; found is false on null.
+func findByID[T any](ctx context.Context, c *Client, root, selection, id string) (*T, bool, error) {
+	v, err := result[*T](ctx, c, "finding "+root+" "+id,
+		`query($id: ID!) { `+root+`(id: $id) {`+selection+`} }`, map[string]any{"id": id}, root)
+	if err != nil || v == nil {
+		return nil, false, err
+	}
+	return v, true, nil
+}
+
 // page is one find query's paging: root(filter, <filterArg>) { count <list> }.
 type page struct {
 	root, list, filterArg, filterType, sort string

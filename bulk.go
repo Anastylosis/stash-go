@@ -204,6 +204,7 @@ var (
 	performerBulk = bulkKind{"performer", "bulkPerformerUpdate", "BulkPerformerUpdateInput"}
 	studioBulk    = bulkKind{"studio", "bulkStudioUpdate", "BulkStudioUpdateInput"}
 	tagBulk       = bulkKind{"tag", "bulkTagUpdate", "BulkTagUpdateInput"}
+	groupBulk     = bulkKind{"group", "bulkGroupUpdate", "BulkGroupUpdateInput"}
 )
 
 var bulkLabels = map[string]string{
