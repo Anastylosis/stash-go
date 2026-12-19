@@ -9,6 +9,7 @@ import (
 // FilterMode is which list a saved filter belongs to.
 type FilterMode string
 
+// FilterMode values.
 const (
 	FilterScenes       FilterMode = "SCENES"
 	FilterPerformers   FilterMode = "PERFORMERS"

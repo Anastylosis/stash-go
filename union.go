@@ -3,6 +3,7 @@ package stash
 // FieldPolicy says how Union combines one scene field. The zero value is Keep.
 type FieldPolicy int
 
+// FieldPolicy values; see docs/usage.md#merging.
 const (
 	Keep FieldPolicy = iota
 

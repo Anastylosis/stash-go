@@ -54,6 +54,7 @@ type CustomFieldsUpdate struct {
 	Remove  []string
 }
 
+// MarshalJSON renders the update as Stash's CustomFieldsInput.
 func (u CustomFieldsUpdate) MarshalJSON() ([]byte, error) {
 	if u.Full != nil && u.Partial != nil {
 		return nil, fmt.Errorf("stash: custom fields: Full and Partial are alternatives; Stash ignores Partial when Full is set")

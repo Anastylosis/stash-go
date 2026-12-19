@@ -10,11 +10,12 @@ import (
 // SystemState is the server's readiness, in Stash's own vocabulary.
 type SystemState string
 
+// SystemState values.
 const (
 	SystemOK SystemState = "OK"
-	// SystemSetup: no configuration yet; the setup wizard is showing.
+	// SystemSetup means there is no configuration yet; the setup wizard shows.
 	SystemSetup SystemState = "SETUP"
-	// SystemNeedsMigration: the database is older than the binary; see [Client.Migrate].
+	// SystemNeedsMigration means the database is older than the binary; see [Client.Migrate].
 	SystemNeedsMigration SystemState = "NEEDS_MIGRATION"
 )
 

@@ -19,11 +19,11 @@ const SQLiteMagic = "SQLite format 3\x00"
 const sqliteHeaderSize = 100
 
 var (
-	// ErrNotSQLite: the file does not begin with [SQLiteMagic].
+	// ErrNotSQLite means the file does not begin with [SQLiteMagic].
 	ErrNotSQLite = errors.New("stash: not a SQLite database")
-	// ErrTruncatedBackup: the header describes more bytes than the file has.
+	// ErrTruncatedBackup means the header describes more bytes than the file has.
 	ErrTruncatedBackup = errors.New("stash: truncated backup")
-	// ErrBlobsNotVerifiable: a backup with blobs is a zip, not a SQLite file.
+	// ErrBlobsNotVerifiable means a backup with blobs is a zip, not a SQLite file.
 	ErrBlobsNotVerifiable = errors.New("stash: a backup with blobs cannot be verified")
 )
 

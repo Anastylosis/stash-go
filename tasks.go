@@ -54,6 +54,7 @@ func (c *Client) MetadataScan(ctx context.Context, opts ScanOptions) (jobID stri
 // JobStatus is where a job has got to, in Stash's own vocabulary.
 type JobStatus string
 
+// JobStatus values.
 const (
 	JobReady     JobStatus = "READY"
 	JobRunning   JobStatus = "RUNNING"

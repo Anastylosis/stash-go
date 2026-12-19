@@ -349,6 +349,7 @@ func (c *Client) ScrapeTags(ctx context.Context, endpoint, query string) ([]Scra
 // ScrapeContentType is a kind of object a scraper handles.
 type ScrapeContentType string
 
+// ScrapeContentType values.
 const (
 	ScrapesPerformers ScrapeContentType = "PERFORMER"
 	ScrapesScenes     ScrapeContentType = "SCENE"
