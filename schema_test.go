@@ -114,7 +114,7 @@ func checkAgainstSchema(body []byte) {
 }
 
 func validateRequest(query string, vars map[string]any) string {
-	doc, errs := gqlparser.LoadQuery(schema, query)
+	doc, errs := gqlparser.LoadQueryWithRules(schema, query, nil)
 	if len(errs) > 0 {
 		return errs.Error()
 	}
