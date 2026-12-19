@@ -41,24 +41,26 @@ scenes, err := c.FindAllScenes(ctx, stash.SceneFilter{StudioName: "Example"}, ni
 
 ## What it covers
 
-Scenes, performers, studios and tags; the files and fingerprints behind a
-scene, and the library walked file by file and folder by folder; the merge,
-delete and move calls behind deduplication; saved filters;
-bulk tag, alias, URL and parent edits across performers, studios and tags;
-plugins and the package manager; the metadata tasks and the jobs they run;
-database backup; scraping through the server, from a stash-box or a page URL,
-and listing its scrapers; submitting to a stash-box; and administering the server
+Scenes, scene markers, groups, images and galleries; performers, studios and
+tags; the files and fingerprints behind them, and the library walked file by
+file and folder by folder; the merge, delete and move calls behind
+deduplication; saved filters; bulk edits across every object type; plugins and
+the package manager; the metadata tasks and the jobs they run; database
+backup; scraping through the server, from a stash-box or a page URL, and
+listing its scrapers; submitting to a stash-box; and administering the server
 itself — status, logs, general and interface settings, the API key, the
 database migrations and DLNA.
 
-That is **42 of Stash's 62 queries and 65 of its 125 mutations**.
+That is **50 of Stash's 62 queries and 99 of its 126 mutations**, not counting
+the ones Stash marks deprecated, and none of its 3 subscriptions yet.
 
-The goal is the whole API. What is left is not a boundary, it is a to-do list,
-and it is mostly one shape: galleries, images, groups and markers account for
-16 of the 20 remaining queries and 33 of the 60 remaining mutations — object
-types nothing has needed yet, so nothing has been written and tested for them.
-The rest is the playback and o-counter calls, and whole-library
-import/export.
+The goal is the whole API, and v1.0.0 is where it lands. What is left: creating
+scenes and updating many at once, the play and o-counter histories, the resume
+point and screenshots; scraping groups, images and galleries, scraping many
+performers at once and the generic URL scraper; filename parsing and the scene
+wall; plugin tasks and server directory listing; the scraping, defaults, DLNA,
+plugin and UI settings sections; whole-library import and export; and the
+subscriptions.
 
 Two things are deliberate rather than pending. Raw SQL (`querySQL`, `execSQL`)
 will not be wrapped: arbitrary SQL against somebody's library is a footgun with
@@ -78,7 +80,8 @@ its patch releases:
 
 | stash-go | Stash | Schema |
 |---|---|---|
-| 1.0.x | 0.32.x | 86 |
+| 1.0.x (next) | 0.32.x | 86 |
+| 0.12.x | 0.32.x | 86 |
 | 0.11.x | 0.31.x | 85 |
 
 When Stash ships a new minor release, stash-go follows with a new minor
@@ -207,20 +210,22 @@ credential to prove it can.
 
 ## Status
 
-Useful and in production against one library, not finished.
+Useful and in production against one library; v0.12 is the last step before
+v1.0.0.
 
-Solid in the sense that matters: the surface it has is tested, the error paths
-with it, and three real bugs found by using it are fixed. Incomplete in that
-half the API is not here, and only one Stash version has ever been checked.
+Every call is tested against a stub that checks each request against Stash's
+own schema, and against a real Stash 0.32.1 — read-only and writing suites —
+on every push (see [docs/testing.md](docs/testing.md)).
 
 Versions follow `vMAJOR.MINOR.PATCH`, with each minor release targeting one
 Stash minor release (see [Which Stash it works against](#which-stash-it-works-against)).
-v1 changes signatures and behaviour; [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md)
-lists every change for a v0.11 caller.
+v0.12 changes signatures and behaviour; [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md)
+lists every change for a v0.11 caller. v1.0.0 adds the rest of the API on top
+and then freezes it.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Releases before v1.0.0 were GPL-3.0-only.
+MIT — see [LICENSE](LICENSE). Releases before v0.12.0 were GPL-3.0-only.
 
 `testdata/schema/` holds Stash's own GraphQL schema, under Stash's AGPL-3.0,
 used only by the tests; it is a separate module, so it is not part of what

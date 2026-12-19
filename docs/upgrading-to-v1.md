@@ -1,13 +1,14 @@
-# Upgrading from v0.11 to v1
+# Upgrading from v0.11
 
-v1.0.0 targets **Stash 0.32.1 (schema 86)** and is the first release whose API
-is frozen: nothing below changes again within v1. This page lists every change
-a caller of v0.11.x has to make, in the order the changes landed.
+v0.12.0 targets **Stash 0.32.x (schema 86)** and carries the API v1.0.0 will
+freeze. This page lists every change a caller of v0.11.x has to make, in the
+order the changes landed; anything that still changes before v1.0.0 is added
+here, so moving to v0.12 now makes the step to v1 a small one.
 
 ## Bumping
 
 ```sh
-go get github.com/Anastylosis/stash-go@v1.0.0
+go get github.com/Anastylosis/stash-go@v0.12.0
 go build ./... && go vet ./...
 ```
 
@@ -19,8 +20,8 @@ name lookups, and an error for an empty list where v0.10 sent nothing.
 
 ## License
 
-v1 is MIT-licensed; v0.x releases were GPL-3.0-only. Nothing to change in
-code.
+From v0.12.0 the module is MIT-licensed; earlier releases were
+GPL-3.0-only. Nothing to change in code.
 
 ## Changes
 
@@ -29,7 +30,7 @@ code.
 ```go
 // v0.11
 groups, err := c.FindDuplicateScenes(ctx, 4, 1.0)
-// v1
+// v0.12
 groups, err := c.FindDuplicateScenes(ctx, 4, 1.0, nil)
 ```
 
@@ -45,7 +46,7 @@ writes it.
 // v0.11
 stash.PerformerInput{Name: "A", CareerLength: "2010 - 2015"}
 stash.PerformerUpdate{ID: id, CareerLength: &length}
-// v1
+// v0.12
 stash.PerformerInput{Name: "A", CareerStart: "2010", CareerEnd: "2015"}
 stash.PerformerUpdate{ID: id, CareerStart: &start, CareerEnd: &end}
 ```
@@ -78,7 +79,7 @@ stash-go shows no difference: a NULL string decodes into a Go `string` as
 err := c.UpdateStudio(ctx, stash.StudioInput{ID: id, Details: "corrected"})
 err = c.UpdateTag(ctx, stash.TagInput{ID: id, Name: "new name"})
 err = c.MergeTags(ctx, keep, sources, &stash.TagInput{Name: "better name"})
-// v1
+// v0.12
 details, name := "corrected", "new name"
 err := c.UpdateStudio(ctx, stash.StudioUpdate{ID: id, Details: &details})
 err = c.UpdateTag(ctx, stash.TagUpdate{ID: id, Name: &name})
@@ -100,7 +101,7 @@ last entry, the list is now emptied rather than refused.
 
 ### Lookups renamed: `FindX(id)` returns the record, `…IDBy…` returns an id
 
-| v0.11 | v1 | returns |
+| v0.11 | v0.12 | returns |
 |---|---|---|
 | `FindTag(ctx, name)` | `FindTagIDByName(ctx, name)` | id |
 | `FindPerformer(ctx, name)` | `FindPerformerIDByName(ctx, name)` | id |
@@ -113,7 +114,7 @@ last entry, the list is now emptied rather than refused.
 | `FindSavedFilter(ctx, mode, name)` | `FindSavedFilterByName(ctx, mode, name)` | `*SavedFilter` |
 | `FindSavedFilterByID(ctx, id)` | `FindSavedFilter(ctx, id)` | `*SavedFilter` |
 
-Now every `FindX(ctx, id)` returns the record, like `FindScene`, `FindFile`
+From v0.12 every `FindX(ctx, id)` returns the record, like `FindScene`, `FindFile`
 and `FindJob` always did.
 
 **The compiler does not catch all of this.** `FindTag`, `FindPerformer`,
@@ -137,7 +138,7 @@ Every hit that passes a name becomes the `…IDByName` call (or
 studios, count, err := c.Studios(ctx, page, perPage)
 tags, count, err := c.Tags(ctx, page, perPage)
 v, err := c.Version(ctx)
-// v1
+// v0.12
 studios, count, err := c.FindStudios(ctx, stash.StudioFilter{}, page, perPage)
 tags, count, err := c.FindTags(ctx, stash.TagFilter{}, page, perPage)
 sv, err := c.ServerVersion(ctx) // sv.Version
