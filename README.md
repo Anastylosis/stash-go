@@ -213,8 +213,10 @@ Solid in the sense that matters: the surface it has is tested, the error paths
 with it, and three real bugs found by using it are fixed. Incomplete in that
 half the API is not here, and only one Stash version has ever been checked.
 
-Versions follow `vMAJOR.MINOR.PATCH`. Everything since v0.7.0 has been
-additive — no call has changed its signature or its behaviour.
+Versions follow `vMAJOR.MINOR.PATCH`, with each minor release targeting one
+Stash minor release (see [Which Stash it works against](#which-stash-it-works-against)).
+v1 changes signatures and behaviour; [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md)
+lists every change for a v0.11 caller.
 
 ## License
 
