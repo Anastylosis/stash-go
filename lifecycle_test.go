@@ -311,41 +311,53 @@ func TestFindFileDecodesVideoFields(t *testing.T) {
 	}
 }
 
-func TestSetFingerprintsSendsAList(t *testing.T) {
+func TestSetFingerprintsSendsTheGivenTypes(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(`{"data":{"fileSetFingerprints":true}}`))
 	defer srv.Close()
 
-	err := NewClient(srv.URL).SetFingerprints(context.Background(), "55",
-		[]Fingerprint{{Type: "oshash", Value: "abc"}})
+	err := NewClient(srv.URL).SetFingerprints(context.Background(), "55", []Fingerprint{{Type: "phash", Value: "abc"}})
 	if err != nil {
 		t.Fatalf("SetFingerprints: %v", err)
 	}
-	in := inputOf(t, capt.reqs[0])
-	list, _ := in["fingerprints"].([]any)
-	if len(list) != 1 {
-		t.Fatalf("fingerprints = %v", in["fingerprints"])
-	}
-	first, _ := list[0].(map[string]any)
-	if first["type"] != "oshash" || first["value"] != "abc" {
-		t.Errorf("fingerprint = %v", first)
+	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
+	if string(b) != `{"fingerprints":[{"type":"phash","value":"abc"}],"id":"55"}` {
+		t.Errorf("input = %s", b)
 	}
 }
 
-func TestSetFingerprintsSendsAnEmptyListNotNull(t *testing.T) {
+func TestClearFingerprintsSendsNull(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(`{"data":{"fileSetFingerprints":true}}`))
 	defer srv.Close()
 
-	// Clearing every fingerprint is a legitimate ask; a null would fail the
-	// non-null input instead of doing it.
-	if err := NewClient(srv.URL).SetFingerprints(context.Background(), "55", nil); err != nil {
-		t.Fatalf("SetFingerprints: %v", err)
+	if err := NewClient(srv.URL).ClearFingerprints(context.Background(), "55", "phash"); err != nil {
+		t.Fatalf("ClearFingerprints: %v", err)
 	}
-	in := inputOf(t, capt.reqs[0])
-	list, ok := in["fingerprints"].([]any)
-	if !ok || len(list) != 0 {
-		t.Errorf("fingerprints = %v", in["fingerprints"])
+	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
+	if string(b) != `{"fingerprints":[{"type":"phash","value":null}],"id":"55"}` {
+		t.Errorf("input = %s", b)
+	}
+}
+
+// Stash computes md5 and oshash itself and refuses to change them; an empty
+// list changes nothing, so it is not sent.
+func TestFingerprintCallsRefuseWhatStashRefuses(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"fileSetFingerprints":true}}`))
+	defer srv.Close()
+	c := NewClient(srv.URL)
+	if err := c.SetFingerprints(context.Background(), "55", []Fingerprint{{Type: "oshash", Value: "x"}}); err == nil {
+		t.Error("setting oshash was allowed")
+	}
+	if err := c.ClearFingerprints(context.Background(), "55", "md5"); err == nil {
+		t.Error("clearing md5 was allowed")
+	}
+	if err := c.SetFingerprints(context.Background(), "55", nil); err != nil {
+		t.Errorf("empty list: %v", err)
+	}
+	if len(capt.reqs) != 0 {
+		t.Errorf("sent %d requests", len(capt.reqs))
 	}
 }
 

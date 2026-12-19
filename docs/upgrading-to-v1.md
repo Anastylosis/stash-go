@@ -180,3 +180,10 @@ Stash answers a query it rejects (a field it lacks, a parse error) with HTTP
 now parses it into `*APIError`, with the new `StatusCode` field set to 400 and
 `extensions.code` available. Code that matched 400 as `*HTTPError` should
 match `*APIError` instead.
+
+### Behaviour: `SetFingerprints` sets types, it does not replace the list
+
+It was documented as replacing a file's fingerprints; Stash in fact changes
+only the types sent and keeps the rest, and refuses `md5` and `oshash`. The
+docs now say so, the call refuses those two before sending, and the new
+`ClearFingerprints(ctx, fileID, types...)` removes a type.

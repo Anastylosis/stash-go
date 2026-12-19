@@ -1121,11 +1121,14 @@ exactly those two messages are translated back into absence. Any other error
 stays an error.
 
 ```go
-err := c.SetFingerprints(ctx, fileID, fingerprints)
+err := c.SetFingerprints(ctx, fileID, []stash.Fingerprint{{Type: "phash", Value: hash}})
+err = c.ClearFingerprints(ctx, fileID, "phash")
 ```
 
-Replaces, not merges: a hash the file had and this call omits is dropped. Read
-the file first and append if adding one is what you meant.
+`SetFingerprints` sets only the types it is given and leaves the file's other
+fingerprints alone; `ClearFingerprints` removes types. `md5` and `oshash` are
+computed by Stash from the file and cannot be changed or removed — both calls
+refuse them before sending.
 
 ### Walking the library by file
 

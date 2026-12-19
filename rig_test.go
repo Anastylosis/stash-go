@@ -964,3 +964,31 @@ func TestRigIdentifyWithServerDefaults(t *testing.T) {
 	}
 	waitJob(t, c, job)
 }
+
+func TestRigFingerprints(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	scene := sceneByPath(t, c, "/media/wide-720p.mp4")
+	file := scene.Files[0]
+	phash, _ := file.Fingerprint("phash")
+	t.Cleanup(func() {
+		_ = c.ClearFingerprints(ctx, file.ID, "rigtype")
+		_ = c.SetFingerprints(ctx, file.ID, []Fingerprint{{Type: "phash", Value: phash}})
+	})
+	if err := c.SetFingerprints(ctx, file.ID, []Fingerprint{{Type: "rigtype", Value: "abc"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, _, _ := c.FindFile(ctx, file.ID)
+	if v, ok := got.Fingerprint("rigtype"); !ok || v != "abc" {
+		t.Errorf("rigtype = %q, %v", v, ok)
+	}
+	if _, ok := got.Fingerprint("oshash"); !ok {
+		t.Error("setting one type dropped oshash")
+	}
+	if err := c.ClearFingerprints(ctx, file.ID, "rigtype"); err != nil {
+		t.Fatal(err)
+	}
+	got, _, _ = c.FindFile(ctx, file.ID)
+	if _, ok := got.Fingerprint("rigtype"); ok {
+		t.Error("rigtype still there after ClearFingerprints")
+	}
+}

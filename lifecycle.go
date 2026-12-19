@@ -344,23 +344,38 @@ func isFileNotFound(err error) bool {
 		(strings.HasPrefix(msg, "getting file by id ") && strings.HasSuffix(msg, ": sql: no rows in result set"))
 }
 
-// SetFingerprints replaces a file's fingerprints.
+// SetFingerprints sets the given fingerprint types on a file, leaving its
+// other types alone. md5 and oshash are Stash's own and cannot be set.
 func (c *Client) SetFingerprints(ctx context.Context, fileID string, fingerprints []Fingerprint) error {
-	if fileID == "" {
-		return fmt.Errorf("stash: setting fingerprints: no file id")
-	}
 	list := make([]map[string]any, 0, len(fingerprints))
 	for _, fp := range fingerprints {
 		list = append(list, map[string]any{"type": fp.Type, "value": fp.Value})
 	}
-	_, err := c.do(ctx, graphqlRequest{
-		Query: `mutation($input: FileSetFingerprintsInput!) { fileSetFingerprints(input: $input) }`,
-		Variables: map[string]any{"input": map[string]any{
-			"id": fileID, "fingerprints": list,
-		}},
-	})
-	if err != nil {
-		return fmt.Errorf("stash: setting fingerprints on file %s: %w", fileID, err)
+	return c.fileFingerprints(ctx, "setting fingerprints", fileID, list)
+}
+
+// ClearFingerprints removes the given fingerprint types from a file.
+func (c *Client) ClearFingerprints(ctx context.Context, fileID string, types ...string) error {
+	list := make([]map[string]any, 0, len(types))
+	for _, t := range types {
+		list = append(list, map[string]any{"type": t, "value": nil})
 	}
-	return nil
+	return c.fileFingerprints(ctx, "clearing fingerprints", fileID, list)
+}
+
+func (c *Client) fileFingerprints(ctx context.Context, what, fileID string, list []map[string]any) error {
+	if fileID == "" {
+		return fmt.Errorf("stash: %s: no file id", what)
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	for _, fp := range list {
+		if t := fp["type"]; t == "md5" || t == "oshash" {
+			return fmt.Errorf("stash: %s: %s is computed by Stash and cannot be changed", what, t)
+		}
+	}
+	return mutate(ctx, c, what+" on file "+fileID,
+		`mutation($input: FileSetFingerprintsInput!) { fileSetFingerprints(input: $input) }`,
+		map[string]any{"input": map[string]any{"id": fileID, "fingerprints": list}})
 }
