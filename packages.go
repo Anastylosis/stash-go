@@ -9,41 +9,32 @@ import (
 // PackageType selects which of Stash's two package managers a call talks to.
 type PackageType string
 
-// PackageType values, one per package manager Stash exposes.
 const (
 	PackagePlugin  PackageType = "Plugin"
 	PackageScraper PackageType = "Scraper"
 )
 
-// PackageSource is one index a package manager installs from, as configured
-// in the server's settings.
+// PackageSource is one index a package manager installs from.
 type PackageSource struct {
 	Name string `json:"name"`
-	// URL of the index. It is also the sourceURL a [PackageSpec] has to
-	// carry: Stash identifies a package by id *and* source, because two
-	// indexes may both offer an id.
+	// URL is also the sourceURL a [PackageSpec] carries.
 	URL       string `json:"url"`
 	LocalPath string `json:"local_path"`
 }
 
-// Package is one entry in a package index, or one thing already installed.
+// Package is one entry in a package index, or one thing installed.
 type Package struct {
 	ID        string `json:"package_id"`
 	Name      string `json:"name"`
 	Version   string `json:"version"`
 	Date      string `json:"date"`
 	SourceURL string `json:"sourceURL"`
-	// Requires names the packages this one needs. Stash does not install
-	// them for you — an install that leaves a requirement unmet succeeds and
-	// the plugin then fails at runtime.
-	Requires []Package `json:"requires"`
-	// Metadata is the index's free-form block, which in practice carries a
-	// "description". Free-form is why it is not modelled.
+	// Requires names packages this one needs; Stash does not install them.
+	Requires []Package      `json:"requires"`
 	Metadata map[string]any `json:"metadata"`
 }
 
-// Description returns the package's description, or "" when the index gives
-// none.
+// Description returns the package's description, or "".
 func (p Package) Description() string {
 	if s, ok := p.Metadata["description"].(string); ok {
 		return s
@@ -51,14 +42,12 @@ func (p Package) Description() string {
 	return ""
 }
 
-// Spec returns the [PackageSpec] that names this package for an install or
-// uninstall.
+// Spec returns the [PackageSpec] naming this package.
 func (p Package) Spec() PackageSpec {
 	return PackageSpec{ID: p.ID, SourceURL: p.SourceURL}
 }
 
-// PackageSpec names one package to install or uninstall. Both fields are
-// required: an id alone is ambiguous across sources.
+// PackageSpec names one package; both fields are required.
 type PackageSpec struct {
 	ID        string `json:"id"`
 	SourceURL string `json:"sourceURL"`
@@ -66,8 +55,7 @@ type PackageSpec struct {
 
 const packageFields = `package_id name version date sourceURL metadata requires { package_id }`
 
-// PackageSources returns the indexes the server is configured to install
-// from. A [PackageSpec] needs one of these URLs.
+// PackageSources returns the indexes the server installs from.
 func (c *Client) PackageSources(ctx context.Context, t PackageType) ([]PackageSource, error) {
 	field := "pluginPackageSources"
 	if t == PackageScraper {
@@ -90,19 +78,15 @@ func (c *Client) PackageSources(ctx context.Context, t PackageType) ([]PackageSo
 	return result.Configuration.General[field], nil
 }
 
-// InstalledPackages returns what is installed, whether or not its source is
-// still configured.
+// InstalledPackages returns what is installed.
 func (c *Client) InstalledPackages(ctx context.Context, t PackageType) ([]Package, error) {
 	return c.packages(ctx, "installedPackages",
 		`query($type: PackageType!) { installedPackages(type: $type) {`+packageFields+`} }`,
 		map[string]any{"type": string(t)})
 }
 
-// AvailablePackages returns what the index at sourceURL offers.
-//
-// The server fetches that index over the internet when the call is made, so
-// this is slower than it looks and fails when the server is offline — not
-// when this program is.
+// AvailablePackages returns what the index at sourceURL offers; the server
+// fetches it.
 func (c *Client) AvailablePackages(ctx context.Context, t PackageType, sourceURL string) ([]Package, error) {
 	return c.packages(ctx, "availablePackages",
 		`query($type: PackageType!, $source: String!) { availablePackages(type: $type, source: $source) {`+packageFields+`} }`,
@@ -121,46 +105,30 @@ func (c *Client) packages(ctx context.Context, field, query string, vars map[str
 	return result[field], nil
 }
 
-// InstallPackages installs packages and returns the id of the job doing it.
-// It does not wait; follow the job with [Client.FindJob].
-//
-// Stash downloads each package from its source and unpacks it into the
-// server's plugin or scraper directory. A package already installed is
-// reinstalled at the index's current version, so this is also how an update
-// is forced.
-//
-// Requirements are not resolved: a package whose Requires names something
-// absent installs anyway, and fails when it runs. Check [Package.Requires]
-// first.
+// InstallPackages installs or reinstalls packages and returns the job id.
 func (c *Client) InstallPackages(ctx context.Context, t PackageType, specs ...PackageSpec) (jobID string, err error) {
 	return c.packageJob(ctx, "installPackages", t, specs)
 }
 
-// UninstallPackages removes packages and returns the id of the job doing it.
-//
-// It deletes the package's directory on the server. Anything a plugin wrote
-// inside its own directory goes with it.
+// UninstallPackages removes packages and returns the job id.
 func (c *Client) UninstallPackages(ctx context.Context, t PackageType, specs ...PackageSpec) (jobID string, err error) {
 	return c.packageJob(ctx, "uninstallPackages", t, specs)
 }
 
-// UpdatePackages updates packages, or every installed package of that type
-// when no spec is given, and returns the id of the job doing it.
+// UpdatePackages updates packages, or every installed one of that type when
+// no spec is given, and returns the job id.
 func (c *Client) UpdatePackages(ctx context.Context, t PackageType, specs ...PackageSpec) (jobID string, err error) {
 	return c.packageJob(ctx, "updatePackages", t, specs)
 }
 
 func (c *Client) packageJob(ctx context.Context, mutation string, t PackageType, specs []PackageSpec) (string, error) {
-	// updatePackages takes a nullable list and reads null as "everything";
-	// the other two require one, and an empty list there is a job that
-	// installs nothing. Refuse it rather than start one.
+	// Only updatePackages reads an empty list as "everything".
 	if len(specs) == 0 && mutation != "updatePackages" {
 		return "", fmt.Errorf("stash: %s: no packages given", mutation)
 	}
 	for _, s := range specs {
 		if s.ID == "" || s.SourceURL == "" {
-			// Stash matches on both, and a spec missing either silently
-			// matches nothing — the job runs and does nothing.
+			// Stash matches on both; a spec missing either matches nothing.
 			return "", fmt.Errorf("stash: %s: package spec needs both an id and a sourceURL, got %+v", mutation, s)
 		}
 	}

@@ -187,6 +187,18 @@ on retargeting, the steps are: replace `testdata/schema/`, run the tests (the
 schema check lists every request the new schema rejects), fix, run the live
 suite against the new release, add the row.
 
+## Server-made URLs
+
+Backups and anonymised copies are served from URLs Stash builds out of the
+request it received. Behind a proxy, or with an external URL configured, such
+a URL can name a host that answers browsers and not this process, so the
+client keeps the URL's path and re-roots it on the address it was built with.
+
+When a download dies of the HTTP client's own timeout, the error says so and
+names `WithHTTPClient`: net/http reports that timeout as a wrapped
+`context.DeadlineExceeded` too, and the fix (a client without a timeout) is
+the opposite of the fix for an expired caller context.
+
 ## Pagination
 
 `FindScenes` sorts by `path` ascending. Any stable sort would do; an unstable

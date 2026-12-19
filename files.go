@@ -8,27 +8,20 @@ import (
 	"strings"
 )
 
-// Folder is a directory Stash has indexed, or a folder inside a zip it has.
-//
-// ModTime is not carried: Stash declares a folder's mod_time non-null but
-// stores none for the folders inside a zip, so selecting it fails the whole
-// query on any library with a zipped gallery in it.
+// Folder is a directory Stash has indexed, or a folder inside a zip.
 type Folder struct {
 	ID       string `json:"id"`
 	Path     string `json:"path"`
 	Basename string `json:"basename"`
-	// ParentFolder is one level up, with only its ID and Path; it is nil
-	// for a library root.
+	// ParentFolder is nil for a library root.
 	ParentFolder *Folder `json:"parent_folder"`
-	// ZipFile is the archive a folder inside a zip lives in, with only its
-	// ID, Path and Basename, and is nil for a folder on disk.
+	// ZipFile is nil for a folder on disk.
 	ZipFile   *File  `json:"zip_file"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
 }
 
-// FolderFields is the selection the folder queries use, exported for the same
-// reason [SceneFields] is.
+// FolderFields is the selection the folder queries use.
 const FolderFields = `
 	id path basename created_at updated_at
 	parent_folder { id path }
@@ -37,21 +30,15 @@ const FolderFields = `
 // FileFilter selects files for [Client.FindFiles]. An unset field does not
 // filter.
 type FileFilter struct {
-	// PathContains matches the full path anywhere, BasenameContains only the
-	// file name.
 	PathContains     string
 	BasenameContains string
-	// ParentFolderIDs selects files directly inside any of these folders,
-	// or anywhere beneath them when Recursive is set.
+	// ParentFolderIDs: directly inside, or anywhere beneath with Recursive.
 	ParentFolderIDs []string
 	Recursive       bool
-	// HasScenes selects files that belong to a scene (true) or to none
-	// (false) — the second is how files a scan found but nothing uses are
-	// listed.
+	// HasScenes: belongs to a scene (true) or to none (false).
 	HasScenes *bool
 
-	// Criteria is merged into the criteria last, overriding a typed field on
-	// the same key: any criterion of Stash's FileFilterType, in its own notation.
+	// Criteria is merged last: any FileFilterType criterion.
 	Criteria map[string]any
 }
 
@@ -80,17 +67,13 @@ func (f FileFilter) criteria() map[string]any {
 // FolderFilter selects folders for [Client.FindFolders]. An unset field does
 // not filter.
 type FolderFilter struct {
-	// PathContains matches the full path anywhere, BasenameContains only the
-	// folder's own name.
 	PathContains     string
 	BasenameContains string
-	// ParentFolderIDs selects folders directly inside any of these, or
-	// anywhere beneath them when Recursive is set.
+	// ParentFolderIDs: directly inside, or anywhere beneath with Recursive.
 	ParentFolderIDs []string
 	Recursive       bool
 
-	// Criteria is merged into the criteria last, overriding a typed field on
-	// the same key: any criterion of Stash's FolderFilterType, in its own notation.
+	// Criteria is merged last: any FolderFilterType criterion.
 	Criteria map[string]any
 }
 
@@ -117,12 +100,8 @@ func parentFolderCriterion(ids []string, recursive bool) map[string]any {
 	return map[string]any{"value": ids, "modifier": "INCLUDES", "depth": depth}
 }
 
-// FindFiles returns one page of files plus the total count matching the
-// filter. Pages are 1-based and sorted by path, so paging is stable.
-//
-// This is every file Stash knows of — videos, images and zips — not only the
-// ones a scene uses. The fields of [File] that only a video has (dimensions,
-// codecs, duration) are zero on any other kind.
+// FindFiles returns one page of files, sorted by path, and the total: every
+// file Stash knows, not only videos.
 func (c *Client) FindFiles(ctx context.Context, filter FileFilter, page, perPage int) ([]File, int, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query: `query($filter: FindFilterType, $file_filter: FileFilterType) {
@@ -148,18 +127,14 @@ func (c *Client) FindFiles(ctx context.Context, filter FileFilter, page, perPage
 	return result.FindFiles.Files, result.FindFiles.Count, nil
 }
 
-// FindAllFiles pages through every file matching the filter, a hundred to a
-// request. Like [Client.FindAllScenes], on a large library it is hundreds of
-// requests: pass a non-nil progress to report it, and a cancellable context —
-// cancellation returns what was collected so far alongside ctx.Err().
+// FindAllFiles pages through every file matching the filter.
 func (c *Client) FindAllFiles(ctx context.Context, filter FileFilter, progress Progress) ([]File, error) {
 	return paginate(ctx, "files", 100, progress, func(page, perPage int) ([]File, int, error) {
 		return c.FindFiles(ctx, filter, page, perPage)
 	})
 }
 
-// FindFolders returns one page of folders plus the total count matching the
-// filter. Pages are 1-based and sorted by path, so paging is stable.
+// FindFolders returns one page of folders, sorted by path, and the total.
 func (c *Client) FindFolders(ctx context.Context, filter FolderFilter, page, perPage int) ([]Folder, int, error) {
 	data, err := c.do(ctx, graphqlRequest{
 		Query: `query($filter: FindFilterType, $folder_filter: FolderFilterType) {
@@ -185,8 +160,7 @@ func (c *Client) FindFolders(ctx context.Context, filter FolderFilter, page, per
 	return result.FindFolders.Folders, result.FindFolders.Count, nil
 }
 
-// FindAllFolders pages through every folder matching the filter, with the
-// progress and cancellation behaviour of [Client.FindAllFiles].
+// FindAllFolders pages through every folder matching the filter.
 func (c *Client) FindAllFolders(ctx context.Context, filter FolderFilter, progress Progress) ([]Folder, error) {
 	return paginate(ctx, "folders", 100, progress, func(page, perPage int) ([]Folder, int, error) {
 		return c.FindFolders(ctx, filter, page, perPage)
@@ -197,8 +171,7 @@ func pageFilter(page, perPage int) map[string]any {
 	return map[string]any{"page": page, "per_page": perPage, "sort": "path", "direction": "ASC"}
 }
 
-// paginate is the loop [Client.FindAllScenesSelecting] runs, for a finder
-// that returns a page and the total.
+// paginate collects every page from fetch, reporting progress.
 func paginate[T any](ctx context.Context, what string, perPage int, progress Progress, fetch func(page, perPage int) ([]T, int, error)) ([]T, error) {
 	var all []T
 	var total int
@@ -223,8 +196,7 @@ func paginate[T any](ctx context.Context, what string, perPage int, progress Pro
 	}
 }
 
-// FindFolder looks up one folder by id. found is false when there is no such
-// folder, which is not an error.
+// FindFolder looks up one folder by id.
 func (c *Client) FindFolder(ctx context.Context, id string) (folder *Folder, found bool, err error) {
 	if id == "" {
 		return nil, false, fmt.Errorf("stash: finding folder: no id")
@@ -232,9 +204,7 @@ func (c *Client) FindFolder(ctx context.Context, id string) (folder *Folder, fou
 	return c.findFolder(ctx, "id", id)
 }
 
-// FindFolderByPath looks up one folder by its path on disk, exactly as Stash
-// stored it, separators included. found is false when no such folder is
-// known, which is not an error.
+// FindFolderByPath looks up one folder by its path exactly as Stash stored it.
 func (c *Client) FindFolderByPath(ctx context.Context, path string) (folder *Folder, found bool, err error) {
 	if path == "" {
 		return nil, false, fmt.Errorf("stash: finding folder: no path")
@@ -269,11 +239,7 @@ func (c *Client) findFolder(ctx context.Context, by, value string) (*Folder, boo
 	return result.FindFolder, true, nil
 }
 
-// isFolderNotFound reports the errors findFolder raises for a folder that
-// simply is not there, for the reason [isFileNotFound] gives: the field is
-// non-null, so absence is an error. A lookup by path says "folder not found";
-// one by id leaks the database's "no rows" instead. Both are matched whole,
-// and anything else stays an error.
+// isFolderNotFound recognises the two messages Stash uses for a missing folder.
 func isFolderNotFound(err error) bool {
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) || len(apiErr.Errors) != 1 {

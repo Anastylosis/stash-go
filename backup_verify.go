@@ -16,35 +16,20 @@ import (
 // SQLiteMagic opens every SQLite 3 database file.
 const SQLiteMagic = "SQLite format 3\x00"
 
-// sqliteHeaderSize is the length of the SQLite file header, which is all
-// [VerifySQLite] reads.
 const sqliteHeaderSize = 100
 
 var (
-	// ErrNotSQLite means the file does not begin with [SQLiteMagic]:
-	// whatever was downloaded, it is not a database. A login page or a
-	// proxy's error page answering the download URL looks like this.
+	// ErrNotSQLite: the file does not begin with [SQLiteMagic].
 	ErrNotSQLite = errors.New("stash: not a SQLite database")
-	// ErrTruncatedBackup means the file is a SQLite database whose header
-	// describes more bytes than the file has. A transfer that dropped
-	// mid-stream looks like this, and the prefix it leaves opens fine.
+	// ErrTruncatedBackup: the header describes more bytes than the file has.
 	ErrTruncatedBackup = errors.New("stash: truncated backup")
-	// ErrBlobsNotVerifiable means [BackupOptions.IncludeBlobs] was set: a
-	// server keeping blobs on disk then answers with a zip of database and
-	// blobs, which is not a SQLite file and cannot be checked.
+	// ErrBlobsNotVerifiable: a backup with blobs is a zip, not a SQLite file.
 	ErrBlobsNotVerifiable = errors.New("stash: a backup with blobs cannot be verified")
 )
 
 // VerifySQLite reports whether r, of exactly size bytes, is a whole SQLite
-// database: it has to begin with [SQLiteMagic], and the page count in its
-// header has to agree with size.
-//
-// The page-count comparison is skipped, rather than failed, when the header's
-// count is not authoritative. SQLite only trusts it while the change counter
-// at offset 24 matches the version-valid-for number at offset 92, and a
-// database last written by a very old library leaves it zero. The magic is
-// still required in that case; the length simply cannot be confirmed from
-// the header alone.
+// database: the magic, and a header page count that agrees with size when the
+// header is authoritative.
 func VerifySQLite(r io.ReaderAt, size int64) error {
 	n := int64(sqliteHeaderSize)
 	if size < n {
@@ -80,8 +65,7 @@ func VerifySQLite(r io.ReaderAt, size int64) error {
 	return nil
 }
 
-// printable renders the start of a non-database file for an error message:
-// enough to recognise an HTML page, without pasting raw bytes into a log.
+// printable renders the start of a non-database file for an error message.
 func printable(b []byte) string {
 	out := make([]rune, 0, len(b))
 	for _, c := range b {
@@ -93,20 +77,16 @@ func printable(b []byte) string {
 	return string(out)
 }
 
-// BackupManifest records what [Client.DownloadVerifiedBackup] wrote and
-// which server it came from. It is written beside the backup as JSON.
+// BackupManifest records what [Client.DownloadVerifiedBackup] wrote and which
+// server it came from.
 type BackupManifest struct {
-	// File is the server's name for the backup, and the filename it was
-	// saved under.
 	File   string       `json:"file"`
 	Bytes  int64        `json:"bytes"`
 	SHA256 string       `json:"sha256"`
 	Server BackupServer `json:"server"`
 }
 
-// BackupServer is what a manifest records about the server a backup came
-// from. The database path in particular: a file called local.sqlite says
-// nothing about which machine or which Stash it belongs to.
+// BackupServer is what a manifest records about the server.
 type BackupServer struct {
 	Version      string `json:"version"`
 	Schema       int    `json:"schema"`
@@ -118,22 +98,8 @@ type BackupServer struct {
 // ManifestSuffix is appended to a backup's filename to name its manifest.
 const ManifestSuffix = ".manifest.json"
 
-// DownloadVerifiedBackup backs up the server's database into dir, checks
-// that what arrived is a whole SQLite database, and writes a manifest
-// beside it.
-//
-// The download lands in `<name>.part`, where name is the server's name for
-// the backup, and is renamed once [VerifySQLite] accepts it; the manifest
-// goes to `<name>.manifest.json`. Any failure removes the partial file and
-// returns the error, so the directory never holds a half-backup under a
-// usable name. [ErrNotSQLite] and [ErrTruncatedBackup] are the two ways the
-// transfer itself can be bad.
-//
-// The server is described before the backup is taken, and one that is not
-// [SystemStatus.Ready] is refused: a database mid-migration is the one
-// moment the file on disk is least worth having. Everything
-// [Client.DownloadBackup] says about timeouts applies here too. Blobs cannot
-// be included — see [ErrBlobsNotVerifiable].
+// DownloadVerifiedBackup backs up the database into dir, verifies it and writes
+// a manifest beside it; on any failure nothing is left under a usable name.
 func (c *Client) DownloadVerifiedBackup(ctx context.Context, opts BackupOptions, dir string) (BackupManifest, error) {
 	if opts.IncludeBlobs {
 		return BackupManifest{}, ErrBlobsNotVerifiable
@@ -204,8 +170,8 @@ func (c *Client) DownloadVerifiedBackup(ctx context.Context, opts BackupOptions,
 	return m, nil
 }
 
-// describeForBackup gathers what the manifest records about the server, and
-// refuses one that is not ready.
+// describeForBackup gathers the manifest's server record and refuses a server
+// that is not ready.
 func (c *Client) describeForBackup(ctx context.Context) (BackupServer, error) {
 	status, err := c.SystemStatus(ctx)
 	if err != nil {

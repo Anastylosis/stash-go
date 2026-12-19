@@ -1054,9 +1054,12 @@ Install, update and uninstall are background jobs and return an id for
   together, so a spec missing either runs a job that installs nothing and
   reports success. `InstallPackages` refuses one rather than let that happen.
 
-Against a server older than 0.25 every call here returns `ErrNoPackageManager`
-wrapping the server's own message, rather than a bare "Cannot query field"
-that reads like a bug in this library.
+Installing a package that is already installed reinstalls it at the index's
+current version, which is how an update is forced; `UpdatePackages` with no
+specs updates every installed package of that type. `UninstallPackages`
+deletes the package's directory on the server, with anything the plugin wrote
+inside it. `InstalledPackages` lists what is installed whether or not its
+source is still configured.
 
 `Plugins` is the separate question of what the server has *loaded*: a plugin
 installed from a source appears in both lists, one dropped into the plugins
@@ -1482,6 +1485,42 @@ has it.
 `Input` does the converting: heights and weights arrive as strings and
 sometimes with a unit attached, aliases arrive comma-separated where the input
 wants a list, and the first image is the one to keep.
+
+### Configuring stash-boxes
+
+```go
+boxes, err := c.StashBoxConfigs(ctx) // with API keys
+boxes = append(boxes, stash.StashBoxConfig{Name: "Example", Endpoint: url, APIKey: key})
+err = c.SetStashBoxes(ctx, boxes)
+valid, status, err := c.ValidateStashBox(ctx, url, key)
+```
+
+`SetStashBoxes` **replaces** the list: passing one box removes every other,
+API keys and all, without asking. Read, append, send back. An empty list
+removes them all and is not refused. `StashBoxConfig` carries the key because
+rewriting the list means sending back the keys of the boxes kept; `StashBox`
+from `StashBoxes` deliberately does not, and is the one to use for anything
+that only needs to know which boxes exist. `MaxRequestsPerMinute` of zero
+means the server's default, not "no requests".
+
+`ValidateStashBox` makes the *server* try the box with that key, so it tests
+the server's route to the box, which is what matters when the two are on
+different machines.
+
+### Submitting to a stash-box
+
+```go
+draftID, err := c.SubmitSceneDraft(ctx, sceneID, endpoint)
+draftID, err = c.SubmitPerformerDraft(ctx, performerID, endpoint)
+ok, err := c.SubmitFingerprints(ctx, endpoint, sceneIDs...)
+```
+
+A draft is not an edit: it lands on the stash-box as a proposal that someone,
+usually the submitter, turns into a create or a modify through the box's own
+interface. Nothing changes upstream until they do. An empty draft id means the
+box declined it. `SubmitFingerprints` sends the scenes' file hashes against
+the entries they are already linked to; a scene without a stash id for that
+box contributes nothing.
 
 ### Batch tagging against a stash-box
 
