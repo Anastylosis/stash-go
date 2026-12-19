@@ -51,7 +51,7 @@ func (c *Client) savedSceneCriteria(ctx context.Context, filter SceneFilter) (ma
 	}
 
 	if filter.PathContains != "" {
-		out["path"] = map[string]any{"modifier": "INCLUDES", "value": filter.PathContains}
+		out["path"] = contains(filter.PathContains)
 	}
 
 	if len(filter.TagNames) > 0 && len(filter.ExcludeTagNames) > 0 {

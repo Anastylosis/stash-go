@@ -210,8 +210,8 @@ func TestFindStudiosFiltersByNameAndAlias(t *testing.T) {
 		t.Errorf("got %d of %d: %+v", len(got), count, got)
 	}
 	b, _ := json.Marshal(capt.reqs[0].Variables["studio_filter"])
-	if !strings.Contains(string(b), `"aliases":{"modifier":"INCLUDES","value":"alt"}`) ||
-		!strings.Contains(string(b), `"name":{"modifier":"INCLUDES","value":"ex"}`) {
+	if !strings.Contains(string(b), `"aliases":{"modifier":"INCLUDES","value":"\"alt\""}`) ||
+		!strings.Contains(string(b), `"name":{"modifier":"INCLUDES","value":"\"ex\""}`) {
 		t.Errorf("filter = %s", b)
 	}
 	if len(StudioFilter{}.criteria()) != 0 {

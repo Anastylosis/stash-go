@@ -102,7 +102,7 @@ func stashIDCriterion(modifier, endpoint string) (map[string]any, error) {
 // criteria.
 func addShapeCriteria(sceneFilter map[string]any, filter SceneFilter) error {
 	if filter.TitleContains != "" {
-		sceneFilter["title"] = map[string]any{"value": filter.TitleContains, "modifier": "INCLUDES"}
+		sceneFilter["title"] = contains(filter.TitleContains)
 	}
 	if filter.Missing != "" {
 		sceneFilter["is_missing"] = filter.Missing
@@ -272,10 +272,7 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 	}
 
 	if filter.PathContains != "" {
-		sceneFilter["path"] = map[string]any{
-			"value":    filter.PathContains,
-			"modifier": "INCLUDES",
-		}
+		sceneFilter["path"] = contains(filter.PathContains)
 	}
 
 	if filter.UpdatedAfter != "" {

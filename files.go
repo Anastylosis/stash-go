@@ -45,10 +45,10 @@ type FileFilter struct {
 func (f FileFilter) criteria() map[string]any {
 	out := map[string]any{}
 	if f.PathContains != "" {
-		out["path"] = map[string]any{"value": f.PathContains, "modifier": "INCLUDES"}
+		out["path"] = contains(f.PathContains)
 	}
 	if f.BasenameContains != "" {
-		out["basename"] = map[string]any{"value": f.BasenameContains, "modifier": "INCLUDES"}
+		out["basename"] = contains(f.BasenameContains)
 	}
 	if len(f.ParentFolderIDs) > 0 {
 		out["parent_folder"] = parentFolderCriterion(f.ParentFolderIDs, f.Recursive)
@@ -80,10 +80,10 @@ type FolderFilter struct {
 func (f FolderFilter) criteria() map[string]any {
 	out := map[string]any{}
 	if f.PathContains != "" {
-		out["path"] = map[string]any{"value": f.PathContains, "modifier": "INCLUDES"}
+		out["path"] = contains(f.PathContains)
 	}
 	if f.BasenameContains != "" {
-		out["basename"] = map[string]any{"value": f.BasenameContains, "modifier": "INCLUDES"}
+		out["basename"] = contains(f.BasenameContains)
 	}
 	if len(f.ParentFolderIDs) > 0 {
 		out["parent_folder"] = parentFolderCriterion(f.ParentFolderIDs, f.Recursive)

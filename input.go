@@ -76,3 +76,9 @@ func mergeCriteria(out, extra map[string]any) {
 		out[k] = v
 	}
 }
+
+// contains is Stash's substring criterion. The value is quoted: unquoted,
+// Stash splits it on spaces and matches any one word.
+func contains(v string) map[string]any {
+	return map[string]any{"value": `"` + v + `"`, "modifier": "INCLUDES"}
+}

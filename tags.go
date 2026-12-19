@@ -116,10 +116,10 @@ type TagFilter struct {
 func (f TagFilter) criteria() map[string]any {
 	out := map[string]any{}
 	if f.NameContains != "" {
-		out["name"] = map[string]any{"value": f.NameContains, "modifier": "INCLUDES"}
+		out["name"] = contains(f.NameContains)
 	}
 	if f.AliasContains != "" {
-		out["aliases"] = map[string]any{"value": f.AliasContains, "modifier": "INCLUDES"}
+		out["aliases"] = contains(f.AliasContains)
 	}
 	mergeCriteria(out, f.Criteria)
 	return out

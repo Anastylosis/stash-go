@@ -147,3 +147,13 @@ sv, err := c.ServerVersion(ctx) // sv.Version
 
 It has been a no-op since captions joined the default selection. Delete the
 option from `NewClient` calls; captions are always read.
+
+### Behaviour: a `…Contains` filter matches the whole phrase
+
+`TitleContains`, `PathContains`, `NameContains`, `AliasContains` and
+`BasenameContains` now match their value as one substring. Before, a value
+with spaces was handed to Stash as is, and Stash matches an unquoted value
+with spaces if **any one** of its words appears: `NameContains: "big red"`
+matched every name containing "big" or "red". stash-go now quotes the value,
+which is Stash's own syntax for "this exact text". Single-word values are
+unaffected.

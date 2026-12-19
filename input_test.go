@@ -64,3 +64,10 @@ func TestClearingCustomFieldsReplacesThemWithNothing(t *testing.T) {
 		t.Errorf("input = %s", b)
 	}
 }
+
+// Unquoted, Stash splits a substring value on spaces and matches any word.
+func TestContainsQuotesTheValue(t *testing.T) {
+	if got := contains("rig part")["value"]; got != `"rig part"` {
+		t.Errorf("value = %v", got)
+	}
+}

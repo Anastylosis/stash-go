@@ -527,7 +527,9 @@ studios, count, err := c.FindStudios(ctx, stash.StudioFilter{AliasContains: "exa
 tags, count, err := c.FindTags(ctx, stash.TagFilter{NameContains: "outdoor"}, 1, 50)
 ```
 
-`FindStudios` and `FindTags` match by substring, case-insensitively. A name
+`FindStudios` and `FindTags` match by substring, case-insensitively, and a
+value with spaces matches as one phrase (stash-go quotes it; Stash would
+otherwise match any one of its words). A name
 and an alias set together must both match; to find "named or also known as",
 search twice. `FindStudioIDByName` and `FindTagIDByName` are the exact lookups.
 

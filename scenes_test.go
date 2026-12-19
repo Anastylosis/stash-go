@@ -156,7 +156,7 @@ func TestFindScenesBuildsFilter(t *testing.T) {
 	if got := sf["stash_id_endpoint"].(map[string]any)["modifier"]; got != "IS_NULL" {
 		t.Errorf("HasStashID=false should map to IS_NULL, got %v", got)
 	}
-	if got := sf["path"].(map[string]any)["value"]; got != "/archive/" {
+	if got := sf["path"].(map[string]any)["value"]; got != `"/archive/"` {
 		t.Errorf("path value = %v", got)
 	}
 }
@@ -736,7 +736,7 @@ func TestSceneFilterTitleAndMissing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if title := got["title"].(map[string]any); title["value"] != "beach" || title["modifier"] != "INCLUDES" {
+	if title := got["title"].(map[string]any); title["value"] != `"beach"` || title["modifier"] != "INCLUDES" {
 		t.Errorf("title = %v", title)
 	}
 	if got["is_missing"] != "date" {

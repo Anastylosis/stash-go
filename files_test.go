@@ -48,9 +48,9 @@ func TestFindFilesPinsTheRequestAndDecodes(t *testing.T) {
 		t.Errorf("query = %s", req.Query)
 	}
 	got, _ := json.Marshal(req.Variables)
-	const want = `{"file_filter":{"basename":{"modifier":"INCLUDES","value":".mp4"},` +
+	const want = `{"file_filter":{"basename":{"modifier":"INCLUDES","value":"\".mp4\""},` +
 		`"parent_folder":{"depth":-1,"modifier":"INCLUDES","value":["5"]},` +
-		`"path":{"modifier":"INCLUDES","value":"/lib"},` +
+		`"path":{"modifier":"INCLUDES","value":"\"/lib\""},` +
 		`"scene_count":{"modifier":"EQUALS","value":0}},` +
 		`"filter":{"direction":"ASC","page":2,"per_page":50,"sort":"path"}}`
 	if string(got) != want {
@@ -104,7 +104,7 @@ func TestFindFoldersPinsTheRequestAndDecodes(t *testing.T) {
 	got, _ := json.Marshal(req.Variables)
 	const want = `{"filter":{"direction":"ASC","page":1,"per_page":3,"sort":"path"},` +
 		`"folder_filter":{"parent_folder":{"depth":0,"modifier":"INCLUDES","value":["562"]},` +
-		`"path":{"modifier":"INCLUDES","value":"photos"}}}`
+		`"path":{"modifier":"INCLUDES","value":"\"photos\""}}}`
 	if string(got) != want {
 		t.Errorf("variables = %s\nwant        %s", got, want)
 	}
