@@ -91,6 +91,10 @@ delete files.
   `/scratch`; anywhere else it refuses before writing anything. Each test
   removes what it created, so the suite can run repeatedly on one rig.
 
+CI runs both on every push and pull request, in the `rig` job of
+`.github/workflows/ci.yml`, with the same two commands — so a failure there
+reproduces locally with `dev/reset.sh && dev/test.sh`.
+
 Both run with the schema check of the unit tests, so every request a live test
 sends is also validated against the target schema.
 
