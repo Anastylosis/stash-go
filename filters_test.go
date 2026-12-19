@@ -111,13 +111,13 @@ func TestSaveSceneFilterDateRange(t *testing.T) {
 func TestSaveSceneFilterWritesTagsAsItems(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(
-		`{"data":{"findTags":{"tags":[{"id":"4","name":"HD Available"}]}}}`,
+		`{"data":{"findTags":{"tags":[{"id":"4","name":"Example Tag"}]}}}`,
 		`{"data":{"findSavedFilters":[]}}`,
 		`{"data":{"saveFilter":{"id":"1"}}}`))
 	defer srv.Close()
 
 	if _, err := NewClient(srv.URL).SaveSceneFilter(context.Background(), "untagged",
-		SceneFilter{ExcludeTagNames: []string{"HD Available"}}, nil); err != nil {
+		SceneFilter{ExcludeTagNames: []string{"Example Tag"}}, nil); err != nil {
 		t.Fatalf("SaveSceneFilter: %v", err)
 	}
 	tags := criteria(t, capt.reqs[2], "tags")
@@ -134,7 +134,7 @@ func TestSaveSceneFilterWritesTagsAsItems(t *testing.T) {
 		t.Errorf("id = %v, want the number 4", item["id"])
 	}
 	// Stash percent-encodes the label it prints, so this does too.
-	if item["label"] != "HD%20Available" {
+	if item["label"] != "Example%20Tag" {
 		t.Errorf("label = %v", item["label"])
 	}
 	if value["depth"] != float64(0) {

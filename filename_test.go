@@ -19,24 +19,24 @@ func TestParseFilename(t *testing.T) {
 		},
 		{
 			name:      "title with dash",
-			basename:  "2023-10-24_Codi.Vore-How.Women.Orgasm.-.Codi.Vore_1080p.mp4",
+			basename:  "2023-10-24_Ann.Example-How.It.Works.-.Ann.Example_1080p.mp4",
 			wantDate:  "2023-10-24",
-			wantTitle: "How Women Orgasm - Codi Vore",
-			wantPerf:  []string{"Codi Vore"},
+			wantTitle: "How It Works - Ann Example",
+			wantPerf:  []string{"Ann Example"},
 		},
 		{
 			name:      "4k resolution",
-			basename:  "2022-08-24_Angel.The.Dreamgirl-716.She.Makes.You.Hungry_4k.mp4",
+			basename:  "2022-08-24_The.Example.Name-716.A.Numbered.Title_4k.mp4",
 			wantDate:  "2022-08-24",
-			wantTitle: "716 She Makes You Hungry",
-			wantPerf:  []string{"Angel The Dreamgirl"},
+			wantTitle: "716 A Numbered Title",
+			wantPerf:  []string{"The Example Name"},
 		},
 		{
 			name:      "8k resolution",
-			basename:  "2025-07-03_Gigi.Dior-Breeding.Gigi.Dior_8k.mp4",
+			basename:  "2025-07-03_Bea.Sample-Meet.Bea.Sample_8k.mp4",
 			wantDate:  "2025-07-03",
-			wantTitle: "Breeding Gigi Dior",
-			wantPerf:  []string{"Gigi Dior"},
+			wantTitle: "Meet Bea Sample",
+			wantPerf:  []string{"Bea Sample"},
 		},
 		{
 			name:      "import suffix",
@@ -94,9 +94,9 @@ func TestParseFilename(t *testing.T) {
 func TestParseFilenameReturnsFalseForJunk(t *testing.T) {
 	junk := []string{
 		"random_garbage_4k_encoded.mp4",
-		"🎄No PPV 🎄 Justine Jakobs 🌽 OnlyFans.mp4",
+		"🎄No Extras 🎄 Some Name 🌽 Some Site.mp4",
 		"tbkjnjkvfucrkfobvnuewewtgwiihcdg.mp4",
-		"Gigi Dior - Oil Anal and MILF - Big Wet Tits 24 - ELEGANT ANGEL.mp4",
+		"Some Name - A Title - Series 24 - SOME STUDIO.mp4",
 	}
 	for _, name := range junk {
 		if pf, ok := ParseFilename(name); ok {

@@ -31,7 +31,7 @@ jobs:
       binary-name: stash-go
       artifacts: false
       # No manual-smoke-gate, deliberately, though the sibling repos have
-      # one. Theirs bridges a real gap: CI cannot run fss's scraper smoke
+      # one. Theirs bridges a real gap: CI cannot run their scraper smoke
       # tests or drive a live Stash, so a human attests to what the runner
       # could not check. Nothing here is in that position — the unit suite is
       # hermetic and complete, and the optional live suite is read-only. A

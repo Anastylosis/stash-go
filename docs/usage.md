@@ -308,7 +308,7 @@ scenes, err := c.FindAllScenes(ctx, stash.SceneFilter{}, func(fetched, total int
 })
 ```
 
-This is slow on a large instance — a 61k-scene library is several minutes and
+This is slow on a large instance — a library of tens of thousands of scenes is several minutes and
 hundreds of requests. Pass a cancellable context; on cancellation you get what
 was collected so far *and* `ctx.Err()`, so partial work is not thrown away.
 
@@ -650,7 +650,7 @@ saved:  "date": {"modifier": "NOT_NULL", "value": {"value": ""}}
 
 query:  "tags": {"modifier": "EXCLUDES", "value": ["4"], "depth": 0}
 saved:  "tags": {"modifier": "EXCLUDES",
-                 "value": {"depth": 0, "items": [{"id": 4, "label": "HD%20Available"}]}}
+                 "value": {"depth": 0, "items": [{"id": 4, "label": "Example%20Tag"}]}}
 ```
 
 Booleans are stringly typed there too — `organized` is the string `"false"`.
@@ -1119,7 +1119,7 @@ err = json.Unmarshal(raw, &result)
 ## Plugin settings and the whole configuration
 
 ```go
-settings, err := c.PluginSettings(ctx, "moansubs") // from moansubs.yml
+settings, err := c.PluginSettings(ctx, "example") // from example.yml
 all, err := c.Configuration(ctx)                   // the whole tree, decoded
 ```
 
@@ -1309,7 +1309,7 @@ instead of leaving it on the server, with the same transfer caveats as
 ```go
 st, err := c.DLNAStatus(ctx)
 err = c.EnableDLNA(ctx, 2*time.Hour)          // 0 means until disabled
-err = c.AllowDLNAIP(ctx, "192.168.1.20", 0)   // 0 means until the server restarts
+err = c.AllowDLNAIP(ctx, "192.0.2.20", 0)   // 0 means until the server restarts
 ```
 
 None of this touches the configuration: a temporary enable is forgotten on

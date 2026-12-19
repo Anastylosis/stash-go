@@ -7,14 +7,14 @@ import (
 
 func TestPluginSettingsDecodes(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"configuration":{"plugins":{
-	  "moansubs":{"server_url":"https://moansubs.org","exact_mode":true,"hide_push_button":null},
+	  "example":{"server_url":"https://plugin.test","exact_mode":true,"hide_push_button":null},
 	  "other":{"x":1}}}}}`))
 
-	got, err := c.PluginSettings(context.Background(), "moansubs")
+	got, err := c.PluginSettings(context.Background(), "example")
 	if err != nil {
 		t.Fatalf("PluginSettings: %v", err)
 	}
-	if got["server_url"] != "https://moansubs.org" {
+	if got["server_url"] != "https://plugin.test" {
 		t.Errorf("server_url = %v", got["server_url"])
 	}
 	if got["exact_mode"] != true {
@@ -34,7 +34,7 @@ func TestPluginSettingsDecodes(t *testing.T) {
 // so neither is an error.
 func TestPluginSettingsUnknownPluginIsEmptyNotAnError(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"configuration":{"plugins":{"other":{"x":1}}}}}`))
-	got, err := c.PluginSettings(context.Background(), "moansubs")
+	got, err := c.PluginSettings(context.Background(), "example")
 	if err != nil {
 		t.Fatalf("PluginSettings: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestPluginSettingsUnknownPluginIsEmptyNotAnError(t *testing.T) {
 
 func TestPluginSettingsNoPluginsAtAll(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"configuration":{"plugins":null}}}`))
-	got, err := c.PluginSettings(context.Background(), "moansubs")
+	got, err := c.PluginSettings(context.Background(), "example")
 	if err != nil {
 		t.Fatalf("PluginSettings: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestPluginSettingsNoPluginsAtAll(t *testing.T) {
 
 func TestPluginSettingsSurfacesServerError(t *testing.T) {
 	_, c := server(t, reply(`{"errors":[{"message":"not authorised"}]}`))
-	if _, err := c.PluginSettings(context.Background(), "moansubs"); err == nil {
+	if _, err := c.PluginSettings(context.Background(), "example"); err == nil {
 		t.Error("PluginSettings = nil error, want the server's rejection")
 	}
 }

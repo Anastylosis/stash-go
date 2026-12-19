@@ -48,7 +48,7 @@ func TestUnionWithNoSourcesIsZero(t *testing.T) {
 func TestUnionFillsEmptyScalarsFromTheFirstSourceThatHasOne(t *testing.T) {
 	dst := Scene{ID: "K"}
 	srcs := []Scene{
-		{ID: "L1", Director: "Steven Spielberg"},
+		{ID: "L1", Director: "A Director"},
 		{ID: "L2", Title: "Real Title", Details: "Real details", Director: "someone else", Studio: &Studio{ID: "s9"}},
 	}
 
@@ -59,7 +59,7 @@ func TestUnionFillsEmptyScalarsFromTheFirstSourceThatHasOne(t *testing.T) {
 	if u.Details == nil || *u.Details != "Real details" {
 		t.Errorf("Details = %v", u.Details)
 	}
-	if u.Director == nil || *u.Director != "Steven Spielberg" {
+	if u.Director == nil || *u.Director != "A Director" {
 		t.Errorf("Director = %v", u.Director)
 	}
 	if u.StudioID == nil || *u.StudioID != "s9" {
@@ -125,14 +125,14 @@ func TestUnionOrganizedIfAnyCopyWas(t *testing.T) {
 }
 
 func TestUnionStashIDsDeduplicateAcrossEndpoints(t *testing.T) {
-	dst := Scene{StashIDs: []StashID{{Endpoint: "https://stashdb.org", ID: "abc"}}}
+	dst := Scene{StashIDs: []StashID{{Endpoint: "https://box-a.test", ID: "abc"}}}
 	src := Scene{StashIDs: []StashID{
-		{Endpoint: "https://stashdb.org", ID: "abc"},
-		{Endpoint: "https://fansdb.cc", ID: "xyz"},
+		{Endpoint: "https://box-a.test", ID: "abc"},
+		{Endpoint: "https://box-b.test", ID: "xyz"},
 	}}
 
 	u, conflicts := Union(dst, []Scene{src}, DefaultUnionPolicy())
-	want := []StashID{{Endpoint: "https://stashdb.org", ID: "abc"}, {Endpoint: "https://fansdb.cc", ID: "xyz"}}
+	want := []StashID{{Endpoint: "https://box-a.test", ID: "abc"}, {Endpoint: "https://box-b.test", ID: "xyz"}}
 	if !reflect.DeepEqual(u.StashIDs, want) {
 		t.Errorf("StashIDs = %v, want %v", u.StashIDs, want)
 	}
@@ -142,21 +142,21 @@ func TestUnionStashIDsDeduplicateAcrossEndpoints(t *testing.T) {
 }
 
 func TestUnionReportsAConflictingStashIDAndKeepsTheDestinations(t *testing.T) {
-	dst := Scene{StashIDs: []StashID{{Endpoint: "https://stashdb.org", ID: "abc"}}}
+	dst := Scene{StashIDs: []StashID{{Endpoint: "https://box-a.test", ID: "abc"}}}
 	srcs := []Scene{
-		{StashIDs: []StashID{{Endpoint: "https://stashdb.org", ID: "def"}}},
-		{StashIDs: []StashID{{Endpoint: "https://fansdb.cc", ID: "x1"}}},
-		{StashIDs: []StashID{{Endpoint: "https://fansdb.cc", ID: "x2"}}},
+		{StashIDs: []StashID{{Endpoint: "https://box-a.test", ID: "def"}}},
+		{StashIDs: []StashID{{Endpoint: "https://box-b.test", ID: "x1"}}},
+		{StashIDs: []StashID{{Endpoint: "https://box-b.test", ID: "x2"}}},
 	}
 
 	u, conflicts := Union(dst, srcs, DefaultUnionPolicy())
-	want := []StashID{{Endpoint: "https://stashdb.org", ID: "abc"}, {Endpoint: "https://fansdb.cc", ID: "x1"}}
+	want := []StashID{{Endpoint: "https://box-a.test", ID: "abc"}, {Endpoint: "https://box-b.test", ID: "x1"}}
 	if !reflect.DeepEqual(u.StashIDs, want) {
 		t.Errorf("StashIDs = %v, want %v", u.StashIDs, want)
 	}
 	wantConflicts := []Conflict{
-		{Endpoint: "https://stashdb.org", Kept: "abc", Dropped: "def"},
-		{Endpoint: "https://fansdb.cc", Kept: "x1", Dropped: "x2"},
+		{Endpoint: "https://box-a.test", Kept: "abc", Dropped: "def"},
+		{Endpoint: "https://box-b.test", Kept: "x1", Dropped: "x2"},
 	}
 	if !reflect.DeepEqual(conflicts, wantConflicts) {
 		t.Errorf("conflicts = %+v, want %+v", conflicts, wantConflicts)
@@ -164,8 +164,8 @@ func TestUnionReportsAConflictingStashIDAndKeepsTheDestinations(t *testing.T) {
 }
 
 func TestUnionConflictAloneLeavesStashIDsUntouched(t *testing.T) {
-	dst := Scene{StashIDs: []StashID{{Endpoint: "https://stashdb.org", ID: "abc"}}}
-	src := Scene{StashIDs: []StashID{{Endpoint: "https://stashdb.org", ID: "def"}}}
+	dst := Scene{StashIDs: []StashID{{Endpoint: "https://box-a.test", ID: "abc"}}}
+	src := Scene{StashIDs: []StashID{{Endpoint: "https://box-a.test", ID: "def"}}}
 
 	u, conflicts := Union(dst, []Scene{src}, DefaultUnionPolicy())
 	if u.StashIDs != nil {

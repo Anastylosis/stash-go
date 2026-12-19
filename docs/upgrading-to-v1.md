@@ -14,8 +14,8 @@ go build ./... && go vet ./...
 The compiler finds every signature change below. The entries marked
 **behaviour** do not fail to compile, so search for them by name.
 
-Consumers known to be on v0.x: fss, Custodian, Spolia (v0.11.0) and MoanSubs
-(v0.10.0 — read `../stash-go-bump-v0.11.0.md` for the v0.11 changes first).
+A caller still on v0.10 has the v0.11 changes to make as well: exact-match
+name lookups, and an error for an empty list where v0.10 sent nothing.
 
 ## License
 

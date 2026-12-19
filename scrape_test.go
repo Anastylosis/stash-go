@@ -425,10 +425,10 @@ func TestScrapeStudiosAndTagsRequireBothArguments(t *testing.T) {
 func TestListScrapersPinsTheRequestAndDecodes(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(`{"data":{"listScrapers":[
-		{"id":"ActiveDuty","name":"Active Duty",
-		 "performer":{"urls":["activeduty.com/en/pornstar/"],"supported_scrapes":["NAME","FRAGMENT","URL"]},
-		 "scene":{"urls":["activeduty.com/en/video/"],"supported_scrapes":["FRAGMENT","NAME","URL"]}},
-		{"id":"OnlyScenes","name":"Only Scenes","performer":null,
+		{"id":"ExampleSite","name":"Example Site",
+		 "performer":{"urls":["site.test/people/"],"supported_scrapes":["NAME","FRAGMENT","URL"]},
+		 "scene":{"urls":["site.test/videos/"],"supported_scrapes":["FRAGMENT","NAME","URL"]}},
+		{"id":"SearchOnly","name":"Search Only","performer":null,
 		 "scene":{"urls":null,"supported_scrapes":["NAME"]}}]}}`))
 	defer srv.Close()
 
@@ -436,8 +436,8 @@ func TestListScrapersPinsTheRequestAndDecodes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListScrapers: %v", err)
 	}
-	if len(got) != 2 || got[0].ID != "ActiveDuty" || got[0].Performer == nil ||
-		got[0].Performer.URLs[0] != "activeduty.com/en/pornstar/" || len(got[0].Scene.SupportedScrapes) != 3 {
+	if len(got) != 2 || got[0].ID != "ExampleSite" || got[0].Performer == nil ||
+		got[0].Performer.URLs[0] != "site.test/people/" || len(got[0].Scene.SupportedScrapes) != 3 {
 		t.Fatalf("got %+v", got)
 	}
 	if got[1].Performer != nil || got[1].Scene == nil || got[1].Scene.URLs != nil {

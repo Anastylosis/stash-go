@@ -204,6 +204,6 @@ the opposite of the fix for an expired caller context.
 `FindScenes` sorts by `path` ascending. Any stable sort would do; an unstable
 one silently drops and repeats rows across pages as the server reorders.
 
-`FindAllScenes` pages at 100. On a 61k-scene library that is ~613 requests and
+`FindAllScenes` pages at 100. On a library of 60,000 scenes that is 600 requests and
 several minutes, which is why it takes a progress callback and why cancellation
 returns the partial result alongside `ctx.Err()` rather than discarding the work.

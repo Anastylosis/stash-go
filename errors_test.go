@@ -250,8 +250,8 @@ func everyCall() []call {
 		{name: "DLNAStatus", run: func(ctx context.Context, c *Client) error { _, err := c.DLNAStatus(ctx); return err }},
 		{name: "EnableDLNA", run: func(ctx context.Context, c *Client) error { return c.EnableDLNA(ctx, time.Hour) }},
 		{name: "DisableDLNA", run: func(ctx context.Context, c *Client) error { return c.DisableDLNA(ctx, 0) }},
-		{name: "AllowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.AllowDLNAIP(ctx, "192.168.1.20", 0) }},
-		{name: "DisallowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.DisallowDLNAIP(ctx, "192.168.1.20") }},
+		{name: "AllowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.AllowDLNAIP(ctx, "192.0.2.20", 0) }},
+		{name: "DisallowDLNAIP", run: func(ctx context.Context, c *Client) error { return c.DisallowDLNAIP(ctx, "192.0.2.20") }},
 		{name: "ScrapePerformerURL", run: func(ctx context.Context, c *Client) error {
 			_, _, err := c.ScrapePerformerURL(ctx, "https://x.test/p")
 			return err

@@ -417,12 +417,12 @@ func TestSceneFilterDateBounds(t *testing.T) {
 func TestSceneFilterTagNames(t *testing.T) {
 	capt := &capture{}
 	srv := httptest.NewServer(capt.handler(
-		`{"data":{"findTags":{"tags":[{"id":"9","name":"date_from_scene"}]}}}`,
+		`{"data":{"findTags":{"tags":[{"id":"9","name":"needs_review"}]}}}`,
 		`{"data":{"findScenes":{"count":0,"scenes":[]}}}`))
 	defer srv.Close()
 
 	if _, _, err := NewClient(srv.URL).FindScenes(context.Background(),
-		SceneFilter{ExcludeTagNames: []string{"date_from_scene"}}, 1, 10); err != nil {
+		SceneFilter{ExcludeTagNames: []string{"needs_review"}}, 1, 10); err != nil {
 		t.Fatalf("FindScenes: %v", err)
 	}
 	b, _ := json.Marshal(capt.reqs[1].Variables["scene_filter"])

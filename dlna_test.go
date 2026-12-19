@@ -10,8 +10,8 @@ import (
 
 func TestDLNAStatusDecodes(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"dlnaStatus":{"running":true,"until":"2026-01-01T12:00:00Z",
-		"recentIPAddresses":["192.168.1.20","192.168.1.21"],
-		"allowedIPAddresses":[{"ipAddress":"192.168.1.20","until":null}]}}}`))
+		"recentIPAddresses":["192.0.2.20","192.0.2.21"],
+		"allowedIPAddresses":[{"ipAddress":"192.0.2.20","until":null}]}}}`))
 
 	got, err := c.DLNAStatus(context.Background())
 	if err != nil {
@@ -28,7 +28,7 @@ func TestDLNAStatusDecodes(t *testing.T) {
 	if len(got.AllowedIPAddresses) != 1 || got.AllowedIPAddresses[0].Until != nil {
 		t.Errorf("allowed = %+v", got.AllowedIPAddresses)
 	}
-	if got.AllowedIPAddresses[0].Address != "192.168.1.20" {
+	if got.AllowedIPAddresses[0].Address != "192.0.2.20" {
 		t.Errorf("address = %q", got.AllowedIPAddresses[0].Address)
 	}
 }
@@ -95,11 +95,11 @@ func TestAllowDLNAIPSendsAddressAndDuration(t *testing.T) {
 	srv := httptest.NewServer(capt.handler(`{"data":{"addTempDLNAIP":true}}`))
 	defer srv.Close()
 
-	if err := NewClient(srv.URL).AllowDLNAIP(context.Background(), "192.168.1.20", time.Hour); err != nil {
+	if err := NewClient(srv.URL).AllowDLNAIP(context.Background(), "192.0.2.20", time.Hour); err != nil {
 		t.Fatalf("AllowDLNAIP: %v", err)
 	}
 	in := sentInput(t, capt.reqs[0])
-	if in["address"] != "192.168.1.20" || in["duration"] != float64(60) {
+	if in["address"] != "192.0.2.20" || in["duration"] != float64(60) {
 		t.Errorf("input = %v", in)
 	}
 }
@@ -109,10 +109,10 @@ func TestDisallowDLNAIP(t *testing.T) {
 	srv := httptest.NewServer(capt.handler(`{"data":{"removeTempDLNAIP":true}}`))
 	defer srv.Close()
 
-	if err := NewClient(srv.URL).DisallowDLNAIP(context.Background(), "192.168.1.20"); err != nil {
+	if err := NewClient(srv.URL).DisallowDLNAIP(context.Background(), "192.0.2.20"); err != nil {
 		t.Fatalf("DisallowDLNAIP: %v", err)
 	}
-	if got := sentInput(t, capt.reqs[0])["address"]; got != "192.168.1.20" {
+	if got := sentInput(t, capt.reqs[0])["address"]; got != "192.0.2.20" {
 		t.Errorf("address = %v", got)
 	}
 }

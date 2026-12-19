@@ -10,7 +10,7 @@ import (
 
 func TestFindTagByIDDecodes(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findTag":{
-		"id":"5","name":"date_from_scene","description":"read off the video",
+		"id":"5","name":"needs_review","description":"read off the video",
 		"aliases":["from the card"],"scene_count":2070,
 		"parents":[{"id":"1","name":"dates"}],"children":[]}}}`))
 
@@ -108,7 +108,7 @@ func TestDeleteTagsWithNothingToDo(t *testing.T) {
 
 func TestTagsPagesAndCounts(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"findTags":{"count":212,"tags":[
-		{"id":"5","name":"date_from_scene","scene_count":2070}]}}}`))
+		{"id":"5","name":"needs_review","scene_count":2070}]}}}`))
 	got, count, err := c.FindTags(context.Background(), TagFilter{}, 1, 10)
 	if err != nil {
 		t.Fatalf("FindTags: %v", err)
