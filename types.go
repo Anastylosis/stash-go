@@ -181,12 +181,6 @@ type Performer struct {
 	CustomFields map[string]any `json:"custom_fields"`
 }
 
-// Gallery attached to a scene.
-type Gallery struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-}
-
 // StashID links an object to its entry on a stash-box: Endpoint is the box's
 // GraphQL URL, ID the remote id.
 type StashID struct {

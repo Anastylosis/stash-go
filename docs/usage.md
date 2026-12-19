@@ -8,7 +8,7 @@ The import path ends in `stash-go`; the package is `stash`.
 
 **Connecting** · [the client](#connecting) · [inside a plugin](#inside-a-stash-plugin) · [your HTTP client](#bring-your-own-http-client) · [retrying](#retrying)
 
-**Scenes** · [markers](#scene-markers) · [groups](#groups) · [images](#images) · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [any criterion](#any-other-criterion) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
+**Scenes** · [markers](#scene-markers) · [groups](#groups) · [images](#images) · [galleries](#galleries) · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [any criterion](#any-other-criterion) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
 
 **People and places** · [tags, performers, studios](#tags-performers-and-studios) · [performer details](#performers-and-where-their-details-come-from) · [reading and changing](#reading-changing-and-removing-them) · [deleting and merging](#deleting-and-merging) · [find by stash id](#find-by-stash-id-not-by-name) · [studios and tags](#studios-and-tags)
 
@@ -448,6 +448,33 @@ size of what a filter selects, without fetching a single image.
 (`AddImageTags`, `AddImagePerformers`, `AddImagesToGalleries`, `AddImageURLs`
 and their `Remove` pairs, `SetImagesOrganized`) change many images at once.
 `DeleteImage`/`DeleteImages` take the same `DeleteOptions` as scenes.
+
+## Galleries
+
+A gallery is a zip or a folder of images Stash found (with `Files` or `Folder`
+set), or a set made by hand with `CreateGallery`.
+
+```go
+id, err := c.CreateGallery(ctx, stash.GalleryInput{Title: "Set 1", SceneIDs: []string{sceneID}})
+err = c.AddGalleryImages(ctx, id, imageIDs...)
+err = c.SetGalleryCover(ctx, id, imageIDs[0])
+chapter, err := c.CreateGalleryChapter(ctx, id, "Part two", 12) // starts at the 12th image
+first, err := c.GalleryImage(ctx, id, 0)                        // 0-based, in the gallery's order
+err = c.DeleteGalleries(ctx, []string{id}, stash.DeleteOptions{})
+```
+
+Chapters exist only inside their gallery (Stash has no chapter query); a
+gallery's `Chapters` lists them, and `ImageIndex` is 1-based where
+`GalleryImage` counts from 0. `Cover` carries only the image's id; `Paths`
+has the cover and preview URLs. Scenes linked to a gallery carry only id and
+title.
+
+`DeleteGalleries` with `DeleteFile` deletes a zip gallery's zip, or a folder
+gallery's files that no other gallery uses and then the folder if empty.
+Without it, only the gallery record goes; its images stay. `UpdateGalleries`
+and the bulk calls (`AddGalleryTags`, `AddGalleryPerformers`,
+`AddGalleryScenes`, `AddGalleryURLs` and their `Remove` pairs,
+`SetGalleriesOrganized`) work as for images.
 
 ## Tags, performers and studios
 

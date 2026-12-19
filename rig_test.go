@@ -520,3 +520,96 @@ func TestRigImages(t *testing.T) {
 		t.Errorf("after clear: rating %v, tags %v", got.Rating100, got.Tags)
 	}
 }
+
+func TestRigGalleries(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	zips, _, err := c.FindGalleries(ctx, GalleryFilter{PathContains: "gallery-zip"}, 1, 10)
+	if err != nil || len(zips) != 1 || zips[0].ImageCount != 2 || len(zips[0].Files) != 1 {
+		t.Fatalf("zip gallery = %+v, %v", zips, err)
+	}
+	pages, _, err := c.FindImages(ctx, ImageFilter{PathContains: "/media/gallery-folder/"}, 1, 10)
+	if err != nil || len(pages) != 3 {
+		t.Fatalf("folder images = %d, %v", len(pages), err)
+	}
+	scene := sceneByPath(t, c, "/media/captioned.mp4")
+	id, ch := rigBuildGallery(t, c, scene.ID, pages)
+	rigCheckGallery(t, c, id, scene.ID, pages[2].ID)
+	rigTrimGallery(t, c, id, ch, pages[0].ID)
+
+	if err := c.DeleteGalleries(ctx, []string{id}, DeleteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, _ := c.FindGallery(ctx, id); found {
+		t.Error("gallery still there")
+	}
+	if left, _ := c.ImagesTotals(ctx, ImageFilter{PathContains: "/media/gallery-folder/"}); left.Count != 3 {
+		t.Errorf("deleting a hand-made gallery took its images: %d left", left.Count)
+	}
+}
+
+func rigBuildGallery(t *testing.T, c *Client, sceneID string, pages []Image) (id, chapter string) {
+	t.Helper()
+	ctx := context.Background()
+	id, err := c.CreateGallery(ctx, GalleryInput{Title: unique("rig gallery"), SceneIDs: []string{sceneID},
+		CustomFields: map[string]any{"made": "by hand"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeleteGalleries(ctx, []string{id}, DeleteOptions{}) })
+	if err := c.AddGalleryImages(ctx, id, pages[0].ID, pages[1].ID, pages[2].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetGalleryCover(ctx, id, pages[2].ID); err != nil {
+		t.Fatal(err)
+	}
+	chapter, err = c.CreateGalleryChapter(ctx, id, "rig chapter", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	three := 3
+	if err := c.UpdateGalleryChapter(ctx, GalleryChapterUpdate{ID: chapter, ImageIndex: &three}); err != nil {
+		t.Fatal(err)
+	}
+	return id, chapter
+}
+
+func rigCheckGallery(t *testing.T, c *Client, id, sceneID, coverID string) {
+	t.Helper()
+	ctx := context.Background()
+	g, found, err := c.FindGallery(ctx, id)
+	if err != nil || !found {
+		t.Fatalf("FindGallery: %v %v", found, err)
+	}
+	if g.ImageCount != 3 || g.Cover == nil || g.Cover.ID != coverID || len(g.Chapters) != 1 || g.Chapters[0].ImageIndex != 3 ||
+		len(g.Scenes) != 1 || g.CustomFields["made"] != "by hand" || len(g.Files) != 0 {
+		t.Errorf("gallery = %+v", g)
+	}
+	if img, err := c.GalleryImage(ctx, id, 0); err != nil || img.ID == "" {
+		t.Errorf("GalleryImage = %+v, %v", img, err)
+	}
+	s, _, _ := c.FindScene(ctx, sceneID)
+	if len(s.Galleries) != 1 || s.Galleries[0].ID != id {
+		t.Errorf("scene galleries = %+v", s.Galleries)
+	}
+}
+
+func rigTrimGallery(t *testing.T, c *Client, id, chapter, imageID string) {
+	t.Helper()
+	ctx := context.Background()
+	if err := c.RemoveGalleryImages(ctx, id, imageID); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ResetGalleryCover(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.DeleteGalleryChapter(ctx, chapter); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ClearGalleryFields(ctx, id, "scene_ids", "custom_fields"); err != nil {
+		t.Fatal(err)
+	}
+	g, _, _ := c.FindGallery(ctx, id)
+	if g.ImageCount != 2 || len(g.Chapters) != 0 || len(g.Scenes) != 0 || len(g.CustomFields) != 0 {
+		t.Errorf("after removals: %+v", g)
+	}
+}

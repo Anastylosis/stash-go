@@ -206,12 +206,13 @@ var (
 	tagBulk       = bulkKind{"tag", "bulkTagUpdate", "BulkTagUpdateInput"}
 	groupBulk     = bulkKind{"group", "bulkGroupUpdate", "BulkGroupUpdateInput"}
 	imageBulk     = bulkKind{"image", "bulkImageUpdate", "BulkImageUpdateInput"}
+	galleryBulk   = bulkKind{"gallery", "bulkGalleryUpdate", "BulkGalleryUpdateInput"}
 )
 
 var bulkLabels = map[string]string{
 	"tag_ids": "tags", "alias_list": "aliases", "aliases": "aliases", "urls": "urls",
 	"parent_ids": "parents", "child_ids": "children",
-	"performer_ids": "performers", "gallery_ids": "galleries",
+	"performer_ids": "performers", "gallery_ids": "galleries", "scene_ids": "scenes",
 }
 
 // bulkEntityList sends one BulkUpdateIds ("ids") or BulkUpdateStrings
