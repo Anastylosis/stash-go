@@ -206,6 +206,7 @@ func TestInputTypesCoverTheSchema(t *testing.T) {
 		{"GroupCreateInput", filled[GroupInput]().fields()},
 		{"GroupUpdateInput", filled[GroupUpdate]().fields()},
 		{"SceneMarkerUpdateInput", filled[SceneMarkerUpdate]().fields()},
+		{"ImageUpdateInput", filled[ImageUpdate]().fields()},
 	} {
 		def := schema.Types[c.input]
 		if def == nil {
@@ -242,6 +243,7 @@ func TestSelectionsDecodeIntoTheirTypes(t *testing.T) {
 		{FolderFields, reflect.TypeFor[Folder]()},
 		{GroupFields, reflect.TypeFor[Group]()},
 		{SceneMarkerFields, reflect.TypeFor[SceneMarker]()},
+		{ImageFields, reflect.TypeFor[Image]()},
 	} {
 		decoded := map[string]bool{}
 		for i := 0; i < c.typ.NumField(); i++ {

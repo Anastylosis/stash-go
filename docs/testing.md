@@ -72,7 +72,7 @@ same on every run.
 | `dupe-source.mp4`, `dupe-remux.mkv` | same frames, different container: a phash duplicate pair |
 | `captioned.mp4` + `.en.srt` + `.funscript` | a caption track and an interactive scene |
 | `wide-720p.mp4` | a 720p clip for resolution and duration filters |
-| `images/`, `gallery-folder/`, `gallery-zip.zip` | loose images, a folder and a zip gallery |
+| `images/`, `gallery-folder/`, `gallery-zip.zip` | 7 distinct images: two loose, three in a folder, two in a zip gallery |
 
 `reset.sh` then seeds fictional records — "Rig Performer" with a stash id on
 the invented box `https://stashbox.rig.test/graphql`, "Rig Studio", and the

@@ -462,3 +462,61 @@ func TestRigGroups(t *testing.T) {
 		t.Errorf("FindAllGroups = %d, %v", len(all), err)
 	}
 }
+
+func TestRigImages(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	all, err := c.FindAllImages(ctx, ImageFilter{}, nil)
+	if err != nil || len(all) != 7 {
+		t.Fatalf("images = %d, %v", len(all), err)
+	}
+	totals, err := c.ImagesTotals(ctx, ImageFilter{PathContains: "/media/images/"})
+	if err != nil || totals.Count != 2 || totals.Filesize <= 0 {
+		t.Errorf("totals = %+v, %v", totals, err)
+	}
+	loose, _, err := c.FindImages(ctx, ImageFilter{PathContains: "/media/images/"}, 1, 10)
+	if err != nil || len(loose) != 2 {
+		t.Fatalf("loose images = %d, %v", len(loose), err)
+	}
+	img := loose[0]
+	if len(img.Files) != 1 || img.Files[0].Width != 64 || img.Paths.Image == "" {
+		t.Errorf("image = %+v", img)
+	}
+	if md5, ok := img.Files[0].Fingerprint("md5"); ok {
+		if byHash, found, err := c.FindImageByChecksum(ctx, md5); err != nil || !found || byHash.ID != img.ID {
+			t.Errorf("FindImageByChecksum = %v, %v", found, err)
+		}
+	}
+
+	tag, _ := c.CreateTag(ctx, unique("rig image tag"))
+	t.Cleanup(func() {
+		_ = c.ClearImageFields(ctx, img.ID, "title", "rating100", "tag_ids", "custom_fields")
+		_, _ = c.ResetImageO(ctx, img.ID)
+		_ = c.SetImagesOrganized(ctx, false, loose[0].ID, loose[1].ID)
+		_ = c.DeleteTag(ctx, tag)
+	})
+	title, rating := "rig image", 40
+	if err := c.UpdateImage(ctx, ImageUpdate{ID: img.ID, Title: &title, Rating100: &rating,
+		CustomFields: &CustomFieldsUpdate{Partial: map[string]any{"k": "v"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.AddImageTags(ctx, []string{tag}, loose[0].ID, loose[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetImagesOrganized(ctx, true, loose[0].ID, loose[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := c.IncrementImageO(ctx, img.ID); err != nil || n != 1 {
+		t.Errorf("IncrementImageO = %d, %v", n, err)
+	}
+	got, _, _ := c.FindImage(ctx, img.ID)
+	if got.Title != title || got.Rating100 == nil || len(got.Tags) != 1 || !got.Organized || got.CustomFields["k"] != "v" {
+		t.Errorf("after update: %+v", got)
+	}
+	if err := c.ClearImageFields(ctx, img.ID, "rating100", "tag_ids"); err != nil {
+		t.Fatal(err)
+	}
+	got, _, _ = c.FindImage(ctx, img.ID)
+	if got.Rating100 != nil || len(got.Tags) != 0 {
+		t.Errorf("after clear: rating %v, tags %v", got.Rating100, got.Tags)
+	}
+}

@@ -8,7 +8,7 @@ The import path ends in `stash-go`; the package is `stash`.
 
 **Connecting** · [the client](#connecting) · [inside a plugin](#inside-a-stash-plugin) · [your HTTP client](#bring-your-own-http-client) · [retrying](#retrying)
 
-**Scenes** · [markers](#scene-markers) · [groups](#groups) · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [any criterion](#any-other-criterion) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
+**Scenes** · [markers](#scene-markers) · [groups](#groups) · [images](#images) · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [any criterion](#any-other-criterion) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
 
 **People and places** · [tags, performers, studios](#tags-performers-and-studios) · [performer details](#performers-and-where-their-details-come-from) · [reading and changing](#reading-changing-and-removing-them) · [deleting and merging](#deleting-and-merging) · [find by stash id](#find-by-stash-id-not-by-name) · [studios and tags](#studios-and-tags)
 
@@ -424,6 +424,30 @@ and a `GroupRelation`'s optional description labels that one link ("part 1").
 Related groups in a result carry only id and name, and the group's own scene
 list is not selected — `FindScenes` with a group criterion pages through it.
 `FrontImage` and `BackImage` are write-only, read back as the image paths.
+
+## Images
+
+Images come from scans; there is no call to create one.
+
+```go
+imgs, err := c.FindAllImages(ctx, stash.ImageFilter{GalleryIDs: []string{galleryID}}, nil)
+totals, err := c.ImagesTotals(ctx, stash.ImageFilter{PathContains: "/photos/"}) // count, megapixels, bytes
+err = c.UpdateImage(ctx, stash.ImageUpdate{ID: id, Title: &title, PerformerIDs: ids})
+err = c.SetImagesOrganized(ctx, true, imageIDs...)
+n, err := c.IncrementImageO(ctx, id)
+err = c.DeleteImages(ctx, imageIDs, stash.DeleteOptions{DeleteFile: true})
+```
+
+An image's `Files` are its image files, or a video file for an animated one
+(`Duration` set). Two byte-identical files are one image with two files, as
+for scenes. `Paths` are URLs for `Fetch`; `Preview` is empty until generated.
+`ImagesTotals` asks Stash for the count, summed megapixels and summed file
+size of what a filter selects, without fetching a single image.
+
+`UpdateImages` applies several updates in one request. The bulk calls
+(`AddImageTags`, `AddImagePerformers`, `AddImagesToGalleries`, `AddImageURLs`
+and their `Remove` pairs, `SetImagesOrganized`) change many images at once.
+`DeleteImage`/`DeleteImages` take the same `DeleteOptions` as scenes.
 
 ## Tags, performers and studios
 
