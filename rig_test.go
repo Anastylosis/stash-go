@@ -654,3 +654,44 @@ func TestRigSceneCreateAndScreenshot(t *testing.T) {
 		t.Errorf("SceneWall = %d scenes, %v", len(wall), err)
 	}
 }
+
+func TestRigSceneHistory(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	scene := sceneByPath(t, c, "/media/captioned.mp4")
+	t.Cleanup(func() {
+		_, _ = c.ResetSceneO(ctx, scene.ID)
+		_, _ = c.ResetScenePlayCount(ctx, scene.ID)
+		_ = c.ResetSceneActivity(ctx, scene.ID, true, true)
+	})
+	then := time.Date(2025, 6, 7, 8, 9, 10, 0, time.UTC)
+	if h, err := c.AddSceneO(ctx, scene.ID, then); err != nil || h.Count != 1 {
+		t.Fatalf("AddSceneO = %+v, %v", h, err)
+	}
+	if h, err := c.AddSceneO(ctx, scene.ID); err != nil || h.Count != 2 {
+		t.Fatalf("AddSceneO now = %+v, %v", h, err)
+	}
+	if h, err := c.DeleteSceneO(ctx, scene.ID, then); err != nil || h.Count != 1 {
+		t.Errorf("DeleteSceneO = %+v, %v", h, err)
+	}
+	if _, err := c.AddScenePlay(ctx, scene.ID, then, then.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	resume, played := 1.5, 2.0
+	if err := c.SaveSceneActivity(ctx, scene.ID, &resume, &played); err != nil {
+		t.Fatal(err)
+	}
+	s, _, _ := c.FindScene(ctx, scene.ID)
+	if s.OCounter != 1 || len(s.OHistory) != 1 || s.PlayCount != 2 || len(s.PlayHistory) != 2 || s.ResumeTime != 1.5 || s.PlayDuration != 2 {
+		t.Errorf("scene = o %d %v, plays %d %v, resume %v, duration %v", s.OCounter, s.OHistory, s.PlayCount, s.PlayHistory, s.ResumeTime, s.PlayDuration)
+	}
+	if err := c.ResetSceneActivity(ctx, scene.ID, true, false); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := c.ResetScenePlayCount(ctx, scene.ID); err != nil || n != 0 {
+		t.Errorf("ResetScenePlayCount = %d, %v", n, err)
+	}
+	s, _, _ = c.FindScene(ctx, scene.ID)
+	if s.ResumeTime != 0 || s.PlayDuration != 2 || s.PlayCount != 0 {
+		t.Errorf("after resets: resume %v, duration %v, plays %d", s.ResumeTime, s.PlayDuration, s.PlayCount)
+	}
+}

@@ -24,10 +24,13 @@ type Scene struct {
 	Groups         []SceneGroup `json:"groups"`
 
 	// PlayDuration and ResumeTime are in seconds.
-	PlayCount    int     `json:"play_count"`
-	PlayDuration float64 `json:"play_duration"`
-	LastPlayedAt *string `json:"last_played_at"`
-	ResumeTime   float64 `json:"resume_time"`
+	PlayCount int `json:"play_count"`
+	// PlayHistory and OHistory are the recorded times, oldest first.
+	PlayHistory  []string `json:"play_history"`
+	OHistory     []string `json:"o_history"`
+	PlayDuration float64  `json:"play_duration"`
+	LastPlayedAt *string  `json:"last_played_at"`
+	ResumeTime   float64  `json:"resume_time"`
 
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`

@@ -352,9 +352,9 @@ Settable: every field of Stash's `SceneUpdateInput` that is not deprecated —
 `Title`, `Code`, `Details`, `Director`, `Date`, `ProductionDate`, `Rating100`,
 `URLs`, `TagIDs`, `PerformerIDs`, `StudioID`, `GalleryIDs`, `Groups`,
 `Organized`, `StashIDs`, `PrimaryFileID`, `CoverImage`, `PlayDuration` and
-`CustomFields`. Play counts and o-counts are not fields here: Stash keeps them
-as histories with their own calls. Nor is the resume point: Stash 0.32 accepts
-`resume_time` on a scene update and ignores it.
+`CustomFields`. Play counts, o-counts and the resume point are not fields here
+(Stash 0.32 accepts `resume_time` on a scene update and ignores it); they have
+calls of their own — see [Plays and o-counts](#plays-and-o-counts).
 
 The list fields (`URLs`, `TagIDs`, `PerformerIDs`, `GalleryIDs`, `Groups`,
 `StashIDs`) **replace** what is there rather than adding to it, so union them
@@ -377,6 +377,24 @@ a file is taken from another scene, unless it is that scene's primary).
 `UpdateScenes` sends several updates in one request. `SceneWall` returns up to
 80 random scenes whose details contain the query — what the UI's scene wall
 shows; scenes without details never appear.
+
+### Plays and o-counts
+
+Stash keeps plays and o-counts as histories of timestamps; the counts are
+their lengths.
+
+```go
+h, err := c.AddScenePlay(ctx, id)                 // one play, now
+h, err = c.AddSceneO(ctx, id, when1, when2)       // two o's at given times
+h, err = c.DeleteScenePlay(ctx, id)               // the latest play
+_, err = c.ResetSceneO(ctx, id)                   // empty the o history
+err = c.SaveSceneActivity(ctx, id, &resume, &watched) // resume point; add seconds watched
+err = c.ResetSceneActivity(ctx, id, true, false)  // clear the resume point only
+```
+
+Each history call returns the new count and the recorded times. A scene
+carries `PlayHistory` and `OHistory` alongside `PlayCount`, `OCounter`,
+`ResumeTime` and `PlayDuration`.
 
 ### Cover images
 

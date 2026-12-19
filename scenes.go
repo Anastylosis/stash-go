@@ -46,6 +46,8 @@ const SceneFields = `
   captions { language_code caption_type }
   groups { group { id name } scene_index }
   play_count
+  play_history
+  o_history
   play_duration
   last_played_at
   resume_time
