@@ -356,27 +356,9 @@ func (c *Client) FindAllScenesSelecting(ctx context.Context, filter SceneFilter,
 	if perPage < 1 {
 		return nil, fmt.Errorf("stash: paginating scenes: page size %d", perPage)
 	}
-	var all []Scene
-	var total int
-	for page := 1; ; page++ {
-		scenes, count, err := c.FindScenesSelecting(ctx, filter, selection, page, perPage)
-		if err != nil {
-			return nil, fmt.Errorf("stash: paginating scenes: %w", err)
-		}
-		if page == 1 {
-			total = count
-		}
-		all = append(all, scenes...)
-		if progress != nil {
-			progress(len(all), total)
-		}
-		if len(scenes) < perPage {
-			return all, nil
-		}
-		if err := ctx.Err(); err != nil {
-			return all, err
-		}
-	}
+	return paginate(ctx, "scenes", perPage, progress, func(page, perPage int) ([]Scene, int, error) {
+		return c.FindScenesSelecting(ctx, filter, selection, page, perPage)
+	})
 }
 
 // UpdateScene writes the fields set on update, leaving the rest untouched.

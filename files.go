@@ -174,14 +174,15 @@ func pageFilter(page, perPage int) map[string]any {
 	return map[string]any{"page": page, "per_page": perPage, "sort": "path", "direction": "ASC"}
 }
 
-// paginate collects every page from fetch, reporting progress.
+// paginate collects every page from fetch, reporting progress. On an error,
+// including a cancelled context mid-request, it returns what it collected.
 func paginate[T any](ctx context.Context, what string, perPage int, progress Progress, fetch func(page, perPage int) ([]T, int, error)) ([]T, error) {
 	var all []T
 	var total int
 	for page := 1; ; page++ {
 		items, count, err := fetch(page, perPage)
 		if err != nil {
-			return nil, fmt.Errorf("stash: paginating %s: %w", what, err)
+			return all, fmt.Errorf("stash: paginating %s: %w", what, err)
 		}
 		if page == 1 {
 			total = count

@@ -309,7 +309,10 @@ scenes, err := c.FindAllScenes(ctx, stash.SceneFilter{}, func(fetched, total int
 
 This is slow on a large instance — a library of tens of thousands of scenes is several minutes and
 hundreds of requests. Pass a cancellable context; on cancellation you get what
-was collected so far *and* `ctx.Err()`, so partial work is not thrown away.
+was collected so far *and* the error, so partial work is not thrown away —
+whether the context ends between two pages or during a request (then the error
+wraps `context.Canceled` or `context.DeadlineExceeded`). Any other failing page
+returns what came before it too.
 
 When a pass reads only a few fields, ask for only those. Everything not
 selected stays zero on the returned scenes, and the smaller payload makes large

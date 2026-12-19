@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // #1: Stash answers a query it rejects with HTTP 400 and GraphQL errors.
@@ -113,5 +114,28 @@ func TestSavedStashIDCriterionKeepsTheEndpoint(t *testing.T) {
 	b, _ := json.Marshal(got["stash_id_endpoint"])
 	if string(b) != `{"modifier":"NOT_NULL","value":{"endpoint":"https://box.test/graphql","stashID":""}}` {
 		t.Errorf("criterion = %s", b)
+	}
+}
+
+// #5: a cancel while a page is in flight keeps what was already collected.
+func TestFindAllKeepsWhatItHasWhenCancelledMidRequest(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	page := 0
+	_, c := server(t, func(w http.ResponseWriter, r *http.Request) {
+		page++
+		if page == 1 {
+			_, _ = io.WriteString(w, `{"data":{"findScenes":{"count":5,"scenes":[{"id":"1"},{"id":"2"}]}}}`)
+			return
+		}
+		cancel()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(300 * time.Millisecond):
+		}
+	})
+	got, err := c.FindAllScenesSelecting(ctx, SceneFilter{}, "id", 2, nil)
+	if !errors.Is(err, context.Canceled) || len(got) != 2 {
+		t.Fatalf("got %d scenes, err %v; want the first page and context.Canceled", len(got), err)
 	}
 }
