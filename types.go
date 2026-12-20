@@ -36,7 +36,7 @@ type Scene struct {
 	UpdatedAt string `json:"updated_at"`
 
 	CustomFields map[string]any `json:"custom_fields"`
-	// Paths are URLs for [Client.Fetch]; empty where not generated.
+	// Paths are URLs for [Client.Fetch]; see [ScenePaths].
 	Paths ScenePaths `json:"paths"`
 
 	Interactive      bool `json:"interactive"`

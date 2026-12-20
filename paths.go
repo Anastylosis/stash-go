@@ -6,8 +6,9 @@ import (
 	"fmt"
 )
 
-// ScenePaths are the URLs of a scene's generated media; an empty field has not
-// been generated. Fetch one with [Client.Fetch].
+// ScenePaths are the URLs of a scene's media, for [Client.Fetch]. Stash
+// returns them whether or not the media exists; fetching one that was never
+// generated gives ErrNotFound. Funscript carries the API key.
 type ScenePaths struct {
 	Screenshot string `json:"screenshot"`
 	Preview    string `json:"preview"`

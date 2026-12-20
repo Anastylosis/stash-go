@@ -1204,8 +1204,12 @@ var sprite bytes.Buffer
 contentType, n, err := c.Fetch(ctx, paths.Sprite, &sprite)
 ```
 
-`ScenePaths` is a call of its own rather than part of every scene, and an
-empty field means Stash has not generated that piece. `Sprite` and `VTT` go
+Every scene carries these URLs in `Paths`, and `ScenePaths` reads them for one
+scene. Stash returns every URL whether or not the media exists, so a URL is no
+sign that something was generated: fetching a sprite, preview or screenshot
+that was never made gives `ErrNotFound` (a caption URL for a scene without one
+answers with an empty body). The `Funscript` URL carries the API key as
+`?apikey=`, so do not log a `Scene` or `ScenePaths` whole. `Sprite` and `VTT` go
 together: the sheet is a grid of frames and the WebVTT says which frame is
 which moment. `Screenshot` is the cover at the video's resolution, `Preview` a
 short video and `Webp` a short animation. `Stream` serves the video itself and
@@ -1466,6 +1470,11 @@ ends or the server closes the stream, the callback's own error when it
 returns one, or the connection's error when it drops — reconnecting is up to
 you. Events that happen while nothing is watching are not replayed: start
 watching before starting the job you care about.
+
+A `nil` return does not say the watch ever connected: a context that ends
+before the server answers also returns `nil`. If you watch with a deadline and
+need to know, count the events your callback saw, or check `ctx.Err()` against
+whether you cancelled it yourself.
 
 ### General settings
 
