@@ -1114,3 +1114,40 @@ func TestRigSavedSceneFilter(t *testing.T) {
 		t.Errorf("tags criterion = %s", b)
 	}
 }
+
+func TestRigRenameFileInPlace(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	src, err := os.ReadFile("dev/media/captioned.mp4")
+	if err != nil {
+		t.Skipf("dev/media not here: %v", err)
+	}
+	base := strings.ReplaceAll(unique("rig-rename"), " ", "-")
+	oldHost := filepath.Join("dev", "scratch", base+".mp4")
+	newHost := filepath.Join("dev", "scratch", base+"-renamed.mp4")
+	if err := os.WriteFile(oldHost, append(src, []byte("stash-go rename")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Remove(oldHost); _ = os.Remove(newHost) })
+	job, err := c.MetadataScan(ctx, ScanOptions{Paths: []string{"/scratch"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitJob(t, c, job)
+	file, found, err := c.FindFileByPath(ctx, "/scratch/"+base+".mp4")
+	if err != nil || !found {
+		t.Fatalf("FindFileByPath: %v %v", found, err)
+	}
+	scene := sceneByPath(t, c, "/scratch/"+base+".mp4")
+	t.Cleanup(func() { _ = c.DeleteScene(ctx, scene.ID, DeleteOptions{DeleteFile: true, DeleteGenerated: true}) })
+
+	if err := c.MoveFiles(ctx, []string{file.ID}, MoveTarget{Basename: base + "-renamed.mp4"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _, _ := c.FindFile(ctx, file.ID)
+	if got.Path != "/scratch/"+base+"-renamed.mp4" {
+		t.Errorf("path after rename = %q", got.Path)
+	}
+	if _, err := os.Stat(newHost); err != nil {
+		t.Errorf("renamed file not on disk: %v", err)
+	}
+}

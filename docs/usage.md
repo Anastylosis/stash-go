@@ -1096,7 +1096,9 @@ err := c.MoveFiles(ctx, []string{fileID}, stash.MoveTarget{Basename: "better nam
 A real move on the filesystem, with Stash's records updated to match. The
 destination has to be inside a configured library path or Stash refuses.
 `Basename` with more than one file is refused here, because it would give them
-all the same name.
+all the same name. `Basename` alone renames the file where it is: Stash needs a
+destination folder even then, so the call looks up the file's own folder
+first.
 
 ### Reattaching a file
 

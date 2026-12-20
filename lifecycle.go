@@ -162,6 +162,14 @@ func (c *Client) MoveFiles(ctx context.Context, fileIDs []string, to MoveTarget)
 	if to.Basename != "" && len(fileIDs) > 1 {
 		return fmt.Errorf("stash: moving files: a basename renames one file, and %d were given", len(fileIDs))
 	}
+	if to.FolderID == "" && to.Folder == "" {
+		// A rename in place: Stash wants a destination even then.
+		folder, err := c.fileFolderID(ctx, fileIDs[0])
+		if err != nil {
+			return fmt.Errorf("stash: renaming file %s: %w", fileIDs[0], err)
+		}
+		to.FolderID = folder
+	}
 	input := map[string]any{"ids": fileIDs}
 	for key, v := range map[string]string{
 		"destination_folder_id": to.FolderID,
@@ -382,4 +390,21 @@ func (c *Client) fileFingerprints(ctx context.Context, what, fileID string, list
 	return mutate(ctx, c, what+" on file "+fileID,
 		`mutation($input: FileSetFingerprintsInput!) { fileSetFingerprints(input: $input) }`,
 		map[string]any{"input": map[string]any{"id": fileID, "fingerprints": list}})
+}
+
+// fileFolderID returns the id of the folder a file is in.
+func (c *Client) fileFolderID(ctx context.Context, fileID string) (string, error) {
+	r, err := result[struct {
+		ParentFolder struct {
+			ID string `json:"id"`
+		} `json:"parent_folder"`
+	}](ctx, c, "finding the folder of file "+fileID,
+		`query($id: ID) { findFile(id: $id) { parent_folder { id } } }`, map[string]any{"id": fileID}, "findFile")
+	if err != nil {
+		return "", err
+	}
+	if r.ParentFolder.ID == "" {
+		return "", fmt.Errorf("stash: file %s has no folder", fileID)
+	}
+	return r.ParentFolder.ID, nil
 }

@@ -282,3 +282,19 @@ func TestSaveSceneFilterKeepsTheStoredFindFilter(t *testing.T) {
 		t.Errorf("input = %s", b)
 	}
 }
+
+// Round 2: a rename in place sends the file's own folder as the destination.
+func TestMoveFilesRenameInPlaceSendsTheFilesFolder(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(
+		`{"data":{"findFile":{"parent_folder":{"id":"12"}}}}`,
+		`{"data":{"moveFiles":true}}`))
+	defer srv.Close()
+	if err := NewClient(srv.URL).MoveFiles(context.Background(), []string{"40"}, MoveTarget{Basename: "new.mp4"}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(capt.reqs[1].Variables["input"])
+	if string(b) != `{"destination_basename":"new.mp4","destination_folder_id":"12","ids":["40"]}` {
+		t.Errorf("input = %s", b)
+	}
+}
