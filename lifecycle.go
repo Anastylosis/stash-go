@@ -40,7 +40,11 @@ func (c *Client) MergeScenes(ctx context.Context, destinationID string, sourceID
 	if values != nil {
 		v := *values
 		v.ID = destinationID
-		input["values"] = v
+		fields, err := v.fields()
+		if err != nil {
+			return fmt.Errorf("stash: merging scenes: %w", err)
+		}
+		input["values"] = fields
 	}
 	_, err := c.do(ctx, graphqlRequest{
 		Query:     `mutation($input: SceneMergeInput!) { sceneMerge(input: $input) { id } }`,

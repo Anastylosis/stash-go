@@ -992,3 +992,28 @@ func TestRigFingerprints(t *testing.T) {
 		t.Error("rigtype still there after ClearFingerprints")
 	}
 }
+
+func TestRigMergeScenesWithAnEmptyList(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	tag, _ := c.CreateTag(ctx, unique("rig merge tag"))
+	t.Cleanup(func() { _ = c.DeleteTag(ctx, tag) })
+	dst, err := c.CreateScene(ctx, SceneInput{Title: unique("rig merge dst"), TagIDs: []string{tag}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := c.CreateScene(ctx, SceneInput{Title: unique("rig merge src")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeleteScene(ctx, dst, DeleteOptions{}); _ = c.DeleteScene(ctx, src, DeleteOptions{}) })
+	if err := c.MergeScenes(ctx, dst, []string{src}, &SceneUpdate{TagIDs: []string{}}, MergeOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	got, _, _ := c.FindScene(ctx, dst)
+	if len(got.Tags) != 0 {
+		t.Errorf("destination tags = %+v, want none", got.Tags)
+	}
+	if _, found, _ := c.FindScene(ctx, src); found {
+		t.Error("source scene survived the merge")
+	}
+}

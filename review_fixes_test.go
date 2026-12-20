@@ -139,3 +139,17 @@ func TestFindAllKeepsWhatItHasWhenCancelledMidRequest(t *testing.T) {
 		t.Fatalf("got %d scenes, err %v; want the first page and context.Canceled", len(got), err)
 	}
 }
+
+// #6: an empty list in MergeScenes' values empties it, as in UpdateScene.
+func TestMergeScenesSendsAnEmptyList(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"sceneMerge":{"id":"1"}}}`))
+	defer srv.Close()
+	if err := NewClient(srv.URL).MergeScenes(context.Background(), "1", []string{"2"}, &SceneUpdate{TagIDs: []string{}}, MergeOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(capt.reqs[0].Variables["input"])
+	if !strings.Contains(string(b), `"values":{"id":"1","tag_ids":[]}`) {
+		t.Errorf("input = %s", b)
+	}
+}
