@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 )
 
 // SceneMarker is a point or span in a scene, labelled by a primary tag.
@@ -235,6 +236,13 @@ func (c *Client) SceneMarkerTags(ctx context.Context, sceneID string) ([]SceneMa
 // error rather than an empty list.
 func isMarkerNotFound(err error, id string) bool {
 	var apiErr *APIError
-	return errors.As(err, &apiErr) && len(apiErr.Errors) == 1 &&
-		apiErr.Errors[0].Message == "scene marker with id "+id+" not found"
+	if !errors.As(err, &apiErr) || len(apiErr.Errors) != 1 {
+		return false
+	}
+	var got int
+	if _, scanErr := fmt.Sscanf(apiErr.Errors[0].Message, "scene marker with id %d not found", &got); scanErr != nil {
+		return false
+	}
+	want, convErr := strconv.Atoi(id)
+	return convErr == nil && got == want
 }

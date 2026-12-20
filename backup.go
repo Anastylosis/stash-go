@@ -104,7 +104,7 @@ func (c *Client) backup(ctx context.Context, opts BackupOptions, download bool) 
 func (c *Client) resolveServerURL(raw string) (*url.URL, error) {
 	ref, err := url.Parse(raw)
 	if err != nil {
-		return nil, fmt.Errorf("stash: parsing server URL %q: %w", raw, err)
+		return nil, c.redact(fmt.Errorf("stash: parsing server URL %q: %w", raw, err))
 	}
 	base, err := url.Parse(c.baseURL)
 	if err != nil {

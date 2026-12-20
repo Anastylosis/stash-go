@@ -298,3 +298,20 @@ func TestMoveFilesRenameInPlaceSendsTheFilesFolder(t *testing.T) {
 		t.Errorf("input = %s", b)
 	}
 }
+
+// Round 2: a zero-padded marker id is still not found, not an error.
+func TestFindSceneMarkerNotFoundWithAPaddedID(t *testing.T) {
+	_, c := server(t, reply(`{"errors":[{"message":"scene marker with id 999999 not found"}],"data":null}`))
+	if _, found, err := c.FindSceneMarker(context.Background(), "0999999"); err != nil || found {
+		t.Fatalf("found = %v, err = %v", found, err)
+	}
+}
+
+// Round 2: a URL that does not parse is quoted with the key scrubbed.
+func TestUnparseableURLErrorIsScrubbed(t *testing.T) {
+	c := NewClient("http://x.test", WithAPIKey("secretkey"))
+	_, _, err := c.Fetch(context.Background(), "http://x/%zz?apikey=secretkey", io.Discard)
+	if err == nil || strings.Contains(err.Error(), "secretkey") {
+		t.Fatalf("err = %v", err)
+	}
+}
