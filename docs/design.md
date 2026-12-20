@@ -63,7 +63,10 @@ no-op into an error.
 Some GraphQL middlewares echo the request back on an auth failure, so the key
 can appear inside `errors[].message`. Error strings get logged, printed to
 stderr, and pasted into issues. Every message is scrubbed before it leaves the
-client.
+client. A transport error whose text carried the key (a media URL Stash builds
+with `?apikey=` in it) is wrapped rather than rebuilt, so `errors.Is`,
+`errors.As` and `IsRetryable` still see the original; its own message is
+unscrubbed, so print the error you were given, not what it unwraps to.
 
 A response is read up to `DefaultMaxResponseBytes` (overridable with
 `WithMaxResponseBytes`): a full page of scenes is large, but a runaway server

@@ -166,3 +166,25 @@ func TestFindSceneMarkerNotFound(t *testing.T) {
 		t.Error("another error was taken for not found")
 	}
 }
+
+// #9: scrubbing the key from an error keeps the chain for errors.Is.
+func TestRedactionKeepsTheErrorChain(t *testing.T) {
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(time.Second):
+		}
+	}))
+	defer slow.Close()
+	c := NewClient(slow.URL, WithAPIKey("secretkey"))
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	var out strings.Builder
+	_, _, err := c.Fetch(ctx, slow.URL+"/scene/1/funscript?apikey=secretkey", &out)
+	if err == nil || strings.Contains(err.Error(), "secretkey") {
+		t.Fatalf("err = %v", err)
+	}
+	if !errors.Is(err, context.DeadlineExceeded) || !IsRetryable(err) {
+		t.Errorf("errors.Is(DeadlineExceeded) = %v, IsRetryable = %v for %v", errors.Is(err, context.DeadlineExceeded), IsRetryable(err), err)
+	}
+}

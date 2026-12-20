@@ -256,10 +256,20 @@ func (c *Client) redact(err error) error {
 		return err
 	}
 	if msg := c.redactString(err.Error()); msg != err.Error() {
-		return errors.New(msg)
+		return &redactedError{msg: msg, err: err}
 	}
 	return err
 }
+
+// redactedError prints with the API key scrubbed and still unwraps to the
+// original, so errors.Is and errors.As keep working.
+type redactedError struct {
+	msg string
+	err error
+}
+
+func (e *redactedError) Error() string { return e.msg }
+func (e *redactedError) Unwrap() error { return e.err }
 
 // Ping checks that the server is reachable and answering GraphQL.
 func (c *Client) Ping(ctx context.Context) error {
