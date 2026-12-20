@@ -130,11 +130,11 @@ func TestSaveSceneFilterWritesTagsAsItems(t *testing.T) {
 		t.Fatalf("items = %v", value["items"])
 	}
 	item := items[0].(map[string]any)
-	if item["id"] != float64(4) {
-		t.Errorf("id = %v, want the number 4", item["id"])
+	if item["id"] != "4" {
+		t.Errorf("id = %v, want the string 4, as the UI writes it", item["id"])
 	}
-	// Stash percent-encodes the label it prints, so this does too.
-	if item["label"] != "Example%20Tag" {
+	// The UI shows the label as stored, so it is the plain name.
+	if item["label"] != "Example Tag" {
 		t.Errorf("label = %v", item["label"])
 	}
 	if value["depth"] != float64(0) {

@@ -159,6 +159,9 @@ func (c *Client) SaveSceneFilter(ctx context.Context, name string, filter SceneF
 	} else if found {
 		saved.ID = existing.ID
 		saved.UIOptions = existing.UIOptions
+		if find == nil {
+			saved.FindFilter = existing.FindFilter
+		}
 	}
 	return c.SaveFilter(ctx, saved)
 }

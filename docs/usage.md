@@ -812,7 +812,7 @@ saved:  "date": {"modifier": "NOT_NULL", "value": {"value": ""}}
 
 query:  "tags": {"modifier": "EXCLUDES", "value": ["4"], "depth": 0}
 saved:  "tags": {"modifier": "EXCLUDES",
-                 "value": {"depth": 0, "items": [{"id": 4, "label": "Example%20Tag"}]}}
+                 "value": {"depth": 0, "items": [{"id": "4", "label": "Example Tag"}]}}
 ```
 
 Booleans are stringly typed there too — `organized` is the string `"false"`.
@@ -839,7 +839,8 @@ refused rather than saved without it (which would match more than asked).
 notation, for anything else.
 
 Saving under a name that already exists updates that filter rather than adding
-a second of the same name, and carries its `ui_options` across — Stash allows
+a second of the same name, and carries its `ui_options` across (and its sort
+and page size, when `find` is nil) — Stash allows
 the duplicate, and a program run twice should not leave two identical entries
 in someone's sidebar.
 

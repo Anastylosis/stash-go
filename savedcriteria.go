@@ -3,7 +3,6 @@ package stash
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"strconv"
 )
 
@@ -100,8 +99,8 @@ func (c *Client) savedSceneCriteria(ctx context.Context, filter SceneFilter) (ma
 
 type finder func(ctx context.Context, name string) (string, bool, error)
 
-// labelled turns names into the {id, label} pairs a saved filter lists, the
-// label percent-encoded as Stash writes it.
+// labelled turns names into the {id, label} pairs a saved filter lists, as
+// Stash's UI writes them: the plain name and the id as a string.
 func (c *Client) labelled(ctx context.Context, names []string, find finder, missing error) ([]map[string]any, error) {
 	items := make([]map[string]any, 0, len(names))
 	for _, name := range names {
@@ -112,13 +111,7 @@ func (c *Client) labelled(ctx context.Context, names []string, find finder, miss
 		if !found {
 			return nil, wrapMissing(missing, name)
 		}
-		item := map[string]any{"label": url.PathEscape(name)}
-		if n, err := strconv.Atoi(id); err == nil {
-			item["id"] = n
-		} else {
-			item["id"] = id
-		}
-		items = append(items, item)
+		items = append(items, map[string]any{"id": id, "label": name})
 	}
 	return items, nil
 }

@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -1087,5 +1088,29 @@ func TestRigFetchWithARejectedSession(t *testing.T) {
 	var httpErr *HTTPError
 	if !errors.As(err, &httpErr) || httpErr.StatusCode != 401 || out.Len() != 0 {
 		t.Fatalf("err = %v, wrote %d bytes", err, out.Len())
+	}
+}
+
+func TestRigSavedSceneFilter(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	name := unique("rig saved")
+	id, err := c.SaveSceneFilter(ctx, name, SceneFilter{TagNames: []string{"rig tag"}}, &FindFilter{Sort: "date", Direction: "DESC", PerPage: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DestroySavedFilter(ctx, id) })
+	if _, err := c.SaveSceneFilter(ctx, name, SceneFilter{TagNames: []string{"rig tag"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	f, found, err := c.FindSavedFilter(ctx, id)
+	if err != nil || !found {
+		t.Fatalf("FindSavedFilter: %v %v", found, err)
+	}
+	if f.FindFilter == nil || f.FindFilter.Sort != "date" || f.FindFilter.PerPage != 60 {
+		t.Errorf("find filter after re-save = %+v", f.FindFilter)
+	}
+	b, _ := json.Marshal(f.ObjectFilter["tags"])
+	if !strings.Contains(string(b), `"label":"rig tag"`) {
+		t.Errorf("tags criterion = %s", b)
 	}
 }

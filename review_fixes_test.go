@@ -265,3 +265,20 @@ func TestFetchStillFollowsOtherRedirects(t *testing.T) {
 		t.Fatalf("got %q, %v", out.String(), err)
 	}
 }
+
+// Round 2: re-saving a scene filter without a FindFilter keeps the stored one.
+func TestSaveSceneFilterKeepsTheStoredFindFilter(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(
+		`{"data":{"findSavedFilters":[{"id":"3","mode":"SCENES","name":"n","find_filter":{"sort":"date","direction":"DESC","per_page":60},"object_filter":{},"ui_options":{"zoom":2}}]}}`,
+		`{"data":{"saveFilter":{"id":"3"}}}`))
+	defer srv.Close()
+	yes := true
+	if _, err := NewClient(srv.URL).SaveSceneFilter(context.Background(), "n", SceneFilter{Organized: &yes}, nil); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(capt.reqs[1].Variables["input"])
+	if !strings.Contains(string(b), `"find_filter":{"direction":"DESC","per_page":60,"sort":"date"}`) || !strings.Contains(string(b), `"ui_options":{"zoom":2}`) {
+		t.Errorf("input = %s", b)
+	}
+}
