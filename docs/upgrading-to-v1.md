@@ -194,3 +194,11 @@ It used to drop `TitleContains`, `Missing`, the resolution fields, the
 duration bounds, `MultiFile`, `UpdatedAfter`, `Criteria` and the stash-box
 endpoint without a word, saving a filter that matched more than asked. It now
 returns an error naming the field; the endpoint is saved.
+
+### Behaviour: date bounds are exclusive together too, and checked
+
+`DateAfter` and `DateBefore` set together used to include both end dates
+(Stash's `BETWEEN` is inclusive); they are now exclusive, as each is alone.
+A bound that is not a `2006-01-02` date is now an error (Stash compared it
+with the zero date and matched everything or nothing), and so is `HasDate`
+together with a bound (the bound used to replace it).

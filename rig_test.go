@@ -1055,3 +1055,24 @@ func TestRigCreatePerformerFromScrapedGender(t *testing.T) {
 		t.Errorf("gender = %q", p.Gender)
 	}
 }
+
+func TestRigDateBoundsAreExclusive(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	var ids []string
+	for _, d := range []string{"2001-02-03", "2001-02-04", "2001-02-05"} {
+		id, err := c.CreateScene(ctx, SceneInput{Title: unique("rig date " + d), Date: d})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	t.Cleanup(func() {
+		for _, id := range ids {
+			_ = c.DeleteScene(ctx, id, DeleteOptions{})
+		}
+	})
+	got, _, err := c.FindScenes(ctx, SceneFilter{DateAfter: "2001-02-03", DateBefore: "2001-02-05"}, 1, 10)
+	if err != nil || len(got) != 1 || got[0].Date != "2001-02-04" {
+		t.Errorf("between the bounds: %+v, %v", got, err)
+	}
+}

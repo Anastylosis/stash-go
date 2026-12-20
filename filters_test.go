@@ -102,7 +102,7 @@ func TestSaveSceneFilterDateRange(t *testing.T) {
 		t.Errorf("modifier = %v, want BETWEEN", date["modifier"])
 	}
 	inner := date["value"].(map[string]any)
-	if inner["value"] != "2009-01-01" || inner["value2"] != "2010-01-01" {
+	if inner["value"] != "2009-01-02" || inner["value2"] != "2009-12-31" {
 		t.Errorf("value = %v", inner)
 	}
 }

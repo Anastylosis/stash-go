@@ -29,9 +29,10 @@ var (
 	ErrTagNotFound       = errors.New("stash: no such tag")
 
 	// Stash takes a single tags criterion.
-	errTwoTagFilters   = errors.New("stash: TagNames and ExcludeTagNames cannot both be set")
-	errTwoResolutions  = errors.New("stash: only one of Resolution, ResolutionBelow and ResolutionAbove can be set")
-	errQuoteInEndpoint = errors.New("stash: a stash-box endpoint cannot contain a single quote")
+	errTwoTagFilters     = errors.New("stash: TagNames and ExcludeTagNames cannot both be set")
+	errHasDateWithBounds = errors.New("stash: HasDate and DateAfter/DateBefore cannot both be set")
+	errTwoResolutions    = errors.New("stash: only one of Resolution, ResolutionBelow and ResolutionAbove can be set")
+	errQuoteInEndpoint   = errors.New("stash: a stash-box endpoint cannot contain a single quote")
 )
 
 // GraphQLError is one entry from a GraphQL errors array.

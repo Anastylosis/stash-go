@@ -200,3 +200,25 @@ func TestScrapedPerformerInputNormalisesGender(t *testing.T) {
 		}
 	}
 }
+
+// Round 2: two date bounds stay exclusive; an unparseable date and HasDate
+// with a bound are refused.
+func TestDateBoundsAreExclusiveAndChecked(t *testing.T) {
+	c := NewClient("http://unused.invalid")
+	ctx := context.Background()
+	got, err := c.SceneFilterCriteria(ctx, SceneFilter{DateAfter: "2001-02-03", DateBefore: "2001-02-05"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(got["date"])
+	if string(b) != `{"modifier":"BETWEEN","value":"2001-02-04","value2":"2001-02-04"}` {
+		t.Errorf("date = %s", b)
+	}
+	if _, err := c.SceneFilterCriteria(ctx, SceneFilter{DateAfter: "garbage"}); err == nil {
+		t.Error("an unparseable date was accepted")
+	}
+	no := false
+	if _, err := c.SceneFilterCriteria(ctx, SceneFilter{HasDate: &no, DateBefore: "2001-01-01"}); err == nil {
+		t.Error("HasDate with a bound was accepted")
+	}
+}

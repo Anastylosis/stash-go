@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // SceneFields is the selection set [Scene] decodes from, for queries of your
@@ -245,33 +246,12 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 		}
 	}
 
-	if filter.HasDate != nil {
-		modifier := "IS_NULL"
-		if *filter.HasDate {
-			modifier = "NOT_NULL"
-		}
-		// value is required even where the modifier ignores it.
-		sceneFilter["date"] = map[string]any{"modifier": modifier, "value": ""}
+	date, err := dateCriterion(filter)
+	if err != nil {
+		return nil, err
 	}
-
-	// Stash takes one date criterion, so two bounds become a range.
-	switch {
-	case filter.DateAfter != "" && filter.DateBefore != "":
-		sceneFilter["date"] = map[string]any{
-			"value":    filter.DateAfter,
-			"value2":   filter.DateBefore,
-			"modifier": "BETWEEN",
-		}
-	case filter.DateAfter != "":
-		sceneFilter["date"] = map[string]any{
-			"value":    filter.DateAfter,
-			"modifier": "GREATER_THAN",
-		}
-	case filter.DateBefore != "":
-		sceneFilter["date"] = map[string]any{
-			"value":    filter.DateBefore,
-			"modifier": "LESS_THAN",
-		}
+	if date != nil {
+		sceneFilter["date"] = date
 	}
 
 	if filter.PathContains != "" {
@@ -548,4 +528,53 @@ func (c *Client) GenerateSceneScreenshot(ctx context.Context, id string, at *flo
 func (c *Client) SceneWall(ctx context.Context, q string) ([]Scene, error) {
 	return result[[]Scene](ctx, c, "reading the scene wall",
 		`query($q: String) { sceneWall(q: $q) {`+SceneFields+`} }`, map[string]any{"q": q}, "sceneWall")
+}
+
+// dateCriterion renders HasDate or the exclusive date bounds as Stash's date
+// criterion, or nil when neither is set.
+func dateCriterion(f SceneFilter) (map[string]any, error) {
+	if f.HasDate != nil && (f.DateAfter != "" || f.DateBefore != "") {
+		return nil, errHasDateWithBounds
+	}
+	if f.HasDate != nil {
+		modifier := "IS_NULL"
+		if *f.HasDate {
+			modifier = "NOT_NULL"
+		}
+		// value is required even where the modifier ignores it.
+		return map[string]any{"modifier": modifier, "value": ""}, nil
+	}
+	after, err := parseDateBound("DateAfter", f.DateAfter)
+	if err != nil {
+		return nil, err
+	}
+	before, err := parseDateBound("DateBefore", f.DateBefore)
+	if err != nil {
+		return nil, err
+	}
+	const day = "2006-01-02"
+	switch {
+	case !after.IsZero() && !before.IsZero():
+		// One criterion holds both bounds, and Stash's BETWEEN is inclusive.
+		return map[string]any{"modifier": "BETWEEN",
+			"value": after.AddDate(0, 0, 1).Format(day), "value2": before.AddDate(0, 0, -1).Format(day)}, nil
+	case !after.IsZero():
+		return map[string]any{"modifier": "GREATER_THAN", "value": f.DateAfter}, nil
+	case !before.IsZero():
+		return map[string]any{"modifier": "LESS_THAN", "value": f.DateBefore}, nil
+	}
+	return nil, nil
+}
+
+// parseDateBound checks a date bound; Stash compares an unparseable one with
+// the zero date instead of refusing it.
+func parseDateBound(name, v string) (time.Time, error) {
+	if v == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.Parse("2006-01-02", v)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("stash: %s %q is not a date in 2006-01-02 form", name, v)
+	}
+	return t, nil
 }

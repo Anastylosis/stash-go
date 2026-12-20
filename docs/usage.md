@@ -191,7 +191,9 @@ recent, _, err := c.FindScenes(ctx,
 `DateBefore` and `DateAfter` are exclusive at both ends, and combine into one
 range — Stash takes a single date criterion, so sending them as two filters
 would silently keep only the last. A scene with no date matches neither bound:
-an absent date is not an early one.
+an absent date is not an early one. Bounds must be `2006-01-02` dates (anything else is an
+error: Stash would compare it with the zero date), and `HasDate` cannot be
+combined with them.
 
 ### Filtering
 

@@ -35,23 +35,16 @@ func (c *Client) savedSceneCriteria(ctx context.Context, filter SceneFilter) (ma
 		}
 	}
 
-	if filter.HasDate != nil {
-		modifier := "IS_NULL"
-		if *filter.HasDate {
-			modifier = "NOT_NULL"
-		}
-		out["date"] = map[string]any{"modifier": modifier, "value": map[string]any{"value": ""}}
+	date, err := dateCriterion(filter)
+	if err != nil {
+		return nil, err
 	}
-	switch {
-	case filter.DateAfter != "" && filter.DateBefore != "":
-		out["date"] = map[string]any{"modifier": "BETWEEN",
-			"value": map[string]any{"value": filter.DateAfter, "value2": filter.DateBefore}}
-	case filter.DateAfter != "":
-		out["date"] = map[string]any{"modifier": "GREATER_THAN",
-			"value": map[string]any{"value": filter.DateAfter}}
-	case filter.DateBefore != "":
-		out["date"] = map[string]any{"modifier": "LESS_THAN",
-			"value": map[string]any{"value": filter.DateBefore}}
+	if date != nil {
+		saved := map[string]any{"value": date["value"]}
+		if v2, ok := date["value2"]; ok {
+			saved["value2"] = v2
+		}
+		out["date"] = map[string]any{"modifier": date["modifier"], "value": saved}
 	}
 
 	if filter.PathContains != "" {
