@@ -153,3 +153,16 @@ func TestMergeScenesSendsAnEmptyList(t *testing.T) {
 		t.Errorf("input = %s", b)
 	}
 }
+
+// #7: a missing marker is found == false, as for every other lookup.
+func TestFindSceneMarkerNotFound(t *testing.T) {
+	_, c := server(t, reply(`{"errors":[{"message":"scene marker with id 99 not found","path":["findSceneMarkers"]}],"data":null}`))
+	m, found, err := c.FindSceneMarker(context.Background(), "99")
+	if err != nil || found || m != nil {
+		t.Fatalf("got %v, %v, %v", m, found, err)
+	}
+	_, c = server(t, reply(`{"errors":[{"message":"database is locked"}],"data":null}`))
+	if _, _, err := c.FindSceneMarker(context.Background(), "99"); err == nil {
+		t.Error("another error was taken for not found")
+	}
+}

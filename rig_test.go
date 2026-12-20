@@ -1017,3 +1017,10 @@ func TestRigMergeScenesWithAnEmptyList(t *testing.T) {
 		t.Error("source scene survived the merge")
 	}
 }
+
+func TestRigFindSceneMarkerMissing(t *testing.T) {
+	c := rig(t)
+	if m, found, err := c.FindSceneMarker(context.Background(), "999999"); err != nil || found || m != nil {
+		t.Fatalf("got %v, %v, %v", m, found, err)
+	}
+}

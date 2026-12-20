@@ -2,6 +2,7 @@ package stash
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -110,6 +111,9 @@ func (c *Client) FindSceneMarker(ctx context.Context, id string) (*SceneMarker, 
 	}](ctx, c, "finding scene marker "+id,
 		`query($ids: [ID!]) { findSceneMarkers(ids: $ids) { scene_markers {`+SceneMarkerFields+`} } }`,
 		map[string]any{"ids": []string{id}}, "findSceneMarkers")
+	if isMarkerNotFound(err, id) {
+		return nil, false, nil
+	}
 	if err != nil || len(r.Markers) == 0 {
 		return nil, false, err
 	}
@@ -225,4 +229,12 @@ func (c *Client) SceneMarkerTags(ctx context.Context, sceneID string) ([]SceneMa
 	return result[[]SceneMarkerTag](ctx, c, "reading marker tags of scene "+sceneID,
 		`query($id: ID!) { sceneMarkerTags(scene_id: $id) { tag { id name } scene_markers {`+SceneMarkerFields+`} } }`,
 		map[string]any{"id": sceneID}, "sceneMarkerTags")
+}
+
+// isMarkerNotFound recognises Stash's answer for an id with no marker, an
+// error rather than an empty list.
+func isMarkerNotFound(err error, id string) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && len(apiErr.Errors) == 1 &&
+		apiErr.Errors[0].Message == "scene marker with id "+id+" not found"
 }
