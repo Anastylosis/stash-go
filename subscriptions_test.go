@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -123,6 +124,15 @@ func TestWatchReportsAFailedUpgrade(t *testing.T) {
 	_, c := server(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
 	var httpErr *HTTPError
 	if err := c.WatchJobs(context.Background(), func(JobUpdate) error { return nil }); !errors.As(err, &httpErr) || httpErr.StatusCode != 401 {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// #8: errors arriving over the websocket are scrubbed of the API key too.
+func TestWatchScrubsTheAPIKeyFromErrors(t *testing.T) {
+	c := wsServer(t, []string{`{"errors":[{"message":"bad key secret in request"}]}`}, true, nil)
+	err := c.WatchJobs(context.Background(), func(JobUpdate) error { return nil })
+	if err == nil || strings.Contains(err.Error(), "secret") {
 		t.Fatalf("err = %v", err)
 	}
 }

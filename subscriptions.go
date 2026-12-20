@@ -105,7 +105,7 @@ func subscribe[T any](ctx context.Context, c *Client, query, field string, fn fu
 				return fmt.Errorf("stash: decoding %s: %w", field, err)
 			}
 			if len(p.Errors) > 0 {
-				return fmt.Errorf("stash: %s: %w", what, &APIError{Errors: p.Errors})
+				return fmt.Errorf("stash: %s: %w", what, c.apiError(p.Errors, http.StatusOK))
 			}
 			if err := fn(p.Data[field]); err != nil {
 				_ = send(wsMessage{ID: "1", Type: "complete"})
@@ -114,7 +114,7 @@ func subscribe[T any](ctx context.Context, c *Client, query, field string, fn fu
 		case "error":
 			var errs []GraphQLError
 			_ = json.Unmarshal(m.Payload, &errs)
-			return fmt.Errorf("stash: %s: %w", what, &APIError{Errors: errs})
+			return fmt.Errorf("stash: %s: %w", what, c.apiError(errs, http.StatusOK))
 		case "complete":
 			return nil
 		}
