@@ -423,7 +423,7 @@ func (p ScrapedPerformer) Input(endpoint string) PerformerInput {
 	in := PerformerInput{
 		Name:           p.Name,
 		Disambiguation: p.Disambiguation,
-		Gender:         p.Gender,
+		Gender:         genderValue(p.Gender),
 		Birthdate:      p.Birthdate,
 		DeathDate:      p.DeathDate,
 		Country:        p.Country,
@@ -452,6 +452,17 @@ func (p ScrapedPerformer) Input(endpoint string) PerformerInput {
 		in.StashIDs = []StashID{{Endpoint: endpoint, ID: p.RemoteSiteID}}
 	}
 	return in
+}
+
+// genderValue maps a scraped gender ("Female", "non-binary") to Stash's
+// GenderEnum, or "" when it is none of them, as Stash itself drops it.
+func genderValue(s string) string {
+	v := strings.ToUpper(strings.NewReplacer(" ", "_", "-", "_").Replace(strings.TrimSpace(s)))
+	switch v {
+	case "MALE", "FEMALE", "TRANSGENDER_MALE", "TRANSGENDER_FEMALE", "INTERSEX", "NON_BINARY":
+		return v
+	}
+	return ""
 }
 
 // careerYears splits a career range the way Stash does.

@@ -1784,7 +1784,9 @@ has it.
 
 `Input` does the converting: heights and weights arrive as strings and
 sometimes with a unit attached, aliases arrive comma-separated where the input
-wants a list, and the first image is the one to keep.
+wants a list, the first image is the one to keep, and a gender spelled as a
+site writes it ("Female", "non-binary") becomes Stash's value (`FEMALE`,
+`NON_BINARY`) — or is dropped when it is none of them, as Stash itself does.
 
 ### Scrapers
 

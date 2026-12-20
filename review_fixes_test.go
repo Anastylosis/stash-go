@@ -188,3 +188,15 @@ func TestRedactionKeepsTheErrorChain(t *testing.T) {
 		t.Errorf("errors.Is(DeadlineExceeded) = %v, IsRetryable = %v for %v", errors.Is(err, context.DeadlineExceeded), IsRetryable(err), err)
 	}
 }
+
+// #10: Input maps a scraped gender to Stash's enum, dropping what is none.
+func TestScrapedPerformerInputNormalisesGender(t *testing.T) {
+	for in, want := range map[string]string{
+		"FEMALE": "FEMALE", "Female": "FEMALE", " male ": "MALE", "Transgender Female": "TRANSGENDER_FEMALE",
+		"non-binary": "NON_BINARY", "Intersex": "INTERSEX", "woman": "", "": "",
+	} {
+		if got := (ScrapedPerformer{Name: "x", Gender: in}).Input("").Gender; got != want {
+			t.Errorf("%q gave %q, want %q", in, got, want)
+		}
+	}
+}

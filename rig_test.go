@@ -1024,3 +1024,15 @@ func TestRigFindSceneMarkerMissing(t *testing.T) {
 		t.Fatalf("got %v, %v, %v", m, found, err)
 	}
 }
+
+func TestRigCreatePerformerFromScrapedGender(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	id, err := c.CreatePerformerFrom(ctx, ScrapedPerformer{Name: unique("rig scraped"), Gender: "Female"}.Input(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeletePerformer(ctx, id) })
+	if p, _, _ := c.FindPerformer(ctx, id); p.Gender != "FEMALE" {
+		t.Errorf("gender = %q", p.Gender)
+	}
+}
