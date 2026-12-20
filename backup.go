@@ -52,11 +52,14 @@ func (c *Client) downloadServerFile(ctx context.Context, raw string, w io.Writer
 	}
 	c.authorize(req)
 
-	resp, err := c.http.Do(req)
+	resp, err := c.mediaClient().Do(req)
 	if err != nil {
 		return name, 0, fmt.Errorf("stash: downloading %s: %w", what, c.explainTimeout(ctx, c.redact(err)))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if err := loginRedirect(resp); err != nil {
+		return name, 0, fmt.Errorf("stash: downloading %s: %w", what, err)
+	}
 
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))

@@ -1213,6 +1213,9 @@ timeout.
 
 `Fetch` applies the credential and re-roots the URL the way `DownloadBackup`
 does, so one the server built from a proxied request still resolves. Stash
+answers an unauthenticated media request (an expired session cookie, say) by
+redirecting to its login page; `Fetch` reports that as an `*HTTPError` 401
+rather than downloading the login page. Stash
 generates sprites, previews and covers lazily, so a missing one comes back as
 `ErrNotFound` rather than a status code to unwrap — that is an ordinary state
 of a scene, not a failure to stop for.

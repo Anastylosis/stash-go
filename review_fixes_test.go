@@ -233,3 +233,35 @@ func TestUpdatedAfterMustBeRFC3339(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// Round 2: Stash redirects an unauthenticated media request to /login;
+// Fetch reports that as 401 instead of downloading the login page.
+func TestFetchReportsALoginRedirectAs401(t *testing.T) {
+	srv, c := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/login" {
+			_, _ = io.WriteString(w, "<html>login</html>")
+			return
+		}
+		http.Redirect(w, r, "/login?returnURL=%2Fscene%2F5%2Fscreenshot", http.StatusFound)
+	})
+	var out strings.Builder
+	_, _, err := c.Fetch(context.Background(), srv.URL+"/scene/5/screenshot", &out)
+	var httpErr *HTTPError
+	if !errors.As(err, &httpErr) || httpErr.StatusCode != 401 || out.Len() != 0 {
+		t.Fatalf("err = %v, wrote %q", err, out.String())
+	}
+}
+
+func TestFetchStillFollowsOtherRedirects(t *testing.T) {
+	srv, c := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/new" {
+			_, _ = io.WriteString(w, "bytes")
+			return
+		}
+		http.Redirect(w, r, "/new", http.StatusFound)
+	})
+	var out strings.Builder
+	if _, _, err := c.Fetch(context.Background(), srv.URL+"/old", &out); err != nil || out.String() != "bytes" {
+		t.Fatalf("got %q, %v", out.String(), err)
+	}
+}

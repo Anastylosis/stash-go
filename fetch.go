@@ -25,11 +25,14 @@ func (c *Client) Fetch(ctx context.Context, url string, w io.Writer) (contentTyp
 	}
 	c.authorize(req)
 
-	resp, err := c.http.Do(req)
+	resp, err := c.mediaClient().Do(req)
 	if err != nil {
 		return "", 0, fmt.Errorf("stash: fetching %s: %w", loc.Path, c.explainTimeout(ctx, c.redact(err)))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if err := loginRedirect(resp); err != nil {
+		return "", 0, fmt.Errorf("stash: fetching %s: %w", loc.Path, err)
+	}
 
 	if resp.StatusCode == http.StatusNotFound {
 		return "", 0, fmt.Errorf("stash: fetching %s: %w", loc.Path, ErrNotFound)
@@ -49,4 +52,40 @@ func (c *Client) Fetch(ctx context.Context, url string, w io.Writer) (contentTyp
 		return contentType, n, fmt.Errorf("stash: fetching %s: %w", loc.Path, c.explainTimeout(ctx, c.redact(err)))
 	}
 	return contentType, n, nil
+}
+
+// mediaClient is the caller's HTTP client, except that it stops at a
+// redirect to Stash's login page, which is how Stash answers an
+// unauthenticated request for media; followed, it would be a successful
+// download of the login HTML.
+func (c *Client) mediaClient() *http.Client {
+	hc := *c.http
+	next := c.http.CheckRedirect
+	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if isLoginPath(req.URL.Path) {
+			return http.ErrUseLastResponse
+		}
+		if next != nil {
+			return next(req, via)
+		}
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		return nil
+	}
+	return &hc
+}
+
+func isLoginPath(p string) bool { return p == "/login" || strings.HasSuffix(p, "/login") }
+
+// loginRedirect turns a redirect to the login page into a 401.
+func loginRedirect(resp *http.Response) error {
+	if resp.StatusCode < 300 || resp.StatusCode > 399 {
+		return nil
+	}
+	if loc, err := resp.Location(); err == nil && isLoginPath(loc.Path) {
+		return &HTTPError{StatusCode: http.StatusUnauthorized, Status: "401 Unauthorized",
+			Body: "the server redirected to its login page: the credential or session was not accepted"}
+	}
+	return nil
 }

@@ -208,3 +208,9 @@ together with a bound (the bound used to replace it).
 Stash compares `updated_at` as text, so the `"2006-01-02 15:04:05"` form the
 docs offered never compared correctly; it is now refused. Pass back an
 `updated_at` the server returned, which is in the zone and format it stores.
+
+### Behaviour: `Fetch` reports a login redirect as 401
+
+With an expired session or no credential, Stash redirects media requests to
+its login page, and `Fetch` used to save that HTML as a successful download.
+It now returns an `*HTTPError` with status 401.

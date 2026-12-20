@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -1074,5 +1075,17 @@ func TestRigDateBoundsAreExclusive(t *testing.T) {
 	got, _, err := c.FindScenes(ctx, SceneFilter{DateAfter: "2001-02-03", DateBefore: "2001-02-05"}, 1, 10)
 	if err != nil || len(got) != 1 || got[0].Date != "2001-02-04" {
 		t.Errorf("between the bounds: %+v, %v", got, err)
+	}
+}
+
+func TestRigFetchWithARejectedSession(t *testing.T) {
+	c := rig(t)
+	stale := NewClient(os.Getenv("STASH_URL"), WithCookie(&http.Cookie{Name: "session", Value: "expired"}))
+	scene := sceneByPath(t, c, "/media/captioned.mp4")
+	var out bytes.Buffer
+	_, _, err := stale.Fetch(context.Background(), "/scene/"+scene.ID+"/screenshot", &out)
+	var httpErr *HTTPError
+	if !errors.As(err, &httpErr) || httpErr.StatusCode != 401 || out.Len() != 0 {
+		t.Fatalf("err = %v, wrote %d bytes", err, out.Len())
 	}
 }
