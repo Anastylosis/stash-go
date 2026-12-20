@@ -222,3 +222,14 @@ func TestDateBoundsAreExclusiveAndChecked(t *testing.T) {
 		t.Error("HasDate with a bound was accepted")
 	}
 }
+
+// Round 2: UpdatedAfter must be RFC 3339; Stash compares it as text.
+func TestUpdatedAfterMustBeRFC3339(t *testing.T) {
+	c := NewClient("http://unused.invalid")
+	if _, err := c.SceneFilterCriteria(context.Background(), SceneFilter{UpdatedAfter: "2026-12-19 14:51:34"}); err == nil {
+		t.Error("a non-RFC 3339 timestamp was accepted")
+	}
+	if _, err := c.SceneFilterCriteria(context.Background(), SceneFilter{UpdatedAfter: "2026-12-19T14:51:34+01:00"}); err != nil {
+		t.Error(err)
+	}
+}

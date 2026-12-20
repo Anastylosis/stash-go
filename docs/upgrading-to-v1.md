@@ -202,3 +202,9 @@ returns an error naming the field; the endpoint is saved.
 A bound that is not a `2006-01-02` date is now an error (Stash compared it
 with the zero date and matched everything or nothing), and so is `HasDate`
 together with a bound (the bound used to replace it).
+
+### Behaviour: `UpdatedAfter` takes only RFC 3339
+
+Stash compares `updated_at` as text, so the `"2006-01-02 15:04:05"` form the
+docs offered never compared correctly; it is now refused. Pass back an
+`updated_at` the server returned, which is in the zone and format it stores.

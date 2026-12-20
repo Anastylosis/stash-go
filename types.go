@@ -280,7 +280,7 @@ type SceneFilter struct {
 	DateBefore string `json:"-"`
 	DateAfter  string `json:"-"`
 
-	// UpdatedAfter is exclusive, in RFC 3339 or "2006-01-02 15:04:05".
+	// UpdatedAfter is exclusive: an updated_at the server returned (RFC 3339).
 	UpdatedAfter string `json:"-"`
 
 	// Criteria is merged last: any SceneFilterType criterion, in Stash's notation.

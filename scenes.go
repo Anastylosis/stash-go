@@ -259,6 +259,10 @@ func (c *Client) SceneFilterCriteria(ctx context.Context, filter SceneFilter) (m
 	}
 
 	if filter.UpdatedAfter != "" {
+		// Stash compares the stored RFC 3339 text with the value as text.
+		if _, err := time.Parse(time.RFC3339, filter.UpdatedAfter); err != nil {
+			return nil, fmt.Errorf("stash: UpdatedAfter %q is not an RFC 3339 timestamp; pass back an updated_at the server returned", filter.UpdatedAfter)
+		}
 		sceneFilter["updated_at"] = map[string]any{
 			"value":    filter.UpdatedAfter,
 			"modifier": "GREATER_THAN",

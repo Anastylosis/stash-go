@@ -230,8 +230,10 @@ only for what changed since:
 changed, _, err := c.FindScenes(ctx, stash.SceneFilter{UpdatedAfter: since}, 1, 100)
 ```
 
-`UpdatedAfter` is exclusive and takes RFC 3339 or Stash's own
-`"2006-01-02 15:04:05"`.
+`UpdatedAfter` is exclusive and takes an RFC 3339 timestamp — pass back an
+`updated_at` the server returned. Stash stores these as text in its own time
+zone and compares your value with them as text, so a value in another zone or
+format would compare wrong; anything that is not RFC 3339 is refused.
 
 To find scenes lacking stash-box metadata:
 
