@@ -47,8 +47,15 @@ type wsMessage struct {
 // subscribe runs one subscription over graphql-transport-ws.
 func subscribe[T any](ctx context.Context, c *Client, query, field string, fn func(T) error) error {
 	what := "following " + field
+	// The stream is over, not failed, when ctx ends or the server closes it.
+	ended := func(err error) bool {
+		return ctx.Err() != nil || websocket.CloseStatus(err) == websocket.StatusNormalClosure
+	}
 	conn, err := c.dialWebsocket(ctx)
 	if err != nil {
+		if ended(err) {
+			return nil
+		}
 		return fmt.Errorf("stash: %s: %w", what, err)
 	}
 	defer func() { _ = conn.CloseNow() }()
@@ -66,11 +73,17 @@ func subscribe[T any](ctx context.Context, c *Client, query, field string, fn fu
 		return m, json.Unmarshal(b, &m)
 	}
 	if err := send(wsMessage{Type: "connection_init", Payload: json.RawMessage(`{}`)}); err != nil {
+		if ended(err) {
+			return nil
+		}
 		return fmt.Errorf("stash: %s: %w", what, err)
 	}
 	for {
 		m, err := read()
 		if err != nil {
+			if ended(err) {
+				return nil
+			}
 			return fmt.Errorf("stash: %s: waiting for the server's ack: %w", what, err)
 		}
 		if m.Type == "connection_ack" {
@@ -82,12 +95,15 @@ func subscribe[T any](ctx context.Context, c *Client, query, field string, fn fu
 	}
 	payload, _ := json.Marshal(graphqlRequest{Query: query})
 	if err := send(wsMessage{ID: "1", Type: "subscribe", Payload: payload}); err != nil {
+		if ended(err) {
+			return nil
+		}
 		return fmt.Errorf("stash: %s: %w", what, err)
 	}
 	for {
 		m, err := read()
 		if err != nil {
-			if ctx.Err() != nil {
+			if ended(err) {
 				_ = conn.Close(websocket.StatusNormalClosure, "")
 				return nil
 			}

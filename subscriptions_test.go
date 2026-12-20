@@ -136,3 +136,33 @@ func TestWatchScrubsTheAPIKeyFromErrors(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// #13: a clean close by the server ends the stream with nil, as documented.
+func TestWatchReturnsNilWhenTheServerClosesCleanly(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"graphql-transport-ws"}})
+		if err != nil {
+			return
+		}
+		ctx := r.Context()
+		_, _, _ = conn.Read(ctx)
+		b, _ := json.Marshal(wsMessage{Type: "connection_ack"})
+		_ = conn.Write(ctx, websocket.MessageText, b)
+		_, _, _ = conn.Read(ctx)
+		_ = conn.Close(websocket.StatusNormalClosure, "bye")
+	}))
+	defer srv.Close()
+	if err := NewClient(srv.URL).WatchJobs(context.Background(), func(JobUpdate) error { return nil }); err != nil {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// #13: a context that ends before the stream starts also returns nil.
+func TestWatchReturnsNilWhenTheContextEndsBeforeTheAck(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	c := wsServer(t, nil, true, nil)
+	if err := c.WatchJobs(ctx, func(JobUpdate) error { return nil }); err != nil {
+		t.Fatalf("err = %v", err)
+	}
+}
