@@ -809,7 +809,14 @@ func TestRigConfiguration(t *testing.T) {
 		t.Error(err)
 	}
 
-	t.Cleanup(func() { _ = c.SetUISetting(ctx, "rigKey", nil); _ = c.SetUISetting(ctx, "rigNested", nil) })
+	t.Cleanup(func() {
+		ui, err := c.UIConfig(ctx)
+		if err == nil {
+			delete(ui, "rigKey")
+			delete(ui, "rigNested")
+			_ = c.ReplaceUIConfig(ctx, ui)
+		}
+	})
 	if err := c.MergeUIConfig(ctx, map[string]any{"rigKey": "on"}); err != nil {
 		t.Fatal(err)
 	}
@@ -820,6 +827,14 @@ func TestRigConfiguration(t *testing.T) {
 	nested, _ := ui["rigNested"].(map[string]any)
 	if ui["rigKey"] != "on" || nested["flag"] != true {
 		t.Errorf("ui = %v", ui)
+	}
+	if err := c.SetUISetting(ctx, "rigKey", nil); err != nil {
+		t.Fatal(err)
+	}
+	if ui, _ = c.UIConfig(ctx); ui["rigKey"] != nil {
+		t.Errorf("rigKey = %v after setting nil", ui["rigKey"])
+	} else if _, kept := ui["rigKey"]; !kept {
+		t.Error("SetUISetting(nil) removed the key; the docs say it stores a null")
 	}
 
 	t.Cleanup(func() { _ = c.SetPluginSettings(ctx, "rig-plugin", map[string]any{}) })

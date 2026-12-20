@@ -161,7 +161,8 @@ func (c *Client) MergeUIConfig(ctx context.Context, partial map[string]any) erro
 	return mutate(ctx, c, "merging UI configuration", `mutation($p: Map) { configureUI(partial: $p) }`, map[string]any{"p": partial})
 }
 
-// SetUISetting sets one UI setting by its dot-separated key; nil removes it.
+// SetUISetting sets one UI setting by its dot-separated key; nil stores a
+// null (to remove a key, ReplaceUIConfig with a map that lacks it).
 func (c *Client) SetUISetting(ctx context.Context, key string, value any) error {
 	if key == "" {
 		return fmt.Errorf("stash: setting UI setting: no key")

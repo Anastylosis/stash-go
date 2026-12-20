@@ -1354,7 +1354,8 @@ the general settings:
 The UI's own settings are a free-form map the web interface keeps on the
 server: `UIConfig` reads it, `MergeUIConfig` merges keys in,
 `SetUISetting(ctx, "a.b.c", value)` sets one by its dot-separated path (`nil`
-removes it), and `ReplaceUIConfig` replaces the lot.
+stores a null; the key stays), and `ReplaceUIConfig` replaces the lot — the
+way to remove a key: read with `UIConfig`, delete it, send the map back.
 
 `ListDirectory(ctx, path, locale)` lists the directories inside a path on the
 server's filesystem, as the folder picker does — the way to offer library
