@@ -25,7 +25,7 @@ type Scene struct {
 
 	// PlayDuration and ResumeTime are in seconds.
 	PlayCount int `json:"play_count"`
-	// PlayHistory and OHistory are the recorded times, oldest first.
+	// PlayHistory and OHistory are the recorded times, newest first.
 	PlayHistory  []string `json:"play_history"`
 	OHistory     []string `json:"o_history"`
 	PlayDuration float64  `json:"play_duration"`

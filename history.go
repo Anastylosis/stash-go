@@ -6,7 +6,7 @@ import (
 )
 
 // History is a scene's play or o history after a change: how many entries,
-// and when each was (as the server formats them, oldest first).
+// and when each was (as the server formats them, newest first).
 type History struct {
 	Count int      `json:"count"`
 	Times []string `json:"history"`

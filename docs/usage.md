@@ -394,9 +394,9 @@ err = c.SaveSceneActivity(ctx, id, &resume, &watched) // resume point; add secon
 err = c.ResetSceneActivity(ctx, id, true, false)  // clear the resume point only
 ```
 
-Each history call returns the new count and the recorded times. A scene
-carries `PlayHistory` and `OHistory` alongside `PlayCount`, `OCounter`,
-`ResumeTime` and `PlayDuration`.
+Each history call returns the new count and the recorded times, newest
+first. A scene carries `PlayHistory` and `OHistory` (newest first too)
+alongside `PlayCount`, `OCounter`, `ResumeTime` and `PlayDuration`.
 
 ### Stash's filename parser
 

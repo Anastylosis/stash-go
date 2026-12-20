@@ -677,8 +677,12 @@ func TestRigSceneHistory(t *testing.T) {
 	if h, err := c.DeleteSceneO(ctx, scene.ID, then); err != nil || h.Count != 1 {
 		t.Errorf("DeleteSceneO = %+v, %v", h, err)
 	}
-	if _, err := c.AddScenePlay(ctx, scene.ID, then, then.Add(time.Hour)); err != nil {
+	plays, err := c.AddScenePlay(ctx, scene.ID, then, then.Add(time.Hour))
+	if err != nil {
 		t.Fatal(err)
+	}
+	if len(plays.Times) != 2 || plays.Times[0] <= plays.Times[1] {
+		t.Errorf("play times %v are not newest first", plays.Times)
 	}
 	resume, played := 1.5, 2.0
 	if err := c.SaveSceneActivity(ctx, scene.ID, &resume, &played); err != nil {
