@@ -122,8 +122,13 @@ func (c *Client) DownloadVerifiedBackup(ctx context.Context, opts BackupOptions,
 		return BackupManifest{}, fmt.Errorf("stash: backing up database: server returned no file name in %q", loc.Path)
 	}
 
-	partPath := filepath.Join(dir, name+".part")
-	part, err := os.OpenFile(partPath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o644)
+	// Stash names a backup by the second, so two at once can share a name.
+	dest := filepath.Join(dir, name)
+	if _, err := os.Lstat(dest); err == nil {
+		return BackupManifest{}, fmt.Errorf("stash: a backup is already at %s", dest)
+	}
+	partPath := dest + ".part"
+	part, err := os.OpenFile(partPath, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return BackupManifest{}, fmt.Errorf("stash: creating %s: %w", partPath, err)
 	}
@@ -147,7 +152,6 @@ func (c *Client) DownloadVerifiedBackup(ctx context.Context, opts BackupOptions,
 		return BackupManifest{}, fmt.Errorf("stash: closing %s: %w", partPath, err)
 	}
 
-	dest := filepath.Join(dir, name)
 	if err := os.Rename(partPath, dest); err != nil {
 		return BackupManifest{}, fmt.Errorf("stash: moving backup into place: %w", err)
 	}
@@ -165,6 +169,7 @@ func (c *Client) DownloadVerifiedBackup(ctx context.Context, opts BackupOptions,
 	}
 	if err := os.WriteFile(dest+ManifestSuffix, append(b, '\n'), 0o644); err != nil {
 		_ = os.Remove(dest)
+		_ = os.Remove(dest + ManifestSuffix)
 		return BackupManifest{}, fmt.Errorf("stash: writing manifest: %w", err)
 	}
 	return m, nil

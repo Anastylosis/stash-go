@@ -240,3 +240,23 @@ func TestDownloadVerifiedBackupRefusesBlobs(t *testing.T) {
 		t.Fatalf("err = %v, want ErrBlobsNotVerifiable", err)
 	}
 }
+
+// Stash names backups by the second, so a second one can come with the name
+// of the first.
+func TestDownloadVerifiedBackupKeepsAnEarlierBackup(t *testing.T) {
+	const name = "local.sqlite.85.20260101_000000"
+	for _, existing := range []string{name, name + ".part"} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, existing)
+		if err := os.WriteFile(path, []byte("earlier"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := verifiedBackupServer(t, sqliteFile(1024, 4, true)).
+			DownloadVerifiedBackup(context.Background(), BackupOptions{}, dir); err == nil {
+			t.Errorf("%s: want an error", existing)
+		}
+		if b, _ := os.ReadFile(path); string(b) != "earlier" {
+			t.Errorf("%s was overwritten", existing)
+		}
+	}
+}
