@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFetchStreamsAndReportsType(t *testing.T) {
@@ -169,5 +170,21 @@ func TestFetchErrorsHideTheQuery(t *testing.T) {
 		if strings.Contains(err.Error(), "SERVERSECRET") {
 			t.Errorf("error leaks the query: %v", err)
 		}
+	}
+}
+
+func TestTimeoutMidDownloadIsExplained(t *testing.T) {
+	stop := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(make([]byte, 1000))
+		w.(http.Flusher).Flush()
+		<-stop
+	}))
+	defer srv.Close()
+	defer close(stop)
+	c := NewClient(srv.URL, WithHTTPClient(&http.Client{Timeout: 100 * time.Millisecond}))
+	_, _, err := c.Fetch(context.Background(), "/scene/1/stream", io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "WithHTTPClient") {
+		t.Errorf("err = %v, want the client's timeout named", err)
 	}
 }

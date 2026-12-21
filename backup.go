@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -123,8 +124,9 @@ func (c *Client) explainTimeout(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return err
 	}
-	var uerr *url.Error
-	if errors.As(err, &uerr) && uerr.Timeout() && c.http.Timeout > 0 {
+	// Before the headers this is a *url.Error, in the body it is not.
+	var nerr net.Error
+	if errors.As(err, &nerr) && nerr.Timeout() && c.http.Timeout > 0 {
 		return fmt.Errorf("%w (the HTTP client's %s timeout covers the whole call, not just the response headers; pass one without a timeout via WithHTTPClient and bound the run with ctx instead)", err, c.http.Timeout)
 	}
 	return err
