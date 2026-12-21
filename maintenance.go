@@ -6,20 +6,70 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 )
 
-// Migrate runs the schema migration a server in [SystemNeedsMigration] awaits,
-// first copying the database to backupPath on the server (empty skips that).
-// Irreversible and synchronous: give it an HTTP client without a timeout.
-func (c *Client) Migrate(ctx context.Context, backupPath string) error {
-	_, err := c.do(ctx, graphqlRequest{
+// StartMigrate queues the schema migration a server in [SystemNeedsMigration]
+// awaits and returns the job id. Irreversible. Stash first copies the database
+// to backupPath on the server; if that is empty it picks a name and deletes
+// the copy once the migration succeeds.
+func (c *Client) StartMigrate(ctx context.Context, backupPath string) (jobID string, err error) {
+	data, err := c.do(ctx, graphqlRequest{
 		Query:     `mutation($input: MigrateInput!) { migrate(input: $input) }`,
 		Variables: map[string]any{"input": map[string]any{"backupPath": backupPath}},
 	})
 	if err != nil {
-		return fmt.Errorf("stash: migrating the database: %w", c.explainTimeout(ctx, err))
+		return "", fmt.Errorf("stash: migrating the database: %w", c.explainTimeout(ctx, err))
 	}
-	return nil
+	var result struct {
+		Migrate string `json:"migrate"`
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return "", fmt.Errorf("stash: decoding migration job id: %w", err)
+	}
+	if result.Migrate == "" {
+		return "", errors.New("stash: migrating the database: the server returned no job id")
+	}
+	return result.Migrate, nil
+}
+
+// migratePoll is how often Migrate looks at its job.
+var migratePoll = time.Second
+
+// Migrate is [Client.StartMigrate] followed by a wait for the job; nil means
+// the migration succeeded. Ending ctx ends the wait, not the migration.
+func (c *Client) Migrate(ctx context.Context, backupPath string) error {
+	id, err := c.StartMigrate(ctx, backupPath)
+	if err != nil {
+		return err
+	}
+	for failures := 0; ; {
+		job, found, err := c.FindJob(ctx, id)
+		switch {
+		case err != nil:
+			// The server may be too busy to answer for a moment.
+			if failures++; ctx.Err() != nil || !IsRetryable(err) || failures > 5 {
+				return fmt.Errorf("stash: waiting for migration job %s, which may still be running: %w", id, err)
+			}
+		case !found:
+			return fmt.Errorf("stash: migration job %s is no longer listed, so its result is unknown; check SystemStatus", id)
+		case job.Status == JobFinished:
+			return nil
+		case job.Status.Done():
+			reason := "no reason given"
+			if job.Error != nil && *job.Error != "" {
+				reason = c.redactString(*job.Error)
+			}
+			return fmt.Errorf("stash: migrating the database: job %s ended %s: %s", id, job.Status, reason)
+		default:
+			failures = 0
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("stash: waiting for migration job %s, which may still be running: %w", id, ctx.Err())
+		case <-time.After(migratePoll):
+		}
+	}
 }
 
 // MigrateBlobs moves blobs to wherever blobsPath now says and returns the job

@@ -1528,16 +1528,19 @@ has just been handed.
 
 `Migrate` is the one a `NEEDS_MIGRATION` server is waiting for. It is
 irreversible — a migrated database cannot be opened by the Stash that wrote it
-— which is what `backupPath` is for, and it runs synchronously rather than as
-a job, so the default 30s HTTP timeout gives up long before a large library
-finishes while the server carries on regardless.
+— which is what `backupPath` is for. Stash always copies the database before
+migrating; with an empty `backupPath` it deletes that copy once the migration
+succeeds. A bare file name goes in the backup directory.
 
 ```go
-c := stash.NewClient(url, stash.WithAPIKey(key), stash.WithHTTPClient(&http.Client{}))
 err := c.Migrate(ctx, `/root/.stash/pre-migration.sqlite`)
 ```
 
-The rest are background jobs, returning an id for `FindJob`:
+Stash runs it as a job. `Migrate` waits for that job and returns its error, so
+nil means the database is migrated. Cancelling `ctx` ends the wait and leaves
+the migration running. `StartMigrate` returns the job id without waiting.
+
+The rest return their job at once, an id for `FindJob`:
 
 | call | what it is for |
 |---|---|
