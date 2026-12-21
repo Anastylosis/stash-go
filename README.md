@@ -75,12 +75,13 @@ its patch releases:
 
 | stash-go | Stash | Schema |
 |---|---|---|
+| 1.1.x | 0.32.x | 86 |
 | 1.0.x | 0.32.x | 86 |
 | 0.12.x | 0.32.x | 86 |
 | 0.11.x | 0.31.x | 85 |
 
 When Stash ships a new minor release, stash-go follows with a new minor
-release targeting it (1.1.0 for Stash 0.33, and so on) — a minor and not a
+release targeting it — a minor and not a
 major, because the Go API stays compatible; what changes is the server it is
 checked against. A program stuck on an older Stash stays on the matching
 stash-go minor. See [docs/design.md](docs/design.md#versioning).
@@ -110,14 +111,15 @@ the shared selection set with everything else.
 
 ## Three things that surprise people
 
-**A partial update cannot empty a field.** `SceneUpdate` sends only what you
-set, so an unset `Title` leaves the stored one alone — which is what makes it
-safe, and what makes `Title: ""` mean "leave it" rather than "clear it".
+**An update field has three states.** `SceneUpdate` sends only what you set:
+`nil` leaves the stored value alone, and a pointer writes what it points at —
+an empty string included. Passing `&scraped.Title` when the scraper found no
+title **wipes** the one you have; check for empty first.
 
 ```go
 title := "Corrected"
 err := c.UpdateScene(ctx, stash.SceneUpdate{ID: id, Title: &title})
-err = c.ClearSceneFields(ctx, id, "title")   // actually empties it
+err = c.ClearSceneFields(ctx, id, "title", "rating100")   // empties, whatever the type
 ```
 
 Lists have a third state: `nil` leaves the list alone, and a non-nil empty
@@ -181,13 +183,13 @@ job, err := c.MetadataGenerate(ctx, stash.GenerateOptions{
 CI enforces that nothing reaches out.
 
 Two properties are asserted across **every** method that talks to the server,
-so anything added later is covered the moment it joins the list: that it
+found by reflection so that none is forgotten: that it
 reports a problem rather than returning a zero value and no error, against a
 GraphQL error, an HTTP 500, an HTTP 401 and a body that is not JSON; and that
 it never lets the API key into an error string.
 
-A second suite runs against a real server. It is read-only by contract: it
-queries, and never creates, updates or deletes.
+A second suite is read-only and can run against any real server: it queries,
+and never creates, updates or deletes.
 
 ```sh
 STASH_URL=http://your-server:9999 STASH_API_KEY=… go test -tags integration ./...
@@ -195,22 +197,21 @@ STASH_URL=http://your-server:9999 STASH_API_KEY=… go test -tags integration ./
 
 Without a reachable server the whole suite skips.
 
-The calls that write are therefore **not** exercised live — scans, generates,
-backups, package installs, the entity mutations, and the administration calls
-that migrate, anonymise or replace the API key are pinned by unit tests, and
-the live suite checks the shapes they send against the server's own schema
-instead. A scan is an hours-long mutation against somebody's real library; a
-test should not start one, and nothing should replace a running server's
-credential to prove it can.
+A third writes, and runs only against the throwaway server in `dev/`: creating,
+updating, merging, moving and deleting scenes, files and the rest, scans,
+backups and settings. It does not cover every call. Stash-box lookups and
+submissions, package installs, a real migration and replacing the API key are
+checked offline only.
 
 ## Status
 
 v1: the whole Stash 0.32 API, and an API frozen within v1 — nothing changes
 in a way that breaks a caller until v2. In production against one library.
 
-Every call is tested against a stub that checks each request against Stash's
-own schema, and against a real Stash 0.32.1 — read-only and writing suites —
-on every push (see [docs/testing.md](docs/testing.md)).
+Every call is tested against a stub, with each request checked against Stash's
+own schema. The read-only and writing suites run against a real Stash 0.32.1
+on every push; they cover the calls that delete, merge and move, not all of
+them (see [docs/testing.md](docs/testing.md)).
 
 Versions follow `vMAJOR.MINOR.PATCH`, with each minor release targeting one
 Stash minor release (see [Which Stash it works against](#which-stash-it-works-against)).

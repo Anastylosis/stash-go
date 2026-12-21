@@ -26,7 +26,6 @@ func (c *Client) MergeScenes(ctx context.Context, destinationID string, sourceID
 	}
 	for _, id := range sourceIDs {
 		if id == destinationID {
-			// Stash would fold the destination into itself and delete it.
 			return fmt.Errorf("stash: merging scenes: %s is both source and destination", id)
 		}
 	}
@@ -59,11 +58,12 @@ func (c *Client) MergeScenes(ctx context.Context, destinationID string, sourceID
 // DeleteOptions says how far a scene deletion reaches. The zero value removes
 // only the scene record.
 type DeleteOptions struct {
-	// DeleteFile removes the video from disk, permanently.
+	// DeleteFile removes the video from disk, or to the server's trash folder.
 	DeleteFile bool
 	// DeleteGenerated removes the sprites, previews and covers made for it.
 	DeleteGenerated bool
-	// DestroyFileEntry forgets the file record too, so a rescan re-adds the file.
+	// DestroyFileEntry forgets the file record too. A rescan re-adds a file
+	// still on disk either way.
 	DestroyFileEntry bool
 }
 

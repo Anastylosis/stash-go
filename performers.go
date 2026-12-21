@@ -449,7 +449,6 @@ func (c *Client) MergePerformers(ctx context.Context, destinationID string, sour
 	}
 	for _, id := range sourceIDs {
 		if id == destinationID {
-			// Stash would delete the destination as one of its own sources.
 			return fmt.Errorf("stash: merging performers: %s is both source and destination", id)
 		}
 	}

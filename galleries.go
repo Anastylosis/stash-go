@@ -234,9 +234,9 @@ func (c *Client) ClearGalleryFields(ctx context.Context, id string, fields ...st
 		set("urls", "scene_ids", "tag_ids", "performer_ids"))
 }
 
-// DeleteGalleries removes galleries. With DeleteFile, a zip gallery's zip is
-// deleted, and a folder gallery's files no other gallery uses, with the
-// folder once empty.
+// DeleteGalleries removes galleries. A zip gallery's image records always go
+// with it, metadata included. With DeleteFile, a zip gallery's zip is deleted,
+// and a folder gallery's files no other gallery uses, with the folder once empty.
 func (c *Client) DeleteGalleries(ctx context.Context, ids []string, opts DeleteOptions) error {
 	if len(ids) == 0 {
 		return nil

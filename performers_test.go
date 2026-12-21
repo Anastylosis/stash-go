@@ -290,7 +290,6 @@ func TestMergePerformersSendsSourcesAndDestination(t *testing.T) {
 	}
 }
 
-// Stash would delete the destination as one of its own sources.
 func TestMergePerformersRefusesToMergeIntoItself(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"performerMerge":{"id":"1"}}}`))
 	if err := c.MergePerformers(context.Background(), "1", []string{"2", "1"}, nil); err == nil {

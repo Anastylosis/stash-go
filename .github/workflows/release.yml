@@ -34,7 +34,7 @@ jobs:
       # one. Theirs bridges a real gap: CI cannot run their scraper smoke
       # tests or drive a live Stash, so a human attests to what the runner
       # could not check. Nothing here is in that position — the unit suite is
-      # hermetic and complete, and the optional live suite is read-only. A
+      # hermetic, and CI runs both live suites on a rig of its own. A
       # gate with nothing to attest is a click, not a check.
       #
       # The category must already exist; renaming it on GitHub without

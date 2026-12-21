@@ -98,7 +98,8 @@ delete files.
 - `-tags integration` — read-only, against any Stash (`STASH_URL`,
   `STASH_API_KEY`), including a real library; it queries and never writes.
 - `-tags integration_rw` — creates, updates and deletes, and checks each
-  change by reading it back (`rig_test.go`). It runs only when `STASH_RIG=1`
+  change by reading it back (`rig_test.go`, and `rig_files_test.go` for what
+  deletes, merges or moves). It runs only when `STASH_RIG=1`
   **and** the server's library paths are exactly the rig's `/media` and
   `/scratch`; anywhere else it refuses before writing anything. Each test
   removes what it created, so the suite can run repeatedly on one rig.

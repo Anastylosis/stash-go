@@ -233,7 +233,11 @@ changed, _, err := c.FindScenes(ctx, stash.SceneFilter{UpdatedAfter: since}, 1, 
 `UpdatedAfter` is exclusive and takes an RFC 3339 timestamp — pass back an
 `updated_at` the server returned. Stash stores these as text in its own time
 zone and compares your value with them as text, so a value in another zone or
-format would compare wrong; anything that is not RFC 3339 is refused.
+format would compare wrong; anything that is not RFC 3339 is refused. The
+stamps are whole seconds in local time, so a second change within the newest
+second you saw, or one in the hour repeated when clocks go back, is missed. Ask
+from a little earlier (over an hour, around a clock change) and skip the ids
+you already have.
 
 To find scenes lacking stash-box metadata:
 
@@ -244,8 +248,7 @@ scenes, _, err := c.FindScenes(ctx, stash.SceneFilter{HasStashID: &no}, 1, 100)
 
 `StashIDEndpoint` narrows that to one stash-box, so `false` means "nothing from
 this box", whatever other boxes have said. It does nothing without
-`HasStashID`. Stash splices the endpoint into its SQL unquoted, so an endpoint
-containing `'` is refused.
+`HasStashID`. An endpoint containing `'` is refused.
 
 The rest of the scene filter:
 
@@ -526,7 +529,10 @@ title.
 
 `DeleteGalleries` with `DeleteFile` deletes a zip gallery's zip, or a folder
 gallery's files that no other gallery uses and then the folder if empty.
-Without it, only the gallery record goes; its images stay. `UpdateGalleries`
+Without it a folder or hand-made gallery loses only its record, and its images
+stay. **A zip gallery takes its images' records with it whatever the options**,
+titles, ratings and tags included: Stash does that itself, and a rescan brings
+back bare ones. `UpdateGalleries`
 and the bulk calls (`AddGalleryTags`, `AddGalleryPerformers`,
 `AddGalleryScenes`, `AddGalleryURLs` and their `Remove` pairs,
 `SetGalleriesOrganized`) work as for images.
@@ -718,9 +724,12 @@ queue, err := c.JobQueue(ctx) // everything queued or running
 
 `found` is false once a finished job has aged out of Stash's queue, which
 looks the same as a job that never existed — poll from the start. `Progress`
-is 0..1 while running and negative while Stash has not worked out a total
+is 0..1 while running and nil while Stash has not worked out a total
 yet. `Done` covers all three terminal states (`FINISHED`, `CANCELLED`,
 `FAILED`); treating `CANCELLED` as still running is how a poll loop hangs.
+`FINISHED` is not proof of success for every job: an import, an export, a
+package install and a batch tag end that way whatever went wrong, and only the
+server's log (`Logs`, its last 30 entries) says so.
 
 ```go
 job, err := c.MetadataGenerate(ctx, stash.GenerateOptions{
@@ -754,7 +763,9 @@ being worse than it looks:
   first of several matches. `Sources` are tried in order; a stash-box endpoint
   and an installed scraper's id are both accepted, and empty uses the server's
   default sources, or fails if it has none.
-- **`MetadataClean`** removes the records of files that are no longer on disk.
+- **`MetadataClean`** removes the records of files that are no longer on disk,
+  of files now outside the library paths or excluded, and of galleries left
+  empty. With no `Paths` it covers the whole library.
   An unmounted drive presents as a library whose files were all deleted. Use
   `DryRun` first.
 - **`MetadataAutoTag`** attaches performers, studios and tags to scenes whose
@@ -907,10 +918,10 @@ bulk input has no way to say — `ClearStudioFields` does it for one studio.
 
 ### Clearing a field
 
-`SceneUpdate` and the other update types omit what is unset, which is what
-makes a partial update safe — and why they cannot empty anything: an empty
-value and "leave it alone" look the same on the wire. Clearing is a separate
-call per type, taking the input's own field names:
+`SceneUpdate` and the other update types omit what is nil, which is what makes
+a partial update safe. A pointer to an empty string empties that field and a
+non-nil empty list that list, but a number, a date or an id has no empty value
+to point at. Clearing works for all of them, taking the input's own field names:
 
 ```go
 err := c.ClearSceneFields(ctx, id, "date", "studio_id", "rating100", "tag_ids")
@@ -1021,8 +1032,7 @@ there is nothing left to copy from. The `ID` on that update is overwritten
 with the destination's, because an update aimed anywhere else would write onto
 a scene the merge is about to delete.
 
-A source that is also the destination is refused rather than passed on: Stash
-would fold the scene into itself and delete it.
+A source that is also the destination is refused.
 
 Stash does not union the rest either: a tag or performer only a source had is
 gone with the source unless the values put it on the destination. `Union`
@@ -1074,19 +1084,19 @@ err := c.DeleteScenes(ctx, ids, stash.DeleteOptions{DeleteFile: true})
 ```
 
 A zero `DeleteOptions` removes the database record and leaves the video where
-it is — the recoverable choice, since the next scan finds it again. The three
+it is. The next scan makes a new scene of it, without the old one's metadata,
+so a scene whose file stays in the library cannot be dismissed for good. The three
 fields each go further:
 
 | Field | What it does |
 | --- | --- |
-| `DeleteFile` | Deletes the video from disk. No undo, no wastebasket. |
+| `DeleteFile` | Deletes the video from disk, or moves it to the trash folder if the server has one configured. |
 | `DeleteGenerated` | Removes sprites, previews and covers. Regenerable from the video. |
-| `DestroyFileEntry` | Forgets the file record too, so a rescan re-adds it. |
+| `DestroyFileEntry` | Forgets the file record too, with its id and fingerprints. |
 
-`DestroyFileEntry` is the subtle one. Without it Stash remembers the file and
-will *not* re-add it on the next scan — right when deleting a duplicate whose
-video is still on disk under another scene, wrong when the file is gone and
-you may restore it later.
+`DestroyFileEntry` is the subtle one. Without it the file stays listed with no
+scene (`FileFilter.HasScenes` finds it) until a scan. The scan attaches it to a
+scene with the same fingerprint, or makes a new one, either way.
 
 ### Moving and renaming
 
@@ -1108,8 +1118,8 @@ first.
 err := c.AssignFile(ctx, sceneID, fileID)
 ```
 
-Moves a file to another scene. This is how a file Stash matched to the wrong
-scene is put right without deleting anything.
+Moves a file to another scene. Stash refuses one that is the primary file of a
+scene: give that scene another primary first, or merge it.
 
 ```go
 err := c.SetPrimaryFile(ctx, sceneID, fileID)
@@ -1311,10 +1321,8 @@ parse appears in neither.
 err := c.SetPluginsEnabled(ctx, map[string]bool{"example": true})
 ```
 
-`Plugins` lists what the server has loaded, enabled or not. That is not the
-package list: a plugin installed from a source appears in both, one dropped
-into the plugins directory by hand only in `Plugins`, and one whose files do
-not parse in neither. `SetPluginsEnabled` changes only the plugins it names;
+`Plugins` lists them enabled or not. `SetPluginsEnabled` changes only the
+plugins it names;
 `ReloadPlugins` is for files changed by hand, since an install reloads by
 itself.
 
@@ -1366,6 +1374,12 @@ the general settings:
 | DLNA | `DLNAConfig` | `ConfigureDLNA` |
 | scraping (user agent, CDP path, …) | `ScrapingConfig` | `ConfigureScraping` |
 | task defaults (scan, generate, identify, auto-tag, delete) | `DefaultsConfig` | `ConfigureDefaults` |
+
+A top-level key left out is left alone, with two traps. `ConfigureDefaults`
+replaces each task whole: `{"scan": {"rescan": true}}` turns every other scan
+default off, so read the section, change it and send it back. And a call that
+fails, on a bad regexp say, may have applied the keys before the bad one until
+the server restarts.
 
 The UI's own settings are a free-form map the web interface keeps on the
 server: `UIConfig` reads it, `MergeUIConfig` merges keys in,
@@ -1432,10 +1446,8 @@ condition. `DatabaseSchema` is nil on a server with no database yet, which is
 what `SETUP` means — nil rather than zero, because zero is a real schema
 version.
 
-The struct carries the fields every supported server has. Stash has added
-others since — the operating system, the working and home directories, the
-resolved ffmpeg and ffprobe paths — and naming one here would fail the whole
-query against a server without it. `Execute` reaches those.
+The operating system, the working and home directories and the resolved ffmpeg
+and ffprobe paths are left out; `Execute` reaches those.
 
 `ServerVersion` is the release tag with the build hash and time; a binary
 built from source outside a release has an empty version and a hash that
@@ -1648,9 +1660,8 @@ err := c.UpdatePerformer(ctx, stash.PerformerUpdate{ID: id, Details: &details})
 ```
 
 The pointers are what separate "set this to zero" from "leave it alone" — a
-`Rating100` of 0 and a `Favorite` of false are real values, not absences. And
-as with scenes, a partial update cannot *empty* a field, because empty and
-absent look identical on the wire — see [Clearing a field](#clearing-a-field):
+`Rating100` of 0 and a `Favorite` of false are real values, not absences. To
+empty a date or a number, see [Clearing a field](#clearing-a-field):
 
 ```go
 err := c.ClearPerformerFields(ctx, id, "birthdate", "alias_list")
@@ -1658,7 +1669,8 @@ err := c.ClearPerformerFields(ctx, id, "birthdate", "alias_list")
 
 `Aliases`, `URLs`, `TagIDs` and `StashIDs` on an update **replace** what is
 stored rather than adding to it. Read the performer first and send the union
-if adding is what you meant.
+if adding is what you meant. Writing `StashIDs`, on any type, resets the
+"last updated" time Stash keeps for each id in the list.
 
 ### Deleting and merging
 

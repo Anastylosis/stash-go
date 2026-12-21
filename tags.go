@@ -235,7 +235,6 @@ func (c *Client) MergeTags(ctx context.Context, destinationID string, sourceIDs 
 	}
 	for _, id := range sourceIDs {
 		if id == destinationID {
-			// Stash would fold the destination into itself and delete it.
 			return fmt.Errorf("stash: merging tags: %s is both source and destination", id)
 		}
 	}

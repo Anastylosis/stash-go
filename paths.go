@@ -8,16 +8,14 @@ import (
 
 // ScenePaths are the URLs of a scene's media, for [Client.Fetch]. Stash
 // returns them whether or not the media exists; fetching one that was never
-// generated gives ErrNotFound. Funscript carries the API key.
+// generated gives ErrNotFound. Funscript carries the server's API key.
 type ScenePaths struct {
-	Screenshot string `json:"screenshot"`
-	Preview    string `json:"preview"`
-	Webp       string `json:"webp"`
-	Stream     string `json:"stream"`
-	Sprite     string `json:"sprite"`
-	VTT        string `json:"vtt"`
-	// Funscript, InteractiveHeatmap and Caption are set for an interactive or
-	// captioned scene.
+	Screenshot         string `json:"screenshot"`
+	Preview            string `json:"preview"`
+	Webp               string `json:"webp"`
+	Stream             string `json:"stream"`
+	Sprite             string `json:"sprite"`
+	VTT                string `json:"vtt"`
 	Funscript          string `json:"funscript"`
 	InteractiveHeatmap string `json:"interactive_heatmap"`
 	Caption            string `json:"caption"`

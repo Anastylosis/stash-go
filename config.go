@@ -130,7 +130,8 @@ func (c *Client) DefaultsConfig(ctx context.Context, fields ...string) (map[stri
 }
 
 // ConfigureDefaults writes the given ConfigDefaultSettingsInput keys and
-// leaves the rest alone.
+// leaves the rest alone. Each task's object ("scan", "identify", …) is replaced
+// whole, not merged.
 func (c *Client) ConfigureDefaults(ctx context.Context, settings map[string]any) error {
 	return c.configure(ctx, "configureDefaults", "ConfigDefaultSettingsInput", settings)
 }

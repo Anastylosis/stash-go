@@ -66,7 +66,6 @@ func TestMergeTagsSendsSourcesAndDestination(t *testing.T) {
 	}
 }
 
-// Stash would fold the destination into itself and delete it.
 func TestMergeTagsRefusesToMergeIntoItself(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"tagsMerge":{"id":"5"}}}`))
 	if err := c.MergeTags(context.Background(), "5", []string{"6", "5"}, nil); err == nil {

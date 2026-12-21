@@ -78,7 +78,7 @@ type Job struct {
 	ID          string    `json:"id"`
 	Status      JobStatus `json:"status"`
 	Description string    `json:"description"`
-	// Progress is 0..1, and negative while the total is unknown.
+	// Progress is 0..1, and nil while the total is unknown.
 	Progress  *float64 `json:"progress"`
 	Error     *string  `json:"error"`
 	AddTime   string   `json:"addTime"`
@@ -233,6 +233,7 @@ func (c *Client) MetadataIdentify(ctx context.Context, opts IdentifyOptions) (jo
 
 // CleanOptions configures [Client.MetadataClean].
 type CleanOptions struct {
+	// Paths restricts the job; empty means the whole library.
 	Paths []string
 	// DryRun reports what would be removed without removing it.
 	DryRun                bool

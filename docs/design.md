@@ -145,8 +145,9 @@ point with no benefit.
 subscription of the target release that Stash does not mark deprecated has a
 typed call, except raw SQL, `setup` (both below) and `scrapeSingleGroup`, which
 Stash answers with "not supported". Each wrapper is tested against the schema
-offline and against a real server on the dev rig; an untested wrapper would be
-worse than none, because a caller cannot tell the two apart until it fails.
+offline, and those that delete, merge or move also against a real server on
+the dev rig; an untested wrapper would be worse than none, because a caller
+cannot tell the two apart until it fails.
 
 **It does not hand you raw SQL.** Stash exposes `querySQL` and `execSQL`.
 A Go client offering arbitrary SQL against somebody's library is a footgun
@@ -167,9 +168,8 @@ drops they return the error; whether and how soon to reconnect is application
 policy.
 
 **It does not claim to support every Stash version.** Everything here is
-verified against 0.32.x, schema 86. Older servers are likely to work and are
-untested — see the version note in the README for why the hedge is real rather
-than boilerplate.
+verified against 0.32.x, schema 86. Older servers are not supported; the
+version note in the README says why.
 
 ## Versioning
 

@@ -20,6 +20,29 @@ The compiler finds every signature change below. The entries marked
 A caller still on v0.10 has the v0.11 changes to make as well: exact-match
 name lookups, and an error for an empty list where v0.10 sent nothing.
 
+## From v1.0 to v1.1
+
+Nothing stops compiling. What behaves differently:
+
+- `BackupDatabase` and `AnonymiseDatabase` succeed, with an empty path, where
+  they reported an error after the server had done the work.
+- `Migrate` waits for the migration and returns its error. `StartMigrate` is
+  the call that does not wait.
+- The `…Contains` filters match `_`, `%` and `"` literally, so they may return
+  fewer records.
+- `Union`'s default policy also carries groups, the production date and custom
+  fields.
+- `MetadataIdentify` with `Sources` applies the server's identify options.
+- `MergePerformers` accepts a source's own name.
+- A redirect to another host is refused for GraphQL requests, and followed
+  without the API key for downloads.
+- Now errors: `MergeFields` when batch tagging studios or tags, `username`
+  without `password` in `ConfigureGeneral`, `MetadataAutoTag` with only
+  `Paths`, `GenerateAPIKey` on a server without a login, `Fetch` with no path,
+  and `DownloadVerifiedBackup` onto an existing file.
+- `ScrapedPerformer.Input` drops heights and weights that are not in
+  centimetres and kilograms.
+
 ## License
 
 From v0.12.0 the module is MIT-licensed; earlier releases were
