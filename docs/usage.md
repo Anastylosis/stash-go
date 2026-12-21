@@ -655,7 +655,9 @@ tags, count, err := c.FindTags(ctx, stash.TagFilter{NameContains: "outdoor"}, 1,
 
 `FindStudios` and `FindTags` match by substring, case-insensitively, and a
 value with spaces matches as one phrase (stash-go quotes it; Stash would
-otherwise match any one of its words). A name
+otherwise match any one of its words). `_`, `%` and `"` are matched literally,
+here and in every other `…Contains` filter: SQL would read the first two as
+wildcards, so stash-go sends such a value as an escaped regexp. A name
 and an alias set together must both match; to find "named or also known as",
 search twice. `FindStudioIDByName` and `FindTagIDByName` are the exact lookups.
 
@@ -1000,7 +1002,7 @@ scenes, total, err := c.FindScenesByPathRegex(ctx, `S\d\dE\d\d`, 1, 100)
 ```
 
 The server evaluates the pattern, in Go's regexp syntax, against the whole
-path. `SceneFilter.PathContains` covers a plain substring; this is for
+path, ignoring case (start it with `(?-i)` to make case count). `SceneFilter.PathContains` covers a plain substring; this is for
 everything a substring cannot ask.
 
 ### Merging

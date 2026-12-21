@@ -3,6 +3,8 @@ package stash
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"strings"
 )
 
 func putStrings(in map[string]any, fields map[string]string) {
@@ -78,7 +80,11 @@ func mergeCriteria(out, extra map[string]any) {
 }
 
 // contains is Stash's substring criterion. The value is quoted: unquoted,
-// Stash splits it on spaces and matches any one word.
+// Stash splits it on spaces and matches any one word. A value holding a LIKE
+// wildcard or a quote, neither of which Stash can escape, goes as a regexp.
 func contains(v string) map[string]any {
+	if strings.ContainsAny(v, `%_"`) {
+		return map[string]any{"value": "(?i)" + regexp.QuoteMeta(v), "modifier": "MATCHES_REGEX"}
+	}
 	return map[string]any{"value": `"` + v + `"`, "modifier": "INCLUDES"}
 }

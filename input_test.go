@@ -71,3 +71,18 @@ func TestContainsQuotesTheValue(t *testing.T) {
 		t.Errorf("value = %v", got)
 	}
 }
+
+// Stash binds an INCLUDES value into LIKE without escaping it.
+func TestContainsMatchesWildcardsLiterally(t *testing.T) {
+	for in, want := range map[string][2]string{
+		"beach day": {`"beach day"`, "INCLUDES"},
+		"set_1":     {`(?i)set_1`, "MATCHES_REGEX"},
+		"100%":      {`(?i)100%`, "MATCHES_REGEX"},
+		`"`:         {`(?i)"`, "MATCHES_REGEX"},
+		"a_b (c).x": {`(?i)a_b \(c\)\.x`, "MATCHES_REGEX"},
+	} {
+		if got := contains(in); got["value"] != want[0] || got["modifier"] != want[1] {
+			t.Errorf("contains(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
