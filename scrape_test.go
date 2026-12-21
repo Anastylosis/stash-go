@@ -114,8 +114,9 @@ func TestScrapedPerformerInputWithNothingToConvert(t *testing.T) {
 }
 
 func TestMeasureIgnoresJunk(t *testing.T) {
-	for in, want := range map[string]int{"167": 167, "167 cm": 167, "167cm": 167, "": 0, "tall": 0, "-5": 0} {
-		if got := measure(in); got != want {
+	for in, want := range map[string]int{"167": 167, "167 cm": 167, "167CM": 167, "": 0, "tall": 0, "-5": 0,
+		`5'7"`: 0, "1.70 m": 0, "125 lbs": 0} {
+		if got := measure(in, "cm"); got != want {
 			t.Errorf("measure(%q) = %d, want %d", in, got, want)
 		}
 	}

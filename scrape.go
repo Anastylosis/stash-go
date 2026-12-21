@@ -430,8 +430,8 @@ func (p ScrapedPerformer) Input(endpoint string) PerformerInput {
 		Ethnicity:      p.Ethnicity,
 		EyeColor:       p.EyeColor,
 		HairColor:      p.HairColor,
-		HeightCM:       measure(p.Height),
-		Weight:         measure(p.Weight),
+		HeightCM:       measure(p.Height, "cm"),
+		Weight:         measure(p.Weight, "kg"),
 		Measurements:   p.Measurements,
 		FakeTits:       p.FakeTits,
 		CareerStart:    p.CareerStart,
@@ -486,18 +486,12 @@ func year(s string) string {
 	return s[:4]
 }
 
-// measure reads the leading number of "167", "167 cm" or "167cm".
-func measure(s string) int {
-	s = strings.TrimSpace(s)
-	end := 0
-	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
-		end++
-	}
-	if end == 0 {
-		return 0
-	}
-	n, err := strconv.Atoi(s[:end])
-	if err != nil {
+// measure reads "167", "167 cm" or "167cm". Anything else, feet and pounds
+// included, is 0: Stash drops those too.
+func measure(s, unit string) int {
+	s = strings.TrimSpace(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(s)), unit))
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 0 {
 		return 0
 	}
 	return n
