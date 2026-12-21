@@ -120,8 +120,13 @@ func (c *Client) GeneralConfig(ctx context.Context, fields ...string) (map[strin
 }
 
 // ConfigureGeneral writes the given ConfigGeneralInput keys and leaves the rest
-// alone. List values replace, not extend.
+// alone. List values replace, not extend. "username" needs "password" with it.
 func (c *Client) ConfigureGeneral(ctx context.Context, settings map[string]any) error {
+	_, user := settings["username"]
+	if _, pass := settings["password"]; user && !pass {
+		// Stash reads the password unchecked and panics with earlier keys applied.
+		return fmt.Errorf("stash: configureGeneral: username needs password alongside it")
+	}
 	return c.configure(ctx, "configureGeneral", "ConfigGeneralInput", settings)
 }
 
@@ -159,6 +164,9 @@ func (c *Client) GenerateAPIKey(ctx context.Context) (string, error) {
 	key, err := c.apiKeyMutation(ctx, false)
 	if err != nil {
 		return "", fmt.Errorf("stash: generating an API key: %w", err)
+	}
+	if key == "" {
+		return "", fmt.Errorf("stash: generating an API key: the server has no username set, so it made none")
 	}
 	return key, nil
 }

@@ -1523,8 +1523,8 @@ moment the mutation returns. The new key does not apply itself. `ClearAPIKey`
 removes it without issuing another; a session login still works.
 
 A server with authentication disabled (no username and password configured)
-refuses to generate one: the key would be the only thing in front of the
-library.
+has no key to give: Stash answers with an empty one, which `GenerateAPIKey`
+reports as an error.
 
 The returned key is a credential in a variable, and nothing redacts it for
 you: the scrubbing applies to the key a client was *built* with, not to one it

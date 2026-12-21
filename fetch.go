@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"strings"
 )
 
@@ -18,6 +19,10 @@ func (c *Client) Fetch(ctx context.Context, url string, w io.Writer) (contentTyp
 	loc, err := c.resolveServerURL(url)
 	if err != nil {
 		return "", 0, err
+	}
+	if ref, err := neturl.Parse(url); err == nil && ref.Path == "" {
+		// The server root would answer with the web UI's page.
+		return "", 0, errors.New("stash: fetching: the URL has no path")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, loc.String(), nil)
 	if err != nil {

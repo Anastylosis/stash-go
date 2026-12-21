@@ -340,3 +340,36 @@ func TestUnparseableURLErrorIsScrubbed(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// Each of these would reach the server and do nothing, or half of it.
+func TestCallsThatCannotWorkAreRefused(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{}}`))
+	defer srv.Close()
+	c, ctx := NewClient(srv.URL), context.Background()
+
+	if err := c.ConfigureGeneral(ctx, map[string]any{"username": "new"}); err == nil {
+		t.Error("ConfigureGeneral: want a username without a password refused")
+	}
+	if _, err := c.MetadataAutoTag(ctx, AutoTagOptions{Paths: []string{"/media"}}); err == nil {
+		t.Error("MetadataAutoTag: want paths alone refused")
+	}
+	for _, u := range []string{"", "http://stash.test", "?t=1"} {
+		if _, _, err := c.Fetch(ctx, u, io.Discard); err == nil {
+			t.Errorf("Fetch(%q): want an error, not the web UI's page", u)
+		}
+	}
+	if len(capt.reqs) != 0 {
+		t.Errorf("sent %d requests", len(capt.reqs))
+	}
+}
+
+func TestGenerateAPIKeyWithoutAUsernameIsAnError(t *testing.T) {
+	_, c := server(t, reply(`{"data":{"generateAPIKey":""}}`))
+	if _, err := c.GenerateAPIKey(context.Background()); err == nil {
+		t.Error("GenerateAPIKey: want an error for an empty key")
+	}
+	if err := c.ClearAPIKey(context.Background()); err != nil {
+		t.Errorf("ClearAPIKey: %v", err)
+	}
+}

@@ -307,7 +307,7 @@ func (c *Client) MetadataAutoTag(ctx context.Context, opts AutoTagOptions) (jobI
 			input[key] = v
 		}
 	}
-	if len(input) == 0 {
+	if len(opts.Performers)+len(opts.Studios)+len(opts.Tags) == 0 {
 		return "", fmt.Errorf("stash: auto-tag: nothing to match against")
 	}
 	return c.startJob(ctx, "metadataAutoTag", "AutoTagMetadataInput", input)
