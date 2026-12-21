@@ -17,7 +17,8 @@ type BackupOptions struct {
 	IncludeBlobs bool
 }
 
-// BackupDatabase writes a backup on the server and returns its path there.
+// BackupDatabase writes a backup on the server. serverPath is empty on Stash
+// 0.32, which reports no path; see docs/usage.md#backing-up-the-database.
 func (c *Client) BackupDatabase(ctx context.Context, opts BackupOptions) (serverPath string, err error) {
 	path, err := c.backup(ctx, opts, false)
 	if err != nil {
@@ -95,6 +96,9 @@ func (c *Client) backup(ctx context.Context, opts BackupOptions, download bool) 
 		return "", fmt.Errorf("decoding backup result: %w", err)
 	}
 	if result.BackupDatabase == nil || *result.BackupDatabase == "" {
+		if !download {
+			return "", nil // Stash answers null when it was not asked for a link
+		}
 		return "", errors.New("server reported no backup")
 	}
 	return *result.BackupDatabase, nil

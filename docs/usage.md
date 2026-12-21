@@ -617,26 +617,22 @@ called `local.sqlite` says nothing about which Stash it belongs to. A server
 that is not `Ready()` is refused before anything is downloaded. `VerifySQLite`
 is the check on its own, for a file you already have.
 
-`BackupDatabase` is the other half: it leaves the backup on the server and
-returns the path it wrote.
+`BackupDatabase` is the other half: it leaves the backup on the server.
 
 ```go
-path, err := c.BackupDatabase(ctx, stash.BackupOptions{})
-// C:\Users\you\.stash\local.sqlite.85.20260101_000000
+_, err := c.BackupDatabase(ctx, stash.BackupOptions{})
 ```
 
-That path is in the *server's* notation, and against a Windows-hosted Stash it
-is a drive letter and backslashes — nothing the calling machine can open, and
-nothing `path/filepath` on a Unix host will parse correctly. It is a string to
-show a human, not a path to act on.
+A nil error means the backup was written. The returned path is empty on Stash
+0.32, which writes it to its log and does not report it: the file is in the
+configured backup directory, or beside the database.
 
 `IncludeBlobs` means nothing on a server that keeps blobs in the database,
 which is what an empty `blobsPath` in the configuration means: there they are
 part of the file either way. It matters where blobs live on the filesystem.
 
-Stash does not delete the temporary file it served the download from — it
-clears that directory on restart — so backing up on a schedule leaves copies
-on the server's temp volume.
+Stash deletes the temporary file it served the download from shortly after
+the first request for it. One that was never fetched stays until a restart.
 
 ## Studios and tags
 

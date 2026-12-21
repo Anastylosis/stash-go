@@ -120,7 +120,7 @@ func anonymiseServer(t *testing.T, payload string) (*Client, *capture) {
 		var req graphqlRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		capt.reqs = append(capt.reqs, req)
-		body := `{"data":{"anonymiseDatabase":"/root/.stash/anonymous.sqlite"}}`
+		body := `{"data":{"anonymiseDatabase":null}}`
 		if in := sentInput(t, req); in["download"] == true {
 			body = `{"data":{"anonymiseDatabase":"` + base + `/downloads/xyz/anonymous.sqlite"}}`
 		}
@@ -135,13 +135,13 @@ func anonymiseServer(t *testing.T, payload string) (*Client, *capture) {
 	return NewClient(srv.URL), capt
 }
 
-func TestAnonymiseDatabaseReturnsServerPath(t *testing.T) {
+func TestAnonymiseDatabaseOnTheServerSucceedsWithoutAPath(t *testing.T) {
 	c, capt := anonymiseServer(t, "")
 	path, err := c.AnonymiseDatabase(context.Background())
 	if err != nil {
 		t.Fatalf("AnonymiseDatabase: %v", err)
 	}
-	if path != "/root/.stash/anonymous.sqlite" {
+	if path != "" {
 		t.Errorf("path = %q", path)
 	}
 	if got := sentInput(t, capt.reqs[0])["download"]; got != false {
@@ -169,14 +169,13 @@ func TestDownloadAnonymisedDatabaseStreamsToWriter(t *testing.T) {
 	}
 }
 
-// The mutation is nullable, so a server that wrote nothing is not an error at
-// the GraphQL level. Handing back "" would make it the caller's problem.
-func TestAnonymiseDatabaseReportsAnEmptyAnswer(t *testing.T) {
+// As for a backup: without a link there is nothing to download.
+func TestDownloadAnonymisedDatabaseReportsAnEmptyAnswer(t *testing.T) {
 	for _, body := range []string{`{"data":{"anonymiseDatabase":null}}`, `{"data":{"anonymiseDatabase":""}}`} {
 		_, c := server(t, reply(body))
-		_, err := c.AnonymiseDatabase(context.Background())
+		_, _, err := c.DownloadAnonymisedDatabase(context.Background(), io.Discard)
 		if err == nil {
-			t.Fatalf("AnonymiseDatabase(%s) = nil error", body)
+			t.Fatalf("DownloadAnonymisedDatabase(%s) = nil error", body)
 		}
 		if !strings.Contains(err.Error(), "no anonymised database") {
 			t.Errorf("error = %q", err)

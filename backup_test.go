@@ -38,7 +38,7 @@ func backupServer(t *testing.T, payload string) (*httptest.Server, *Client, *cap
 		var req graphqlRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		capt.reqs = append(capt.reqs, req)
-		body := `{"data":{"backupDatabase":"C:\\Users\\me\\.stash\\local.sqlite.85.20260101_000000"}}`
+		body := `{"data":{"backupDatabase":null}}` // what Stash answers without download
 		if in := sentInput(t, req); in["download"] == true {
 			body = `{"data":{"backupDatabase":"` + base + `/downloads/abc123/local.sqlite.85.20260101_000000"}}`
 		}
@@ -53,16 +53,15 @@ func backupServer(t *testing.T, payload string) (*httptest.Server, *Client, *cap
 	return srv, NewClient(srv.URL), capt
 }
 
-func TestBackupDatabaseReturnsServerPath(t *testing.T) {
+// Stash reports no path for a backup it keeps, which is still a success.
+func TestBackupDatabaseOnTheServerSucceedsWithoutAPath(t *testing.T) {
 	_, c, capt := backupServer(t, "")
 	path, err := c.BackupDatabase(context.Background(), BackupOptions{})
 	if err != nil {
 		t.Fatalf("BackupDatabase: %v", err)
 	}
-	// The server's own notation, kept as-is: this is a Windows path and
-	// normalising it would make it name a file that does not exist.
-	if want := `C:\Users\me\.stash\local.sqlite.85.20260101_000000`; path != want {
-		t.Errorf("path = %q, want %q", path, want)
+	if path != "" {
+		t.Errorf("path = %q, want none", path)
 	}
 	if got := sentInput(t, capt.reqs[0])["download"]; got != false {
 		t.Errorf("download = %v, want false", got)
@@ -151,12 +150,11 @@ func TestDownloadBackupAuthenticates(t *testing.T) {
 	}
 }
 
-// A nullable String means a server that backed up nothing is not a GraphQL
-// error. Returning "" and no error would push that onto every caller.
-func TestBackupNullIsAnError(t *testing.T) {
+// Without a link there is nothing to download, so there null is an error.
+func TestDownloadBackupWithoutALinkIsAnError(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"backupDatabase":null}}`))
-	if _, err := c.BackupDatabase(context.Background(), BackupOptions{}); err == nil {
-		t.Fatal("BackupDatabase: want an error for a null result")
+	if _, _, err := c.DownloadBackup(context.Background(), BackupOptions{}, io.Discard); err == nil {
+		t.Fatal("DownloadBackup: want an error for a null result")
 	}
 }
 

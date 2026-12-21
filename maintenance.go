@@ -61,8 +61,8 @@ func (c *Client) MigrateSceneScreenshots(ctx context.Context, opts ScreenshotMig
 	return id, nil
 }
 
-// AnonymiseDatabase writes an anonymised copy of the database and returns its
-// path on the server.
+// AnonymiseDatabase writes an anonymised copy of the database on the server.
+// serverPath is empty on Stash 0.32, which reports no path.
 func (c *Client) AnonymiseDatabase(ctx context.Context) (serverPath string, err error) {
 	path, err := c.anonymise(ctx, false)
 	if err != nil {
@@ -95,6 +95,9 @@ func (c *Client) anonymise(ctx context.Context, download bool) (string, error) {
 		return "", fmt.Errorf("decoding anonymise result: %w", err)
 	}
 	if result.AnonymiseDatabase == nil || *result.AnonymiseDatabase == "" {
+		if !download {
+			return "", nil // as for a backup
+		}
 		return "", errors.New("server reported no anonymised database")
 	}
 	return *result.AnonymiseDatabase, nil
