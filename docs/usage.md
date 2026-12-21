@@ -1671,10 +1671,13 @@ err := c.MergePerformers(ctx, keepID, []string{foldedAwayID}, nil)
 that does not exist fails the call with nothing deleted. That bites after a
 merge, which has already removed its sources.
 
-`MergePerformers` moves the sources' scenes to the destination and deletes
-them. The destination's own fields win, so the fourth argument is where a
+`MergePerformers` moves the sources' scenes, galleries, images and tags to the
+destination and deletes them. The destination's own fields win, so the fourth argument is where a
 source's better name or birthdate goes — after the merge the sources are gone
-and there is nothing to copy from. None of this is reversible.
+and there is nothing to copy from. Taking a source's name needs a second
+request, because Stash still holds that name during the merge: if only that
+request fails, the error says the merge itself is done. None of this is
+reversible.
 
 ### Find by stash id, not by name
 

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -274,7 +275,7 @@ func TestMergePerformersSendsSourcesAndDestination(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MergePerformers: %v", err)
 	}
-	in := inputOf(t, capt.reqs[0])
+	in := inputOf(t, capt.reqs[len(capt.reqs)-1])
 	if in["destination"] != "1" {
 		t.Errorf("destination = %v", in["destination"])
 	}
@@ -535,5 +536,42 @@ func TestPerformerDecodesTheRemainingFields(t *testing.T) {
 	if p.PenisLength == nil || *p.PenisLength != 15.5 || p.Circumcised != "CUT" || !p.IgnoreAutoTag ||
 		p.OCounter != 3 || p.CreatedAt == "" || p.UpdatedAt == "" {
 		t.Errorf("performer = %+v", p)
+	}
+}
+
+// Stash writes values before it deletes the sources, so a source's name would
+// break the unique index inside the merge.
+func TestMergePerformersTakesASourceNameAfterwards(t *testing.T) {
+	var got []string
+	_, c := server(t, func(w http.ResponseWriter, r *http.Request) {
+		var req graphqlRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		b, _ := json.Marshal(req.Variables)
+		switch {
+		case strings.Contains(req.Query, "findPerformer("):
+			_, _ = io.WriteString(w, `{"data":{"findPerformer":{"id":"2","name":"Source Name"}}}`)
+		default:
+			got = append(got, string(b))
+			_, _ = io.WriteString(w, `{"data":{"performerMerge":[{"id":"1"}],"performerUpdate":{"id":"1"}}}`)
+		}
+	})
+	name, other, country := "Source Name", "Third Name", "DE"
+	if err := c.MergePerformers(context.Background(), "1", []string{"2"}, &PerformerUpdate{Name: &name, Country: &country}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`{"input":{"destination":"1","source":["2"],"values":{"country":"DE","id":"1"}}}`,
+		`{"input":{"id":"1","name":"Source Name"}}`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("sent %q, want %q", got, want)
+	}
+
+	got = nil
+	if err := c.MergePerformers(context.Background(), "1", []string{"2"}, &PerformerUpdate{Name: &other}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{`{"input":{"destination":"1","source":["2"],"values":{"id":"1","name":"Third Name"}}}`}; !slices.Equal(got, want) {
+		t.Errorf("a free name: sent %q, want %q", got, want)
 	}
 }

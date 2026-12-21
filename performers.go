@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // PerformerInput is a performer to create. Every field but Name is optional and
@@ -436,7 +437,9 @@ func (c *Client) DeletePerformers(ctx context.Context, ids ...string) error {
 }
 
 // MergePerformers folds the sources into the destination, moving their scenes,
-// and deletes them; values is applied to the destination. Not reversible.
+// galleries, images and tags, and deletes them; values is applied to the
+// destination. A source's own name is set after the merge, in a second
+// request. Not reversible.
 func (c *Client) MergePerformers(ctx context.Context, destinationID string, sourceIDs []string, values *PerformerUpdate) error {
 	if destinationID == "" {
 		return fmt.Errorf("stash: merging performers: no destination")
@@ -451,9 +454,21 @@ func (c *Client) MergePerformers(ctx context.Context, destinationID string, sour
 		}
 	}
 	input := map[string]any{"source": sourceIDs, "destination": destinationID}
+	var rename *string
 	if values != nil {
 		v := *values
 		v.ID = destinationID
+		if v.Name != nil {
+			// Stash applies values while the sources still exist, so a name
+			// one of them holds would break its uniqueness rule.
+			taken, err := c.anyPerformerNamed(ctx, *v.Name, sourceIDs)
+			if err != nil {
+				return fmt.Errorf("stash: merging performers: %w", err)
+			}
+			if taken {
+				rename, v.Name = v.Name, nil
+			}
+		}
 		input["values"] = v.fields()
 	}
 	_, err := c.do(ctx, graphqlRequest{
@@ -463,7 +478,25 @@ func (c *Client) MergePerformers(ctx context.Context, destinationID string, sour
 	if err != nil {
 		return fmt.Errorf("stash: merging %d performers into %s: %w", len(sourceIDs), destinationID, err)
 	}
+	if rename != nil {
+		if err := c.UpdatePerformer(ctx, PerformerUpdate{ID: destinationID, Name: rename}); err != nil {
+			return fmt.Errorf("stash: the performers are merged into %s, but not renamed: %w", destinationID, err)
+		}
+	}
 	return nil
+}
+
+func (c *Client) anyPerformerNamed(ctx context.Context, name string, ids []string) (bool, error) {
+	for _, id := range ids {
+		p, found, err := c.FindPerformer(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if found && strings.EqualFold(strings.TrimSpace(p.Name), strings.TrimSpace(name)) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // FindAllPerformers pages through every performer matching the filter.
