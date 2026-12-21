@@ -23,9 +23,7 @@ and only if it stays small: a client for one service should not drag a GraphQL
 framework into someone's binary.
 
 - `github.com/coder/websocket` — the websocket under the subscriptions. Small,
-  no dependencies of its own. Pinned at v1.8.15: v1.8.16 and later declare
-  `go 1.26`, which would raise the minimum Go of everything importing
-  stash-go; take a newer one when the module moves its own `go` line.
+  no dependencies of its own.
 - `github.com/vektah/gqlparser/v2` — **tests only**: checks every request the
   unit tests send against Stash's schema ([testing.md](testing.md)). It is not
   linked into anything that imports this package.
