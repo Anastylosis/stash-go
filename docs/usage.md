@@ -1981,6 +1981,8 @@ come with HTTP 200 and carry only a message and the failing `path`. An
 `*HTTPError` is a response with no GraphQL errors in it — a bad key, a wrong
 URL, a proxy's error page. `HTTPError.Body` keeps the start
 of what the server said, which on an auth failure or a wrong endpoint is the
-useful part. The API key is stripped from error strings before they leave the
-client, so these are safe to log. `IsRetryable` sorts the transient ones from
+useful part. The API key, and the query string of any URL (a media URL can hold
+the server's own key or a signature), are stripped from error strings before
+they leave the client, so these are safe to log. A redirect to another host
+never carries the key, and is an error for anything but a download. `IsRetryable` sorts the transient ones from
 the rest ([Retrying](#retrying)).

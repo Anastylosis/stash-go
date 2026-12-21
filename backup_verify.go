@@ -119,7 +119,7 @@ func (c *Client) DownloadVerifiedBackup(ctx context.Context, opts BackupOptions,
 	}
 	name := filepath.Base(loc.Path)
 	if name == "." || name == "/" || name == "" {
-		return BackupManifest{}, fmt.Errorf("stash: backing up database: server returned no file name in %q", raw)
+		return BackupManifest{}, fmt.Errorf("stash: backing up database: server returned no file name in %q", loc.Path)
 	}
 
 	partPath := filepath.Join(dir, name+".part")

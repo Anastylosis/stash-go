@@ -13,6 +13,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -280,11 +282,21 @@ func (c *Client) redactString(s string) string {
 	return strings.ReplaceAll(s, c.apiKey, "[redacted]")
 }
 
+// redact scrubs the API key and the query string of any URL in err: Stash
+// puts its own key or a signature in the media URLs it hands out.
 func (c *Client) redact(err error) error {
-	if c.apiKey == "" || err == nil {
-		return err
+	if err == nil {
+		return nil
 	}
-	if msg := c.redactString(err.Error()); msg != err.Error() {
+	msg := c.redactString(err.Error())
+	var uerr *url.Error
+	if errors.As(err, &uerr) {
+		if base, query, ok := strings.Cut(c.redactString(uerr.URL), "?"); ok {
+			quoted := strconv.Quote(base + "?" + query)
+			msg = strings.ReplaceAll(msg, quoted[1:len(quoted)-1], base+"?[redacted]")
+		}
+	}
+	if msg != err.Error() {
 		return &redactedError{msg: msg, err: err}
 	}
 	return err

@@ -152,3 +152,22 @@ func TestRedirectOnTheSameHostKeepsTheKey(t *testing.T) {
 		t.Errorf("key = %q", key)
 	}
 }
+
+// Stash puts its own API key in a funscript URL and a signature in stream
+// URLs; a cookie client has no key of its own to scrub by.
+func TestFetchErrorsHideTheQuery(t *testing.T) {
+	c := NewClient("http://127.0.0.1:1", WithCookie(&http.Cookie{Name: "session", Value: "x"}))
+	for _, u := range []string{
+		"http://stash.test/scene/1/funscript?apikey=SERVERSECRET",
+		"/scene/1/stream?cid=a&sig=SERVERSECRET",
+		"http://stash.test/%zz?apikey=SERVERSECRET",
+	} {
+		_, _, err := c.Fetch(context.Background(), u, io.Discard)
+		if err == nil {
+			t.Fatalf("Fetch(%q): want an error", u)
+		}
+		if strings.Contains(err.Error(), "SERVERSECRET") {
+			t.Errorf("error leaks the query: %v", err)
+		}
+	}
+}

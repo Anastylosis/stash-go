@@ -21,7 +21,7 @@ func (c *Client) Fetch(ctx context.Context, url string, w io.Writer) (contentTyp
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, loc.String(), nil)
 	if err != nil {
-		return "", 0, fmt.Errorf("stash: building request for %s: %w", loc, err)
+		return "", 0, fmt.Errorf("stash: building request for %s: %w", loc.Path, c.redact(err))
 	}
 	c.authorize(req)
 
