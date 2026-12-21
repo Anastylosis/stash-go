@@ -747,12 +747,13 @@ Three of these change data rather than producing files, and each has a way of
 being worse than it looks:
 
 - **`MetadataIdentify`** matches scenes against a stash-box and applies what it
-  finds. Whether it overwrites existing fields is decided by rules configured
-  on the server, which this call cannot see. `Sources` are tried in order; a
-  stash-box endpoint and an installed scraper's id are both accepted, and
-  empty uses the server's default identify sources with their options (set
-  them with `ConfigureDefaults`); with no defaults configured that is an
-  error rather than a request Stash would refuse.
+  finds. Whether it overwrites existing fields is decided by the server's
+  default identify options (set them with `ConfigureDefaults`), which stash-go
+  reads and sends along; a source also gets the options configured for it.
+  Where none are configured, Stash merges fields, replaces covers and takes the
+  first of several matches. `Sources` are tried in order; a stash-box endpoint
+  and an installed scraper's id are both accepted, and empty uses the server's
+  default sources, or fails if it has none.
 - **`MetadataClean`** removes the records of files that are no longer on disk.
   An unmounted drive presents as a library whose files were all deleted. Use
   `DryRun` first.

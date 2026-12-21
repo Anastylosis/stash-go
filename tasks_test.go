@@ -281,7 +281,7 @@ func TestMetadataIdentifySortsSourcesByShape(t *testing.T) {
 		IdentifyOptions{Sources: []string{"https://example.test/graphql", "builtin_scraper"}}); err != nil {
 		t.Fatalf("MetadataIdentify: %v", err)
 	}
-	b, _ := json.Marshal(generateInput(t, capt.reqs[0])["sources"])
+	b, _ := json.Marshal(generateInput(t, capt.reqs[1])["sources"])
 	if !strings.Contains(string(b), "stash_box_endpoint") {
 		t.Errorf("sources = %s, want the endpoint recognised", b)
 	}

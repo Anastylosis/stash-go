@@ -180,7 +180,8 @@ func (c *Client) MetadataGenerate(ctx context.Context, opts GenerateOptions) (jo
 // IdentifyOptions configures [Client.MetadataIdentify].
 type IdentifyOptions struct {
 	// Sources are stash-box endpoints or scraper ids, tried in order; empty uses
-	// the server's default identify sources and options (an error if it has none).
+	// the server's default identify sources (an error if it has none). The
+	// server's default options apply either way.
 	Sources []string
 	// SceneIDs and Paths restrict the job; both empty means everything.
 	SceneIDs []string
@@ -190,26 +191,36 @@ type IdentifyOptions struct {
 // MetadataIdentify starts an identify job, which writes metadata according to
 // the server's field rules, and returns its id.
 func (c *Client) MetadataIdentify(ctx context.Context, opts IdentifyOptions) (jobID string, err error) {
-	sources := make([]map[string]any, 0, len(opts.Sources))
-	for _, s := range opts.Sources {
-		source := map[string]any{}
-		if strings.Contains(s, "://") {
-			source["stash_box_endpoint"] = s
-		} else {
-			source["scraper_id"] = s
-		}
-		sources = append(sources, map[string]any{"source": source})
+	// The job itself knows nothing of the configured defaults: without options
+	// it overwrites covers and takes the first of several matches.
+	defaults, err := c.identifyDefaults(ctx)
+	if err != nil {
+		return "", err
 	}
-	input := map[string]any{"sources": sources}
-	if len(sources) == 0 {
-		defaults, err := c.identifyDefaults(ctx)
-		if err != nil {
-			return "", err
+	configured, _ := defaults["sources"].([]any)
+	input := map[string]any{}
+	if o := defaults["options"]; o != nil {
+		input["options"] = o
+	}
+	if len(opts.Sources) == 0 {
+		if len(configured) == 0 {
+			return "", fmt.Errorf("stash: identifying: no sources given and the server has no default identify sources")
 		}
-		input["sources"] = defaults["sources"]
-		if o, ok := defaults["options"]; ok && o != nil {
-			input["options"] = o
+		input["sources"] = configured
+	} else {
+		sources := make([]map[string]any, 0, len(opts.Sources))
+		for _, s := range opts.Sources {
+			key := "scraper_id"
+			if strings.Contains(s, "://") {
+				key = "stash_box_endpoint"
+			}
+			source := map[string]any{"source": map[string]any{key: s}}
+			if o := sourceOptions(configured, key, s); o != nil {
+				source["options"] = o
+			}
+			sources = append(sources, source)
 		}
+		input["sources"] = sources
 	}
 	if len(opts.SceneIDs) > 0 {
 		input["sceneIDs"] = opts.SceneIDs
@@ -363,9 +374,16 @@ func (c *Client) identifyDefaults(ctx context.Context) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	identify := r["defaults"]["identify"]
-	if s, _ := identify["sources"].([]any); len(s) == 0 {
-		return nil, fmt.Errorf("stash: identifying: no sources given and the server has no default identify sources")
+	return r["defaults"]["identify"], nil
+}
+
+// sourceOptions returns the options configured for one source, or nil.
+func sourceOptions(configured []any, key, id string) any {
+	for _, s := range configured {
+		entry, _ := s.(map[string]any)
+		if source, _ := entry["source"].(map[string]any); source[key] == id {
+			return entry["options"]
+		}
 	}
-	return identify, nil
+	return nil
 }

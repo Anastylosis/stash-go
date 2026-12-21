@@ -73,6 +73,31 @@ func TestMetadataIdentifyUsesTheServerDefaults(t *testing.T) {
 	}
 }
 
+// The job applies only the options it is sent, so the configured ones go along
+// with sources the caller names too.
+func TestMetadataIdentifySendsTheConfiguredOptionsWithNamedSources(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := `{"data":{"metadataIdentify":"9"}}`
+		if len(capt.reqs) == 0 {
+			body = `{"data":{"configuration":{"defaults":{"identify":{
+				"sources":[{"source":{"stash_box_endpoint":"https://box.test/graphql","scraper_id":null},"options":{"setCoverImage":false}}],
+				"options":{"skipMultipleMatches":true}}}}}}`
+		}
+		capt.handler(body)(w, r)
+	}))
+	defer srv.Close()
+	if _, err := NewClient(srv.URL).MetadataIdentify(context.Background(),
+		IdentifyOptions{Sources: []string{"https://box.test/graphql", "a_scraper"}}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(capt.reqs[1].Variables["input"])
+	want := `{"options":{"skipMultipleMatches":true},"sources":[{"options":{"setCoverImage":false},"source":{"stash_box_endpoint":"https://box.test/graphql"}},{"source":{"scraper_id":"a_scraper"}}]}`
+	if string(b) != want {
+		t.Errorf("input = %s\nwant    %s", b, want)
+	}
+}
+
 func TestMetadataIdentifyWithoutSourcesOrDefaultsIsAnError(t *testing.T) {
 	_, c := server(t, reply(`{"data":{"configuration":{"defaults":{"identify":{"sources":[],"options":null}}}}}`))
 	if _, err := c.MetadataIdentify(context.Background(), IdentifyOptions{}); err == nil || !strings.Contains(err.Error(), "no default identify sources") {
