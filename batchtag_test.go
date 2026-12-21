@@ -55,7 +55,6 @@ func TestStashBoxBatchTagSendsTheJob(t *testing.T) {
 		Endpoint:      "https://x.test/graphql",
 		IDs:           []string{"1", "2"},
 		ExcludeFields: []string{"name", "aliases"},
-		MergeFields:   []string{"urls"},
 	})
 	if err != nil {
 		t.Fatalf("StashBoxBatchTag: %v", err)
@@ -83,10 +82,31 @@ func TestStashBoxBatchTagSendsTheJob(t *testing.T) {
 	if fields, _ := in["exclude_fields"].([]any); len(fields) != 2 {
 		t.Errorf("exclude_fields = %v", in["exclude_fields"])
 	}
-	if fields, _ := in["merge_fields"].([]any); len(fields) != 1 || fields[0] != "urls" {
-		t.Errorf("merge_fields = %v", in["merge_fields"])
-	}
 	if in["createParent"] != false {
 		t.Errorf("createParent = %v, want an explicit false", in["createParent"])
+	}
+}
+
+// Stash hands merge_fields to its performer task only; for the others it
+// would replace what the caller asked to add to.
+func TestStashBoxBatchTagMergesPerformersOnly(t *testing.T) {
+	capt := &capture{}
+	srv := httptest.NewServer(capt.handler(`{"data":{"stashBoxBatchPerformerTag":"41"}}`))
+	defer srv.Close()
+	c := NewClient(srv.URL)
+	opts := BatchTagOptions{Endpoint: "https://x.test/graphql", MergeFields: []string{"urls"}}
+	for _, target := range []BatchTagTarget{BatchTagStudios, BatchTagTags} {
+		if _, err := c.StashBoxBatchTag(context.Background(), target, opts); err == nil {
+			t.Errorf("%s: want merge fields refused", target)
+		}
+	}
+	if len(capt.reqs) != 0 {
+		t.Errorf("sent %d refused requests", len(capt.reqs))
+	}
+	if _, err := c.StashBoxBatchTag(context.Background(), BatchTagPerformers, opts); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := json.Marshal(capt.reqs[0].Variables); !strings.Contains(string(b), `"merge_fields":["urls"]`) {
+		t.Errorf("variables = %s", b)
 	}
 }

@@ -1888,24 +1888,25 @@ box contributes nothing.
 ```go
 job, err := c.StashBoxBatchTag(ctx, stash.BatchTagPerformers, stash.BatchTagOptions{
     Endpoint:      boxes[0].Endpoint,
-    IDs:           performerIDs,           // empty: every performer
+    IDs:           performerIDs,           // empty: every performer not yet linked
     ExcludeFields: []string{"image"},      // never written
     MergeFields:   []string{"aliases", "urls"}, // added to, not replaced
 })
 ```
 
 Stash's own batch tagger, run as a job (follow it with `FindJob`). `IDs` and
-`Names` are alternatives: ids name entities the library has, names ask the box
-to find ones the library knows only by name. `Endpoint` is required even with
+`Names` are alternatives: ids name entities the library has, names are looked
+up on the box and created here, updating nothing that exists. `Endpoint` is required even with
 one box configured. `ExcludeFields` takes the box's field names (`name`,
 `aliases`, `description`, `image`). It matches
 each entity against the box and writes back the stash id and every field not
 excluded; nothing is reviewable in advance, so on a library that trusts its
 own data, exclude everything but the stash id. `MergeFields` adds the box's
-aliases and URLs to the stored ones instead of replacing them. `Refresh`
-revisits entities that already carry a stash id for that box; without it a
-repeat run is cheap. `CreateParent` (studios only) creates a missing parent
-studio.
+aliases and URLs to the stored ones instead of replacing them. It works for
+performers only: Stash ignores it for studios and tags and replaces the lists,
+so stash-go refuses it there; use `ExcludeFields`. `Refresh` switches the job
+from entities with no stash id for that box to those that have one.
+`CreateParent` creates a missing parent studio or tag.
 
 ## Which Stash this targets
 

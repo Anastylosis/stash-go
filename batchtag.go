@@ -22,20 +22,25 @@ type BatchTagOptions struct {
 	// Endpoint is the stash-box GraphQL URL. Required.
 	Endpoint string
 
-	// IDs restricts the job; empty means every entity of that kind.
-	IDs   []string
+	// IDs restricts the job; empty means every entity of that kind that Refresh
+	// selects.
+	IDs []string
+	// Names looks these up on the box and creates what it finds; it updates
+	// nothing the library has.
 	Names []string
 
-	// Refresh revisits entities that already carry a stash id for this endpoint.
+	// Refresh covers the entities that carry a stash id for this endpoint
+	// instead of those that do not.
 	Refresh bool
 
 	// ExcludeFields are the box's field names the job must not write.
 	ExcludeFields []string
 
-	// MergeFields adds to stored values instead of replacing ("aliases", "urls").
+	// MergeFields adds to stored values instead of replacing ("aliases",
+	// "urls"). Performers only: Stash ignores it for studios and tags.
 	MergeFields []string
 
-	// CreateParent creates a missing parent studio; studios only.
+	// CreateParent creates a missing parent studio or tag.
 	CreateParent bool
 }
 
@@ -52,6 +57,10 @@ func (c *Client) StashBoxBatchTag(ctx context.Context, target BatchTagTarget, op
 	}
 	if len(opts.IDs) > 0 && len(opts.Names) > 0 {
 		return "", fmt.Errorf("stash: batch tagging: ids and names are alternatives, not a pair")
+	}
+
+	if len(opts.MergeFields) > 0 && target != BatchTagPerformers {
+		return "", fmt.Errorf("stash: batch tagging with %s: Stash merges fields for performers only and would replace %v; exclude them instead", target, opts.MergeFields)
 	}
 
 	input := map[string]any{
