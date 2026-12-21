@@ -5,26 +5,33 @@
 Releases are tagged `vMAJOR.MINOR.PATCH`. Pushing the tag runs
 [`.github/workflows/release.yml`](.github/workflows/release.yml), which
 publishes the GitHub release and opens a linked Discussion in
-*Announcements*.
+*Announcements*. There are no release assets: a Go module is consumed from its
+git tag through the module proxy, never from a downloaded file.
 
-```bash
-git tag -a v0.6.0 -m "v0.6.0"
-git push origin v0.6.0
-```
+### Release notes: CHANGELOG.md
 
-There are no release assets: a Go module is consumed from its git tag
-through the module proxy, never from a downloaded file. The release page
-exists for the changelog.
+The release notes are written by hand, once per release, in `CHANGELOG.md`;
+nobody writes them per commit, contributors included. The tag carries the same
+text, and the release workflow refuses a tag that has no section there.
 
-The tag's annotation is rendered as a callout above the commit list — use it
-for what the commits cannot say on their own:
+1. Draft from the commits since the last release:
 
-```bash
-git tag -a v0.6.1 -m "fixes caption decoding on Stash 0.28
+   ```sh
+   git log --reverse --format='- %s' "$(git describe --tags --abbrev=0)"..HEAD
+   ```
 
-No API change; a client built against v0.6.0 needs no edits."
-git push origin v0.6.1
-```
+2. Add `## vX.Y.Z (YYYY-MM-DD) — a few words` at the top of `CHANGELOG.md`
+   and say what changed for someone using the library: new, fixed, changed,
+   and breaking (with the upgrade notes, where the repo has them). Leave out
+   what only touches tests, CI or docs. Commit it: `changelog for vX.Y.Z`.
+3. Tag with that section as the message, signed, and push the tag:
+
+   ```sh
+   v=vX.Y.Z
+   { echo "$v"; echo; awk -v h="## $v " 'index($0, h) == 1 {f = 1; next} /^## v/ {f = 0} f' CHANGELOG.md; } |
+       git tag -s "$v" -F -
+   git push origin "$v"
+   ```
 
 **A published version cannot be withdrawn.** Once the module proxy has
 fetched a tag, that version is permanent — the fix for a bad one is a new

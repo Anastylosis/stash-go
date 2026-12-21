@@ -13,10 +13,26 @@ permissions:
   contents: read
 
 jobs:
+  # The release notes are the tag's section of CHANGELOG.md; see
+  # CONTRIBUTING.md#cutting-a-release. A tag without one stops here.
+  changelog:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: CHANGELOG.md has a section for the tag
+        run: |
+          grep -qE "^## ${GITHUB_REF_NAME} " CHANGELOG.md || {
+            echo "::error file=CHANGELOG.md::no '## ${GITHUB_REF_NAME} (date)' section"
+            exit 1
+          }
+
   # artifacts: false — a library has no binary to ship. A Go module is consumed
   # from its git tag through the module proxy, never from a release asset, so
   # this exists for the changelog and the release page rather than for files.
   release:
+    needs: changelog
     uses: Anastylosis/.github/.github/workflows/go-release.yml@v1
     permissions:
       # contents: write to publish the release and discussions: write to open
