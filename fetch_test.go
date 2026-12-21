@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -93,5 +94,61 @@ func TestFetchReportsOtherStatuses(t *testing.T) {
 	}
 	if errors.Is(err, ErrNotFound) {
 		t.Error("a 401 was reported as ErrNotFound")
+	}
+}
+
+// net/http drops Authorization and Cookie when a redirect changes host, but
+// not a header it does not know.
+func TestRedirectToAnotherHostNeverCarriesTheKey(t *testing.T) {
+	var keys []string
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		keys = append(keys, r.Header.Get("ApiKey"))
+	}))
+	defer other.Close()
+	elsewhere := strings.Replace(other.URL, "127.0.0.1", "localhost", 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, elsewhere+r.URL.Path, http.StatusTemporaryRedirect)
+	}))
+	defer srv.Close()
+	c := NewClient(srv.URL, WithAPIKey("secret"))
+
+	if _, err := c.Execute(context.Background(), `{ version { version } }`, nil); !errors.Is(err, errRedirectHost) {
+		t.Errorf("Execute: err = %v, want the redirect refused", err)
+	}
+	if len(keys) != 0 {
+		t.Errorf("a GraphQL request reached the other host")
+	}
+	if _, _, err := c.Fetch(context.Background(), "/scene/1/screenshot", io.Discard); err != nil {
+		t.Errorf("Fetch: %v", err)
+	}
+	if err := c.WatchScanComplete(context.Background(), func() error { return nil }); err == nil {
+		t.Error("WatchScanComplete: want an error from a host that is no websocket")
+	}
+	for _, k := range keys {
+		if k != "" {
+			t.Errorf("the other host got the key %q", k)
+		}
+	}
+	if len(keys) != 2 {
+		t.Errorf("the other host saw %d requests, want the fetch and the websocket", len(keys))
+	}
+}
+
+func TestRedirectOnTheSameHostKeepsTheKey(t *testing.T) {
+	var key string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/graphql" {
+			http.Redirect(w, r, "/stash/graphql", http.StatusPermanentRedirect)
+			return
+		}
+		key = r.Header.Get("ApiKey")
+		_, _ = io.WriteString(w, `{"data":{}}`)
+	}))
+	defer srv.Close()
+	if _, err := NewClient(srv.URL, WithAPIKey("secret")).Execute(context.Background(), `{ version { version } }`, nil); err != nil {
+		t.Fatal(err)
+	}
+	if key != "secret" {
+		t.Errorf("key = %q", key)
 	}
 }

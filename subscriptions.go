@@ -147,7 +147,7 @@ func (c *Client) dialWebsocket(ctx context.Context) (*websocket.Conn, error) {
 	}
 	// The stream outlives any request timeout, so it gets a copy of the
 	// caller's client without one.
-	hc := *c.http
+	hc := c.httpClient()
 	hc.Timeout = 0
 	header := http.Header{}
 	probe, _ := http.NewRequest(http.MethodGet, c.endpoint, nil)
@@ -156,7 +156,7 @@ func (c *Client) dialWebsocket(ctx context.Context) (*websocket.Conn, error) {
 		header[k] = v
 	}
 	conn, resp, err := websocket.Dial(ctx, u, &websocket.DialOptions{
-		HTTPClient:   &hc,
+		HTTPClient:   hc,
 		HTTPHeader:   header,
 		Subprotocols: []string{"graphql-transport-ws"},
 	})

@@ -182,7 +182,7 @@ func (c *Client) send(req *http.Request) (json.RawMessage, error) {
 	req.Header.Set("Accept", "application/json")
 	c.authorize(req)
 
-	resp, err := c.http.Do(req)
+	resp, err := c.httpClient().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("stash: %w", c.redact(err))
 	}
@@ -243,6 +243,34 @@ func (c *Client) authorize(req *http.Request) {
 	case c.cookie != nil:
 		req.AddCookie(c.cookie)
 	}
+}
+
+// errRedirectHost refuses to resend a GraphQL request, whose body can hold
+// passwords and keys, to a host the caller did not name.
+var errRedirectHost = errors.New("refusing a redirect to another host; use that host's URL if it is the server")
+
+// httpClient is the caller's HTTP client, except that a redirect to another
+// host never carries the API key (net/http drops only its own credential
+// headers) and is refused for anything but a GET.
+func (c *Client) httpClient() *http.Client {
+	hc := *c.http
+	next := c.http.CheckRedirect
+	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if !strings.EqualFold(req.URL.Hostname(), via[0].URL.Hostname()) {
+			if via[0].Method != http.MethodGet {
+				return errRedirectHost
+			}
+			req.Header.Del("ApiKey")
+		}
+		if next != nil {
+			return next(req, via)
+		}
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		return nil
+	}
+	return &hc
 }
 
 func (c *Client) redactString(s string) string {

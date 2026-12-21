@@ -59,21 +59,15 @@ func (c *Client) Fetch(ctx context.Context, url string, w io.Writer) (contentTyp
 // unauthenticated request for media; followed, it would be a successful
 // download of the login HTML.
 func (c *Client) mediaClient() *http.Client {
-	hc := *c.http
-	next := c.http.CheckRedirect
+	hc := c.httpClient()
+	next := hc.CheckRedirect
 	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if isLoginPath(req.URL.Path) {
 			return http.ErrUseLastResponse
 		}
-		if next != nil {
-			return next(req, via)
-		}
-		if len(via) >= 10 {
-			return errors.New("stopped after 10 redirects")
-		}
-		return nil
+		return next(req, via)
 	}
-	return &hc
+	return hc
 }
 
 func isLoginPath(p string) bool { return p == "/login" || strings.HasSuffix(p, "/login") }
