@@ -203,3 +203,38 @@ func TestUnionDoesNotModifyItsArguments(t *testing.T) {
 		t.Errorf("dst was modified: %+v", dst)
 	}
 }
+
+func TestUnionCarriesGroupsProductionDateAndCustomFields(t *testing.T) {
+	one, two := 1, 2
+	dst := Scene{
+		Groups:       []SceneGroup{{Group: Group{ID: "g1"}, SceneIndex: &one}},
+		CustomFields: map[string]any{"mine": "keep"},
+	}
+	srcs := []Scene{{
+		ProductionDate: "2020-01-02",
+		Groups:         []SceneGroup{{Group: Group{ID: "g1"}, SceneIndex: &two}, {Group: Group{ID: "g2"}, SceneIndex: &two}},
+		CustomFields:   map[string]any{"mine": "theirs", "extra": 3.0},
+	}, {CustomFields: map[string]any{"extra": 4.0}}}
+
+	u, _ := Union(dst, srcs, DefaultUnionPolicy())
+	if u.ProductionDate == nil || *u.ProductionDate != "2020-01-02" {
+		t.Errorf("ProductionDate = %v", u.ProductionDate)
+	}
+	if want := []SceneGroupInput{{GroupID: "g1", SceneIndex: &one}, {GroupID: "g2", SceneIndex: &two}}; !reflect.DeepEqual(u.Groups, want) {
+		t.Errorf("Groups = %+v", u.Groups)
+	}
+	if want := (&CustomFieldsUpdate{Partial: map[string]any{"extra": 3.0}}); !reflect.DeepEqual(u.CustomFields, want) {
+		t.Errorf("CustomFields = %+v", u.CustomFields)
+	}
+
+	u, _ = Union(dst, srcs, UnionPolicy{Groups: PreferSource, CustomFields: PreferSource})
+	if len(u.Groups) != 2 || *u.Groups[0].SceneIndex != 2 || u.CustomFields.Partial["mine"] != "theirs" {
+		t.Errorf("PreferSource: %+v, %+v", u.Groups, u.CustomFields)
+	}
+	if u, _ = Union(dst, srcs, UnionPolicy{}); u.Groups != nil || u.CustomFields != nil || u.ProductionDate != nil {
+		t.Errorf("the zero policy wrote %+v", u)
+	}
+	if u, _ = Union(dst, []Scene{dst}, DefaultUnionPolicy()); u.Groups != nil || u.CustomFields != nil {
+		t.Errorf("nothing to carry, but wrote %+v", u)
+	}
+}

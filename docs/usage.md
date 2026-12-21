@@ -1034,7 +1034,7 @@ values, conflicts := stash.Union(keep, sources, stash.DefaultUnionPolicy())
 for _, c := range conflicts {
     log.Printf("%s: kept %s, dropped %s", c.Endpoint, c.Kept, c.Dropped)
 }
-err := c.MergeScenes(ctx, keep.ID, ids, &values, stash.MergeOptions{})
+err := c.MergeScenes(ctx, keep.ID, ids, &values, stash.MergeOptions{PlayHistory: true, OHistory: true})
 ```
 
 The default policy keeps the destination's scalars unless they are empty,
@@ -1046,16 +1046,19 @@ to carry over.
 | policy | effect |
 |---|---|
 | `Keep` (zero) | never touches the field |
-| `FillEmpty` | keeps the destination's value unless empty, then takes the first source's |
-| `PreferSource` | takes the first source that has a value; an empty source never clears |
+| `FillEmpty` | keeps the destination's value unless empty, then takes the first source's; for a list, every source's |
+| `PreferSource` | takes the first source that has a value; an empty source never clears, except that `Organized` follows the first source; for a list, every source's elements |
 | `Combine` | lists: every element of every scene, destination first, deduplicated; `Rating100`: the highest; `Organized`: true if any; plain strings: as `FillEmpty` |
 
 Lists deduplicate by id, stash ids by endpoint and id. A scene holds one stash
 id per stash-box, so when the scenes disagree for one endpoint the destination
 wins over a source and an earlier source over a later one, and each id dropped
 that way is reported as a `Conflict` for a person to settle. `Union` is pure:
-it reads and writes nothing and leaves its arguments alone. Files, markers and
-play history are not in the policy because Stash's merge already carries them.
+it reads and writes nothing and leaves its arguments alone. Custom fields are
+decided key by key, and a scene group's index comes from the first scene in it.
+Files and markers are not in the policy because Stash's merge always moves
+them; play and o history move only with the `MergeOptions` below. A source's
+cover is lost: pass it as `CoverImage` to keep it.
 
 `MergeOptions` is what the merge carries besides the files. Both fields
 default to false, matching Stash's own default, which discards the sources'

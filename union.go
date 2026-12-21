@@ -1,5 +1,7 @@
 package stash
 
+import "reflect"
+
 // FieldPolicy says how Union combines one scene field. The zero value is Keep.
 type FieldPolicy int
 
@@ -28,6 +30,11 @@ type UnionPolicy struct {
 	Performers FieldPolicy
 	Galleries  FieldPolicy
 	StashIDs   FieldPolicy
+	Groups     FieldPolicy
+
+	ProductionDate FieldPolicy
+	// CustomFields is decided key by key; Combine is FillEmpty.
+	CustomFields FieldPolicy
 
 	Rating100 FieldPolicy
 	Organized FieldPolicy
@@ -37,19 +44,22 @@ type UnionPolicy struct {
 // rating and is organized if any copy was.
 func DefaultUnionPolicy() UnionPolicy {
 	return UnionPolicy{
-		Title:      FillEmpty,
-		Code:       FillEmpty,
-		Date:       FillEmpty,
-		Details:    FillEmpty,
-		Director:   FillEmpty,
-		Studio:     FillEmpty,
-		URLs:       Combine,
-		Tags:       Combine,
-		Performers: Combine,
-		Galleries:  Combine,
-		StashIDs:   Combine,
-		Rating100:  Combine,
-		Organized:  Combine,
+		Title:          FillEmpty,
+		Code:           FillEmpty,
+		Date:           FillEmpty,
+		ProductionDate: FillEmpty,
+		Details:        FillEmpty,
+		Director:       FillEmpty,
+		Studio:         FillEmpty,
+		URLs:           Combine,
+		Tags:           Combine,
+		Performers:     Combine,
+		Galleries:      Combine,
+		StashIDs:       Combine,
+		Groups:         Combine,
+		CustomFields:   Combine,
+		Rating100:      Combine,
+		Organized:      Combine,
 	}
 }
 
@@ -61,8 +71,9 @@ type Conflict struct {
 	Dropped  string
 }
 
-// Union computes the partial update a merge into dst needs so that nothing the
-// sources know is lost. It is pure. See docs/usage.md#merging.
+// Union computes the partial update a merge into dst needs to keep what the
+// sources know, their covers and histories aside. It is pure. See
+// docs/usage.md#merging.
 func Union(dst Scene, srcs []Scene, p UnionPolicy) (SceneUpdate, []Conflict) {
 	var u SceneUpdate
 	if len(srcs) == 0 {
@@ -72,6 +83,7 @@ func Union(dst Scene, srcs []Scene, p UnionPolicy) (SceneUpdate, []Conflict) {
 	u.Title = unionString(p.Title, dst.Title, srcs, func(s Scene) string { return s.Title })
 	u.Code = unionString(p.Code, dst.Code, srcs, func(s Scene) string { return s.Code })
 	u.Date = unionString(p.Date, dst.Date, srcs, func(s Scene) string { return s.Date })
+	u.ProductionDate = unionString(p.ProductionDate, dst.ProductionDate, srcs, func(s Scene) string { return s.ProductionDate })
 	u.Details = unionString(p.Details, dst.Details, srcs, func(s Scene) string { return s.Details })
 	u.Director = unionString(p.Director, dst.Director, srcs, func(s Scene) string { return s.Director })
 	u.StudioID = unionString(p.Studio, studioID(dst), srcs, studioID)
@@ -83,6 +95,9 @@ func Union(dst Scene, srcs []Scene, p UnionPolicy) (SceneUpdate, []Conflict) {
 
 	var conflicts []Conflict
 	u.StashIDs, conflicts = unionStashIDs(p.StashIDs, dst.StashIDs, srcs)
+
+	u.Groups = unionGroups(p.Groups, dst.Groups, srcs)
+	u.CustomFields = unionCustomFields(p.CustomFields, dst.CustomFields, srcs)
 
 	u.Rating100 = unionRating(p.Rating100, dst.Rating100, srcs)
 	u.Organized = unionOrganized(p.Organized, dst.Organized, srcs)
@@ -208,6 +223,61 @@ func unionStashIDs(p FieldPolicy, have []StashID, srcs []Scene) ([]StashID, []Co
 		return nil, conflicts
 	}
 	return out, conflicts
+}
+
+// unionGroups is unionList for group memberships; the first scene to name a
+// group decides its index.
+func unionGroups(p FieldPolicy, have []SceneGroup, srcs []Scene) []SceneGroupInput {
+	groupIDs := func(gs []SceneGroup) []string {
+		ids := make([]string, len(gs))
+		for i, g := range gs {
+			ids[i] = g.Group.ID
+		}
+		return ids
+	}
+	ids := unionList(p, groupIDs(have), srcs, func(s Scene) []string { return groupIDs(s.Groups) })
+	if ids == nil {
+		return nil
+	}
+	index := map[string]*int{}
+	note := func(gs []SceneGroup) {
+		for _, g := range gs {
+			if _, ok := index[g.Group.ID]; !ok {
+				index[g.Group.ID] = g.SceneIndex
+			}
+		}
+	}
+	if p != PreferSource {
+		note(have)
+	}
+	for _, s := range srcs {
+		note(s.Groups)
+	}
+	out := make([]SceneGroupInput, len(ids))
+	for i, id := range ids {
+		out[i] = SceneGroupInput{GroupID: id, SceneIndex: index[id]}
+	}
+	return out
+}
+
+func unionCustomFields(p FieldPolicy, have map[string]any, srcs []Scene) *CustomFieldsUpdate {
+	if p == Keep {
+		return nil
+	}
+	set := map[string]any{}
+	for _, s := range srcs {
+		for k, v := range s.CustomFields {
+			old, held := have[k]
+			if _, done := set[k]; done || (held && (p != PreferSource || reflect.DeepEqual(old, v))) {
+				continue
+			}
+			set[k] = v
+		}
+	}
+	if len(set) == 0 {
+		return nil
+	}
+	return &CustomFieldsUpdate{Partial: set}
 }
 
 func unionRating(p FieldPolicy, have *int, srcs []Scene) *int {
