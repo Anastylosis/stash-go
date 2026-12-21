@@ -16,7 +16,7 @@ const scrapedPerformerFields = `
 	aliases images remote_site_id stored_id tags { name stored_id }`
 
 const scrapedRelations = `
-	studio { name stored_id remote_site_id url }
+	studio { name stored_id remote_site_id url urls }
 	tags { name stored_id }
 	performers { name stored_id remote_site_id gender }`
 
@@ -61,7 +61,7 @@ type ScrapedGroup struct {
 
 const scrapedGroupFields = `
 	stored_id name aliases duration date rating director urls synopsis
-	studio { name stored_id remote_site_id url }
+	studio { name stored_id remote_site_id url urls }
 	tags { name stored_id }
 	front_image back_image`
 

@@ -133,18 +133,30 @@ type ScrapedStudio struct {
 	Name         string `json:"name"`
 	StoredID     string `json:"stored_id"`
 	RemoteSiteID string `json:"remote_site_id"`
-	URL          string `json:"url"`
+	// URL is the first of URLs when a scraper gives only those.
+	URL  string   `json:"url"`
+	URLs []string `json:"urls"`
 
 	// The fields below are only asked for by [Client.ScrapeStudios].
 
-	// URL is set to the first of URLs.
-	URLs    []string       `json:"urls"`
 	Parent  *ScrapedStudio `json:"parent"`
 	Image   string         `json:"image"`
 	Details string         `json:"details"`
 	// Aliases is one comma-separated string.
 	Aliases string       `json:"aliases"`
 	Tags    []ScrapedTag `json:"tags"`
+}
+
+// UnmarshalJSON fills URL from URLs, which is all a stash-box gives.
+func (s *ScrapedStudio) UnmarshalJSON(b []byte) error {
+	type plain ScrapedStudio
+	if err := json.Unmarshal(b, (*plain)(s)); err != nil {
+		return err
+	}
+	if s.URL == "" && len(s.URLs) > 0 {
+		s.URL = s.URLs[0]
+	}
+	return nil
 }
 
 // ScrapedTag is a tag as a scraper describes one.
@@ -206,7 +218,7 @@ func (c *Client) ScrapeMultiScenes(ctx context.Context, endpoint string, sceneID
 
 const scrapedSceneFields = `
 	title code date production_date details director urls image duration remote_site_id
-	studio { name stored_id remote_site_id url }
+	studio { name stored_id remote_site_id url urls }
 	performers { name gender remote_site_id stored_id images country birthdate }
 	tags { name stored_id }
 	fingerprints { algorithm hash duration submissions }`
@@ -310,13 +322,7 @@ func (c *Client) ScrapeStudios(ctx context.Context, endpoint, query string) ([]S
 	if err := json.Unmarshal(data, &result); err != nil {
 		return nil, fmt.Errorf("stash: decoding scraped studio: %w", err)
 	}
-	studios := result.ScrapeSingleStudio
-	for i := range studios {
-		if studios[i].URL == "" && len(studios[i].URLs) > 0 {
-			studios[i].URL = studios[i].URLs[0]
-		}
-	}
-	return studios, nil
+	return result.ScrapeSingleStudio, nil
 }
 
 // ScrapeTags searches a stash-box for tags.

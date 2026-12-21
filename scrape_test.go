@@ -508,3 +508,15 @@ func TestScrapedPerformerInputFallsBackToCareerLength(t *testing.T) {
 		t.Errorf("career_start did not win over career_length: %q..%q", in.CareerStart, in.CareerEnd)
 	}
 }
+
+// A stash-box fills only the studio's urls.
+func TestScrapedSceneStudioHasItsURL(t *testing.T) {
+	_, c := server(t, reply(`{"data":{"scrapeSingleScene":[{"title":"x","studio":{"name":"s","url":null,"urls":["https://studio.test"]}}]}}`))
+	got, err := c.ScrapeSceneByID(context.Background(), "https://box.test/graphql", "1")
+	if err != nil || len(got) != 1 {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	if got[0].Studio.URL != "https://studio.test" {
+		t.Errorf("URL = %q", got[0].Studio.URL)
+	}
+}
