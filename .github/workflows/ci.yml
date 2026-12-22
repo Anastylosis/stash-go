@@ -27,6 +27,10 @@ jobs:
     with:
       binary-name: stash-go
       main-package: .
+      check-tidy: true
+      # Report only: the *Fields constants are outside the API promise, and
+      # "fail" would block every change to them.
+      api-compat: report
       # go.mod's toolchain line builds the other jobs; this one checks the
       # older go line it promises importers.
       min-go: true
