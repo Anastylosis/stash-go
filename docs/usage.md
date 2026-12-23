@@ -4,19 +4,20 @@
 import "github.com/Anastylosis/stash-go"
 ```
 
-The import path ends in `stash-go`; the package is `stash`.
+The import path ends in `stash-go`; the package is `stash`. This guide goes by task and
+does not name every call: [pkg.go.dev](https://pkg.go.dev/github.com/Anastylosis/stash-go) does.
 
 **Connecting** · [the client](#connecting) · [inside a plugin](#inside-a-stash-plugin) · [your HTTP client](#bring-your-own-http-client) · [retrying](#retrying)
 
 **Scenes** · [markers](#scene-markers) · [groups](#groups) · [images](#images) · [galleries](#galleries) · [reading](#reading-scenes) · [files and fingerprints](#files-and-fingerprints) · [filtering](#filtering) · [any criterion](#any-other-criterion) · [by date](#filtering-by-date) · [the whole library](#whole-library) · [writing](#writing-scenes) · [covers](#cover-images) · [clearing a field](#clearing-a-field) · [media URLs](#media-the-api-will-not-hand-over)
 
-**People and places** · [tags, performers, studios](#tags-performers-and-studios) · [performer details](#performers-and-where-their-details-come-from) · [reading and changing](#reading-changing-and-removing-them) · [deleting and merging](#deleting-and-merging) · [find by stash id](#find-by-stash-id-not-by-name) · [studios and tags](#studios-and-tags)
+**People and places** · [tags, performers, studios](#tags-performers-and-studios) · [performer details](#performers-and-where-their-details-come-from) · [reading and changing](#reading-changing-and-removing-them) · [deleting and merging](#deleting-and-merging) · [deduplication and files](#deduplication-deletion-and-files) · [find by stash id](#find-by-stash-id-not-by-name) · [studios and tags](#studios-and-tags)
 
 **Tasks and jobs** · [tasks](#tasks) · [the ones that write](#the-ones-that-write) · [stopping](#stopping)
 
 **Stash-box** · [scraping a scene](#scraping-a-scene) · [scraping a stash-box](#scraping-a-stash-box)
 
-**The rest** · [saved filters](#saved-filters) · [adding tags](#adding-tags-without-replacing-them) · [plugins and packages](#plugins-and-packages) · [interface settings](#interface-settings) · [backup](#backing-up-the-database) · [import and export](#import-and-export) · [scrapers](#scrapers) · [server settings](#server-settings-by-section) · [following live](#following-the-server-live) · [which Stash](#which-stash-this-targets) · [your own queries](#queries-of-your-own) · [errors](#errors)
+**The rest** · [saved filters](#saved-filters) · [adding tags](#adding-tags-without-replacing-them) · [plugins and packages](#plugins-and-packages) · [interface settings](#interface-settings) · [backup](#backing-up-the-database) · [import and export](#import-and-export) · [scrapers](#scrapers) · [server settings](#server-settings-by-section) · [plugin settings and the whole configuration](#plugin-settings-and-the-whole-configuration) · [administering the server](#administering-the-server) · [following live](#following-the-server-live) · [which Stash](#which-stash-this-targets) · [your own queries](#queries-of-your-own) · [errors](#errors)
 
 ---
 

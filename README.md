@@ -13,13 +13,49 @@ to localhost and shaped for that use. Anything talking to a Stash instance from
 outside ends up hand-rolling the transport, auth and error handling. This is
 that layer, written once.
 
-```go
-import "github.com/Anastylosis/stash-go"
+## Install
 
-c := stash.NewClient("http://localhost:9999", stash.WithAPIKey(key))
-
-scenes, err := c.FindAllScenes(ctx, stash.SceneFilter{StudioName: "Example"}, nil)
+```sh
+go get github.com/Anastylosis/stash-go
 ```
+
+It needs Go 1.26 or later. The package is called `stash`.
+
+## Quick start
+
+The API key is in Stash's settings, under Security. A Stash without a password needs none.
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/Anastylosis/stash-go"
+)
+
+func main() {
+	ctx := context.Background()
+	c := stash.NewClient("http://localhost:9999", stash.WithAPIKey(os.Getenv("STASH_API_KEY")))
+
+	scenes, total, err := c.FindScenes(ctx, stash.SceneFilter{}, 1, 10)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(total, "scenes, the first of them:")
+	for _, s := range scenes {
+		for _, f := range s.Files {
+			fmt.Println(s.ID, f.Path)
+		}
+	}
+}
+```
+
+More [examples](https://pkg.go.dev/github.com/Anastylosis/stash-go#pkg-examples) are on
+pkg.go.dev, and [docs/usage.md](docs/usage.md) goes through the API by task.
 
 ## What it gives you
 
@@ -143,7 +179,9 @@ one.
 job, err := c.MetadataScan(ctx, stash.ScanOptions{Paths: []string{dir}})
 ```
 
-Scanning and generating are background jobs, so they return an id rather than
+## Scans and generation are jobs
+
+Scanning and generating run in the background, so they return an id rather than
 waiting:
 
 ```go
@@ -171,7 +209,11 @@ job, err := c.MetadataGenerate(ctx, stash.GenerateOptions{
 
 ## Documentation
 
-- [docs/usage.md](docs/usage.md) — the API, call by call
+- [docs/usage.md](docs/usage.md) — the API by task
+- [pkg.go.dev](https://pkg.go.dev/github.com/Anastylosis/stash-go) — every call and type
+- [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md) — what changed on the way to v1
+- [docs/testing.md](docs/testing.md) — how requests are checked against Stash's schema
+- [CHANGELOG.md](CHANGELOG.md) — what changed in each release
 - [docs/design.md](docs/design.md) — why it is shaped this way, and what it
   deliberately does not do
 - [CONTRIBUTING.md](CONTRIBUTING.md) — cutting a release, and the constraints
