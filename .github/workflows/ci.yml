@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -28,9 +28,9 @@ jobs:
       binary-name: stash-go
       main-package: .
       check-tidy: true
-      # Report only: the *Fields constants are outside the API promise, and
-      # "fail" would block every change to them.
-      api-compat: report
+      api-compat: fail
+      # Constants whose values are outside the API promise.
+      api-compat-ignore: '^- (TestedStashVersion|[A-Za-z]+Fields): value changed'
       # go.mod's toolchain line builds the other jobs; this one checks the
       # older go line it promises importers.
       min-go: true
