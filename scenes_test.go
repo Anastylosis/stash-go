@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -353,17 +352,6 @@ func TestUpdateSceneRequiresID(t *testing.T) {
 	if err := c.UpdateScene(context.Background(), SceneUpdate{}); err == nil {
 		t.Fatal("want an error when ID is empty")
 	}
-}
-
-func ExampleClient_FindAllScenes() {
-	c := NewClient("http://localhost:9999", WithAPIKey("key"))
-
-	scenes, err := c.FindAllScenes(context.Background(), SceneFilter{StudioName: "Example"},
-		func(fetched, total int) { fmt.Printf("\r%d/%d", fetched, total) })
-	if err != nil {
-		return
-	}
-	fmt.Println(len(scenes))
 }
 
 func TestSceneFilterHasDate(t *testing.T) {
