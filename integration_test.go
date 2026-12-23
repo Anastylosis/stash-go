@@ -3,6 +3,7 @@
 package stash
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"os"
@@ -57,6 +58,9 @@ func TestLiveVersion(t *testing.T) {
 		t.Fatalf("ServerVersion: %v", err)
 	}
 	t.Logf("server version %s", v.Version)
+	if want := cmp.Or(os.Getenv("RIG_VERSION"), TestedStashVersion); os.Getenv("STASH_RIG") == "1" && v.Version != want {
+		t.Errorf("the rig runs %s, want %s", v.Version, want)
+	}
 }
 
 // The shared selection set must decode against the real schema — a field the

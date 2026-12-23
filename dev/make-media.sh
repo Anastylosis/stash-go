@@ -4,7 +4,7 @@
 # What each file is for is in docs/testing.md.
 set -eu
 cd "$(dirname "$0")"
-IMAGE=$(sed -n 's/^ *image: *//p' docker-compose.yml)
+IMAGE=$(docker compose config --images)
 rm -rf media
 mkdir -p media/gallery-folder media/images
 ff() {

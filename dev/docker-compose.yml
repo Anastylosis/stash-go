@@ -3,11 +3,12 @@
 #   dev/reset.sh          wipe, start, set up, scan; writes dev/credentials.env
 #   dev/test.sh           run the live suites against it
 #
-# Pinned to the release in the README's table; bump deliberately.
+# Pinned to the release in the README's table; bump deliberately. RIG_VERSION
+# starts another one.
 name: stash-go
 services:
   stash:
-    image: stashapp/stash:v0.32.1
+    image: stashapp/stash:${RIG_VERSION:-v0.32.1}
     restart: unless-stopped
     environment:
       STASH_CONFIG_FILE: /data/config.yml

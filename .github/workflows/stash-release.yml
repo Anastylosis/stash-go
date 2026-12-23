@@ -1,0 +1,29 @@
+name: Stash release check
+
+on:
+  schedule:
+    - cron: '33 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Test this release and leave the issues alone (empty takes the newest)
+        required: false
+        type: string
+
+concurrency:
+  group: server-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: Anastylosis/.github/.github/workflows/server-release.yml@v1
+    permissions:
+      contents: read
+      issues: write
+    with:
+      server: Stash
+      server-repository: stashapp/stash
+      version: ${{ inputs.version }}

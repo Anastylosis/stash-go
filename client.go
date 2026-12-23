@@ -20,6 +20,9 @@ import (
 	"time"
 )
 
+// TestedStashVersion is the Stash release this version is tested against.
+const TestedStashVersion = "v0.32.1"
+
 // DefaultMaxResponseBytes caps how much of a response is read.
 const DefaultMaxResponseBytes = 50 << 20 // 50 MiB
 

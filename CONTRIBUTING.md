@@ -65,6 +65,20 @@ deliberately not exercised there — a scan is an hours-long mutation against
 someone's real library, so its request shape is pinned by unit tests and
 checked against the server's schema instead.
 
+## Moving to a new Stash release
+
+`stash-release.yml` runs the live suites against a new Stash release every
+Monday and opens an issue with what failed and what changed in the schema. The
+same here, with `RIG_VERSION=v0.33.0` set for each: `dev/reset.sh`,
+`dev/test.sh` and `dev/diff.sh`.
+
+1. Replace the directory in `testdata/schema/` and `TestedStashVersion`, and
+   run the tests: they list every request the new schema rejects and every
+   field not handled yet.
+2. Read what changed in the server's code too, not only in its schema.
+3. Change the image in `dev/docker-compose.yml`, run `dev/reset.sh` and
+   `dev/test.sh`, and update the README's version table.
+
 ## Adding to the surface
 
 Two constraints are load-bearing, and both fail in ways that are hard to

@@ -26,7 +26,7 @@ import (
 // See docs/testing.md: every request a unit test sends is checked against the
 // schema of the Stash release this module targets.
 
-const targetSchema = "testdata/schema/v0.32.1"
+const targetSchema = "testdata/schema/" + TestedStashVersion
 
 // Test-only documents that are not meant to exist on a real server.
 var schemaExempt = []string{"anything", "nope", "bogus", "notAField"}
