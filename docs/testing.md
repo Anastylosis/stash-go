@@ -26,6 +26,14 @@ Notes:
 - The check covers the request, not the response: decoding is still pinned by
   the stub bodies and, on a real server, by the integration suite.
 
+## Every call reports its errors
+
+Two properties are asserted across every method that talks to the server, found
+by reflection so that none is forgotten: that it reports a problem rather than
+returning a zero value and no error, against a GraphQL error, an HTTP 500, an
+HTTP 401 and a body that is not JSON; and that it never lets the API key into
+an error string.
+
 ## Every input field can be set
 
 `TestInputTypesCoverTheSchema` fills each Go input type completely by
@@ -96,12 +104,19 @@ delete files.
 
 - `-tags integration` — read-only, against any Stash (`STASH_URL`,
   `STASH_API_KEY`), including a real library; it queries and never writes.
+  Without a reachable server the whole suite skips.
 - `-tags integration_rw` — creates, updates and deletes, and checks each
   change by reading it back (`rig_test.go`, and `rig_files_test.go` for what
   deletes, merges or moves). It runs only when `STASH_RIG=1`
   **and** the server's library paths are exactly the rig's `/media` and
   `/scratch`; anywhere else it refuses before writing anything. Each test
-  removes what it created, so the suite can run repeatedly on one rig.
+  removes what it created, so the suite can run repeatedly on one rig. It does
+  not cover every call: stash-box lookups and submissions, package installs, a
+  real migration and replacing the API key are checked offline only.
+
+```sh
+STASH_URL=http://your-server:9999 STASH_API_KEY=… go test -tags integration ./...
+```
 
 CI runs both on every push and pull request, in the `rig` job of
 `.github/workflows/ci.yml`, with the same two commands — so a failure there

@@ -3,7 +3,7 @@
 [![CI](https://github.com/Anastylosis/stash-go/actions/workflows/ci.yml/badge.svg)](https://github.com/Anastylosis/stash-go/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/Anastylosis/stash-go/branch/master/graph/badge.svg)](https://codecov.io/gh/Anastylosis/stash-go)
 [![Go Reference](https://pkg.go.dev/badge/github.com/Anastylosis/stash-go.svg)](https://pkg.go.dev/github.com/Anastylosis/stash-go)
-[![Go Report Card](https://goreportcard.com/badge/github.com/Anastylosis/stash-go)](https://goreportcard.com/report/github.com/Anastylosis/stash-go)
+[![Release](https://img.shields.io/github/v/release/Anastylosis/stash-go)](https://github.com/Anastylosis/stash-go/releases/latest)
 
 A Go client for the GraphQL API of a running [Stash](https://stashapp.cc)
 server.
@@ -111,6 +111,7 @@ its patch releases:
 
 | stash-go | Stash | Schema |
 |---|---|---|
+| 1.2.x | 0.32.x | 86 |
 | 1.1.x | 0.32.x | 86 |
 | 1.0.x | 0.32.x | 86 |
 | 0.12.x | 0.32.x | 86 |
@@ -143,7 +144,6 @@ reaching past the wrapped surface with `Execute`, not for the wrapped calls
 themselves — those name what the target server has. `Scene.captions` used to
 be gated behind it and an opt-in option; both are gone, and captions are in
 the shared selection set with everything else.
-
 
 ## Three things that surprise people
 
@@ -179,64 +179,20 @@ one.
 job, err := c.MetadataScan(ctx, stash.ScanOptions{Paths: []string{dir}})
 ```
 
-## Scans and generation are jobs
-
-Scanning and generating run in the background, so they return an id rather than
-waiting:
-
-```go
-_, err = c.WaitJob(ctx, job, 2*time.Second, nil)
-```
-
-It returns once the job ends, with an error if the job failed or was cancelled.
-
-Every generate flag defaults to off, which is *not* Stash's own default. A
-generate across a library is hours of work and gigabytes of output, so ask for
-what you want:
-
-```go
-job, err := c.MetadataGenerate(ctx, stash.GenerateOptions{
-    Sprites: true, Phashes: true, SceneIDs: []string{id},
-})
-```
+Scans run in the background and return an id for `WaitJob`; see
+[tasks](docs/usage.md#tasks).
 
 ## Documentation
 
 - [docs/usage.md](docs/usage.md) — the API by task
 - [pkg.go.dev](https://pkg.go.dev/github.com/Anastylosis/stash-go) — every call and type
 - [docs/upgrading-to-v1.md](docs/upgrading-to-v1.md) — what changed on the way to v1
-- [docs/testing.md](docs/testing.md) — how requests are checked against Stash's schema
+- [docs/testing.md](docs/testing.md) — the tests, and how requests are checked against Stash's schema
 - [CHANGELOG.md](CHANGELOG.md) — what changed in each release
 - [docs/design.md](docs/design.md) — why it is shaped this way, and what it
   deliberately does not do
 - [CONTRIBUTING.md](CONTRIBUTING.md) — cutting a release, and the constraints
   any addition has to respect
-
-## Tests
-
-`go test ./...` needs no network — every test drives an `httptest` stub, and
-CI enforces that nothing reaches out.
-
-Two properties are asserted across **every** method that talks to the server,
-found by reflection so that none is forgotten: that it
-reports a problem rather than returning a zero value and no error, against a
-GraphQL error, an HTTP 500, an HTTP 401 and a body that is not JSON; and that
-it never lets the API key into an error string.
-
-A second suite is read-only and can run against any real server: it queries,
-and never creates, updates or deletes.
-
-```sh
-STASH_URL=http://your-server:9999 STASH_API_KEY=… go test -tags integration ./...
-```
-
-Without a reachable server the whole suite skips.
-
-A third writes, and runs only against the throwaway server in `dev/`: creating,
-updating, merging, moving and deleting scenes, files and the rest, scans,
-backups and settings. It does not cover every call. Stash-box lookups and
-submissions, package installs, a real migration and replacing the API key are
-checked offline only.
 
 ## Status
 
