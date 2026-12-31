@@ -340,6 +340,18 @@ The same paging, filtered and with progress, exists for the other lists:
 response for the whole list; Stash deprecates its studio and tag equivalents,
 so stash-go has none.)
 
+### Looking up many at once
+
+```go
+byHash, err := c.FindScenesByOSHash(ctx, hashes, stash.SceneFields)
+byID, err := c.FindScenesByStashID(ctx, endpoint, ids, `id title`)
+```
+
+Both send 50 values to a request and return a map by the value asked for, without
+those the library lacks. By hash, Stash gives one scene even if several hold the same
+file; `FindScenesByMD5` does the same for MD5. By stash id you get every scene
+that carries it, compared byte for byte; an empty endpoint matches any.
+
 ## Writing scenes
 
 Only the fields you set are sent:

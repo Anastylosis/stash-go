@@ -1141,3 +1141,40 @@ func TestRigRenameFileInPlace(t *testing.T) {
 		t.Errorf("renamed file not on disk: %v", err)
 	}
 }
+
+func TestRigLookups(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	a, b := sceneByPath(t, c, "/media/captioned.mp4"), sceneByPath(t, c, "/media/dupe-source.mp4")
+	oshash := func(s Scene) string {
+		for _, fp := range s.Files[0].Fingerprints {
+			if fp.Type == "oshash" {
+				return fp.Value
+			}
+		}
+		t.Fatalf("scene %s has no oshash", s.ID)
+		return ""
+	}
+	got, err := c.FindScenesByOSHash(ctx, []string{oshash(a), oshash(b), "0000000000000000"}, SceneFields)
+	if err != nil || len(got) != 2 || got[oshash(a)].ID != a.ID || got[oshash(b)].Files[0].Path != b.Files[0].Path {
+		t.Errorf("by oshash: %d scenes, %v", len(got), err)
+	}
+
+	const box = "https://box.test/graphql"
+	idA, idB := unique("a"), unique("b")
+	if err := c.SetSceneStashIDs(ctx, a.ID, []StashID{{Endpoint: box, ID: idA}, {Endpoint: "https://other.test/graphql", ID: idB}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetSceneStashIDs(ctx, b.ID, []StashID{{Endpoint: "https://other.test/graphql", ID: idA}}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = c.SetSceneStashIDs(ctx, a.ID, a.StashIDs)
+		_ = c.SetSceneStashIDs(ctx, b.ID, b.StashIDs)
+	})
+	for endpoint, want := range map[string][3]int{box: {1, 0, 1}, "": {2, 1, 2}} {
+		got, err := c.FindScenesByStashID(ctx, endpoint, []string{idA, idB, "none"}, "id")
+		if err != nil || len(got[idA]) != want[0] || len(got[idB]) != want[1] || len(got) != want[2] {
+			t.Errorf("by stash id under %q: %v, %v", endpoint, got, err)
+		}
+	}
+}
