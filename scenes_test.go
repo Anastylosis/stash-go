@@ -810,3 +810,21 @@ func TestUpdateSceneSendsGroupsAndPlayback(t *testing.T) {
 		t.Errorf("input = %s", b)
 	}
 }
+
+func TestFindSceneSelectingAsksForNoMore(t *testing.T) {
+	capt := &capture{}
+	_, c := server(t, capt.handler(`{"data":{"findScene":{"id":"4","title":"One"}}}`, `{"data":{"findScene":null}}`))
+	s, found, err := c.FindSceneSelecting(context.Background(), "4", "id title")
+	if err != nil || !found || s.Title != "One" {
+		t.Fatalf("FindSceneSelecting = %+v, %v, %v", s, found, err)
+	}
+	if q := capt.reqs[0].Query; strings.Contains(q, "custom_fields") || !strings.Contains(q, "{id title }") {
+		t.Errorf("query = %s", q)
+	}
+	if _, found, err := c.FindSceneSelecting(context.Background(), "5", "id"); err != nil || found {
+		t.Errorf("a missing scene = %v, %v", found, err)
+	}
+	if _, _, err := c.FindSceneSelecting(context.Background(), "4", " "); err == nil {
+		t.Error("an empty selection was accepted")
+	}
+}

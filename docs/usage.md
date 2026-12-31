@@ -331,8 +331,9 @@ scenes, err := c.FindAllScenesSelecting(ctx, stash.SceneFilter{},
     `id title files { basename size }`, 1000, nil)
 ```
 
-`FindScenesSelecting` is the single-page form. As with any query, a field the
-server lacks fails the whole request.
+`FindScenesSelecting` is the single-page form, and `FindSceneSelecting` reads one
+scene by id. As with any query, a field the
+server lacks fails the whole request: with an older Stash, leave that field out.
 
 The same paging, filtered and with progress, exists for the other lists:
 `FindAllPerformers`, `FindAllStudios`, `FindAllTags`, `FindAllFiles` and
@@ -1994,7 +1995,7 @@ var both struct{ A, B *stash.Scene }
 err = json.Unmarshal(data, &both)
 ```
 
-`FindScenesSelecting` and `FindAllScenesSelecting` cover the commonest case —
+`FindSceneSelecting`, `FindScenesSelecting` and `FindAllScenesSelecting` cover the commonest case —
 your own selection over a scene filter — without writing the query.
 
 ## Errors

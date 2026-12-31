@@ -61,8 +61,18 @@ const SceneFields = `
 
 // FindScene returns one scene by ID.
 func (c *Client) FindScene(ctx context.Context, id string) (scene *Scene, found bool, err error) {
+	return c.FindSceneSelecting(ctx, id, SceneFields)
+}
+
+// FindSceneSelecting is [Client.FindScene] with the caller's selection set, for
+// a server that lacks one of [SceneFields] or a call that needs few of them;
+// fields left out stay zero.
+func (c *Client) FindSceneSelecting(ctx context.Context, id, selection string) (scene *Scene, found bool, err error) {
+	if strings.TrimSpace(selection) == "" {
+		return nil, false, errors.New("stash: finding scene: empty selection")
+	}
 	data, err := c.do(ctx, graphqlRequest{
-		Query:     `query($id: ID!) { findScene(id: $id) {` + SceneFields + ` } }`,
+		Query:     `query($id: ID!) { findScene(id: $id) {` + selection + ` } }`,
 		Variables: map[string]any{"id": id},
 	})
 	if err != nil {
