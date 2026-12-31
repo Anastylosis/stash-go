@@ -148,6 +148,12 @@ func (c *Client) FindStudio(ctx context.Context, id string) (studio *Studio, fou
 	return result.FindStudioIDByName, true, nil
 }
 
+// FindStudioIDByStashID returns the studio carrying exactly this stash id; an
+// empty endpoint matches any.
+func (c *Client) FindStudioIDByStashID(ctx context.Context, endpoint, stashID string) (id string, found bool, err error) {
+	return c.findIDByStashID(ctx, "studio", "findStudios", "studios", "studio_filter", "StudioFilterType", endpoint, stashID)
+}
+
 // StudioFilter narrows [Client.FindStudios]. The zero value matches every studio.
 type StudioFilter struct {
 	NameContains string

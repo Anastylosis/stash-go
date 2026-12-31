@@ -118,50 +118,7 @@ func (c *Client) CreatePerformerFrom(ctx context.Context, in PerformerInput) (st
 // FindPerformerIDByStashID returns the performer carrying exactly this stash
 // id; an empty endpoint matches any.
 func (c *Client) FindPerformerIDByStashID(ctx context.Context, endpoint, stashID string) (id string, found bool, err error) {
-	if stashID == "" {
-		return "", false, fmt.Errorf("stash: finding performer: no stash id")
-	}
-	const q = `query($f: PerformerFilterType!, $p: FindFilterType) {
-			findPerformers(performer_filter: $f, filter: $p) { performers { id stash_ids { endpoint stash_id } } } }`
-	for page := 1; ; page++ {
-		data, err := c.do(ctx, graphqlRequest{
-			Query: q,
-			Variables: map[string]any{
-				"f": map[string]any{
-					"stash_id_endpoint": map[string]any{
-						"endpoint": endpoint,
-						"stash_id": stashID,
-						"modifier": "EQUALS",
-					},
-				},
-				"p": map[string]any{"page": page, "per_page": namedPageSize},
-			},
-		})
-		if err != nil {
-			return "", false, fmt.Errorf("stash: finding performer by stash id: %w", err)
-		}
-		var result struct {
-			FindPerformers struct {
-				Performers []struct {
-					ID       string    `json:"id"`
-					StashIDs []StashID `json:"stash_ids"`
-				} `json:"performers"`
-			} `json:"findPerformers"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			return "", false, fmt.Errorf("stash: decoding findPerformers response: %w", err)
-		}
-		for _, p := range result.FindPerformers.Performers {
-			for _, sid := range p.StashIDs {
-				if sid.ID == stashID && (endpoint == "" || sid.Endpoint == endpoint) {
-					return p.ID, true, nil
-				}
-			}
-		}
-		if len(result.FindPerformers.Performers) < namedPageSize {
-			return "", false, nil
-		}
-	}
+	return c.findIDByStashID(ctx, "performer", "findPerformers", "performers", "performer_filter", "PerformerFilterType", endpoint, stashID)
 }
 
 // PerformerFields is the selection the performer queries use.

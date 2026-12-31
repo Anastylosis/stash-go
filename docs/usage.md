@@ -1722,6 +1722,7 @@ reversible.
 
 ```go
 id, found, err := c.FindPerformerIDByStashID(ctx, endpoint, "abc-123")
+id, found, err := c.FindStudioIDByStashID(ctx, endpoint, "def-456")
 ```
 
 `FindPerformerIDByName` matches a name, and a name is neither unique nor stable — two
@@ -1730,11 +1731,10 @@ different punctuation. A stash-box id is the same string forever, which makes
 it the check worth making before creating anything.
 
 Stash compares the id with SQL `LIKE`, so `_` and `%` are wildcards on the
-server and case is ignored. `FindPerformerIDByStashID` therefore compares the ids
-it gets back with the one asked for, byte for byte, and returns a performer
+server and case is ignored. Both calls therefore compare the ids
+they get back with the one asked for, byte for byte, and return a performer or studio
 only if it holds exactly that id (under that endpoint, unless the endpoint is
-empty). It used to return the first performer Stash listed, which could be a
-different one.
+empty).
 
 ### Scraping a scene
 

@@ -1178,3 +1178,22 @@ func TestRigLookups(t *testing.T) {
 		}
 	}
 }
+
+func TestRigFindStudioIDByStashID(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	const box = "https://box.test/graphql"
+	stashID := unique("studio")
+	id, err := c.CreateStudioFrom(ctx, StudioInput{Name: unique("Rig studio"), StashIDs: []StashID{{Endpoint: box, ID: stashID}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.DeleteStudio(ctx, id) })
+	for _, endpoint := range []string{box, ""} {
+		if got, found, err := c.FindStudioIDByStashID(ctx, endpoint, stashID); err != nil || !found || got != id {
+			t.Errorf("under %q: %q, %v, %v; want %s", endpoint, got, found, err, id)
+		}
+	}
+	if _, found, err := c.FindStudioIDByStashID(ctx, "https://other.test/graphql", stashID); err != nil || found {
+		t.Errorf("under another endpoint: %v, %v", found, err)
+	}
+}

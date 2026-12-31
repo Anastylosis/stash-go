@@ -187,3 +187,35 @@ func decodeNamed(data json.RawMessage, query, listField string) ([]namedItem, er
 func wrapMissing(sentinel error, name string) error {
 	return fmt.Errorf("%w: %q", sentinel, name)
 }
+
+// findIDByStashID compares the ids itself: Stash's EQUALS is SQL LIKE. See
+// docs/usage.md#find-by-stash-id-not-by-name.
+func (c *Client) findIDByStashID(ctx context.Context, what, root, list, filterArg, filterType, endpoint, stashID string) (string, bool, error) {
+	if stashID == "" {
+		return "", false, fmt.Errorf("stash: finding %s: no stash id", what)
+	}
+	q := `query($f: ` + filterType + `!, $p: FindFilterType) { ` + root +
+		`(` + filterArg + `: $f, filter: $p) { ` + list + ` { id stash_ids { endpoint stash_id } } } }`
+	for page := 1; ; page++ {
+		found, err := result[map[string][]struct {
+			ID       string    `json:"id"`
+			StashIDs []StashID `json:"stash_ids"`
+		}](ctx, c, "finding "+what+" by stash id", q, map[string]any{
+			"f": map[string]any{"stash_id_endpoint": map[string]any{"endpoint": endpoint, "stash_id": stashID, "modifier": "EQUALS"}},
+			"p": map[string]any{"page": page, "per_page": namedPageSize},
+		}, root)
+		if err != nil {
+			return "", false, err
+		}
+		for _, item := range found[list] {
+			for _, sid := range item.StashIDs {
+				if sid.ID == stashID && (endpoint == "" || sid.Endpoint == endpoint) {
+					return item.ID, true, nil
+				}
+			}
+		}
+		if len(found[list]) < namedPageSize {
+			return "", false, nil
+		}
+	}
+}

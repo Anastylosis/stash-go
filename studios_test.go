@@ -218,3 +218,22 @@ func TestFindStudiosFiltersByNameAndAlias(t *testing.T) {
 		t.Error("an empty filter should filter nothing")
 	}
 }
+
+func TestFindStudioIDByStashIDComparesExactly(t *testing.T) {
+	capt := &capture{}
+	_, c := server(t, capt.handler(`{"data":{"findStudios":{"studios":[
+		{"id":"1","stash_ids":[{"endpoint":"https://a.test/graphql","stash_id":"ABC"}]},
+		{"id":"2","stash_ids":[{"endpoint":"https://b.test/graphql","stash_id":"abc"}]},
+		{"id":"3","stash_ids":[{"endpoint":"https://a.test/graphql","stash_id":"abc"}]}]}}}`))
+	for endpoint, want := range map[string]string{"https://a.test/graphql": "3", "": "2"} {
+		if id, found, err := c.FindStudioIDByStashID(context.Background(), endpoint, "abc"); err != nil || !found || id != want {
+			t.Errorf("under %q: %q, %v, %v; want %s", endpoint, id, found, err, want)
+		}
+	}
+	if _, found, err := c.FindStudioIDByStashID(context.Background(), "", "a_c"); err != nil || found {
+		t.Errorf("a wildcard matched: %v, %v", found, err)
+	}
+	if _, _, err := c.FindStudioIDByStashID(context.Background(), "", ""); err == nil {
+		t.Error("no stash id was accepted")
+	}
+}
