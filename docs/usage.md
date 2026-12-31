@@ -737,7 +737,7 @@ job, err := c.WaitJob(ctx, id, time.Second, func(j stash.Job) { … })
 `WaitJob` returns when the job ends. One that failed or was cancelled is a
 `*JobError`; one that left the queue before it was seen to end is `ErrJobLost`,
 since Stash remembers only the last ten jobs that ended and forgets them all when it
-restarts. A server too busy to answer is ridden out for two minutes. Ending the
+restarts. A server that is busy or restarting is ridden out for two minutes. Ending the
 context ends the wait, not the job: call `StopJob` for that. The function sees the job
 at each look and may be nil.
 
@@ -790,6 +790,31 @@ being worse than it looks:
   first of several matches. `Sources` are tried in order; a stash-box endpoint
   and an installed scraper's id are both accepted, and empty uses the server's
   default sources, or fails if it has none.
+
+  `Rules` replaces all of that for one run:
+
+  ```go
+  job, err := c.MetadataIdentify(ctx, stash.IdentifyOptions{
+      Sources:  []string{endpoint},
+      SceneIDs: ids,
+      Rules: &stash.IdentifyRules{
+          Fields: []stash.IdentifyField{
+              {Field: "studio", CreateMissing: true},
+              {Field: "title", Strategy: stash.IdentifyOverwrite},
+          },
+          SetCoverImage: true,
+      },
+  })
+  ```
+
+  Unlike Stash's own options, rules left empty do the least: they fill in empty
+  fields, create nothing, leave the cover alone and skip a scene with several
+  matches. An id from the same stash-box is replaced all the same; the rule
+  `{Field: "stash_ids", Strategy: stash.IdentifyIgnore}` keeps the old one.
+
+  Beware of Stash's own option to tag scenes where a performer with a one-word name
+  was skipped (`skipSingleNamePerformerTag`): in 0.32 it can take all other tags off
+  such a scene. `Rules` leaves it out; without `Rules` the server's setting applies.
 - **`MetadataClean`** removes the records of files that are no longer on disk,
   of files now outside the library paths or excluded, and of galleries left
   empty. With no `Paths` it covers the whole library.

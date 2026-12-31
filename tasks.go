@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -180,27 +181,121 @@ func (c *Client) MetadataGenerate(ctx context.Context, opts GenerateOptions) (jo
 // IdentifyOptions configures [Client.MetadataIdentify].
 type IdentifyOptions struct {
 	// Sources are stash-box endpoints or scraper ids, tried in order; empty uses
-	// the server's default identify sources (an error if it has none). The
-	// server's default options apply either way.
+	// the server's default identify sources (an error if it has none).
 	Sources []string
+	// Rules are this run's own, in place of all the server has configured. Nil
+	// uses the server's: its default options and those of each source.
+	Rules *IdentifyRules
 	// SceneIDs and Paths restrict the job; both empty means everything.
 	SceneIDs []string
 	Paths    []string
 }
 
+// IdentifyStrategy is what identifying does with a field that has a value.
+type IdentifyStrategy string
+
+// The strategies.
+const (
+	// IdentifyIgnore never sets the field.
+	IdentifyIgnore IdentifyStrategy = "IGNORE"
+	// IdentifyMerge adds to a list, and sets a single value only if it is empty.
+	IdentifyMerge IdentifyStrategy = "MERGE"
+	// IdentifyOverwrite replaces what is there.
+	IdentifyOverwrite IdentifyStrategy = "OVERWRITE"
+)
+
+// IdentifyField is the rule for one field.
+type IdentifyField struct {
+	// Field is Stash's name: title, code, details, director, date,
+	// production_date, url, studio, performers, tags or stash_ids. Merging
+	// stash_ids replaces the id the scene has for the same stash-box.
+	Field string
+	// Strategy is IdentifyMerge if empty.
+	Strategy IdentifyStrategy
+	// CreateMissing creates the studio, performers or tags Stash does not have.
+	CreateMissing bool
+}
+
+// IdentifyRules says what an identify job may write. The zero value fills in
+// what is missing from what Stash already knows: it creates nothing, leaves the
+// cover alone and skips a scene with several matches.
+type IdentifyRules struct {
+	// Fields without a rule are merged and create nothing.
+	Fields []IdentifyField
+	// PerformerGenders limits which performers are added; empty means all. One
+	// whose gender the source does not give is always added.
+	PerformerGenders []string
+	SetCoverImage    bool
+	SetOrganized     bool
+	// TakeFirstMatch uses the first of several matches instead of skipping the
+	// scene. MultipleMatchTagID is a tag for the scenes skipped.
+	TakeFirstMatch     bool
+	MultipleMatchTagID string
+	// CreateSingleNames lets CreateMissing create performers with a name of one
+	// word. Stash can also tag the scenes where one was left out, which is not
+	// offered: in 0.32 it can take all other tags off them.
+	CreateSingleNames bool
+}
+
+var identifyFields = []string{"title", "code", "details", "director", "date", "production_date", "url", "studio", "performers", "tags", "stash_ids"}
+
+func (r IdentifyRules) input() (map[string]any, error) {
+	fields := make([]map[string]any, 0, len(r.Fields))
+	for _, f := range r.Fields {
+		// Stash ignores a rule for a name it does not know, and all but the first
+		// for one field.
+		if !slices.Contains(identifyFields, f.Field) {
+			return nil, fmt.Errorf("stash: identifying: no field %q, want one of %s", f.Field, strings.Join(identifyFields, ", "))
+		}
+		if slices.ContainsFunc(fields, func(o map[string]any) bool { return o["field"] == f.Field }) {
+			return nil, fmt.Errorf("stash: identifying: two rules for %s", f.Field)
+		}
+		strategy := f.Strategy
+		if strategy == "" {
+			strategy = IdentifyMerge
+		}
+		fields = append(fields, map[string]any{"field": f.Field, "strategy": strategy, "createMissing": f.CreateMissing})
+	}
+	in := map[string]any{
+		"fieldOptions":             fields,
+		"setCoverImage":            r.SetCoverImage,
+		"setOrganized":             r.SetOrganized,
+		"skipMultipleMatches":      !r.TakeFirstMatch,
+		"skipSingleNamePerformers": !r.CreateSingleNames,
+	}
+	if len(r.PerformerGenders) > 0 {
+		in["performerGenders"] = r.PerformerGenders
+	}
+	putStrings(in, map[string]string{"skipMultipleMatchTag": r.MultipleMatchTagID})
+	return in, nil
+}
+
 // MetadataIdentify starts an identify job, which writes metadata according to
-// the server's field rules, and returns its id.
+// opts.Rules or else the server's field rules, and returns its id.
 func (c *Client) MetadataIdentify(ctx context.Context, opts IdentifyOptions) (jobID string, err error) {
 	// The job itself knows nothing of the configured defaults: without options
 	// it overwrites covers and takes the first of several matches.
-	defaults, err := c.identifyDefaults(ctx)
-	if err != nil {
-		return "", err
-	}
-	configured, _ := defaults["sources"].([]any)
 	input := map[string]any{}
-	if o := defaults["options"]; o != nil {
-		input["options"] = o
+	var configured []any
+	if opts.Rules != nil {
+		rules, err := opts.Rules.input()
+		if err != nil {
+			return "", err
+		}
+		input["options"] = rules
+	}
+	if opts.Rules == nil || len(opts.Sources) == 0 {
+		defaults, err := c.identifyDefaults(ctx)
+		if err != nil {
+			return "", err
+		}
+		configured, _ = defaults["sources"].([]any)
+		if o := defaults["options"]; o != nil && opts.Rules == nil {
+			input["options"] = o
+		}
+	}
+	if opts.Rules != nil {
+		configured = withoutOptions(configured)
 	}
 	if len(opts.Sources) == 0 {
 		if len(configured) == 0 {
@@ -376,6 +471,18 @@ func (c *Client) identifyDefaults(ctx context.Context) (map[string]any, error) {
 		return nil, err
 	}
 	return r["defaults"]["identify"], nil
+}
+
+// withoutOptions are the sources alone: options of their own would override the
+// rules of a run.
+func withoutOptions(configured []any) []any {
+	var out []any
+	for _, s := range configured {
+		if entry, ok := s.(map[string]any); ok {
+			out = append(out, map[string]any{"source": entry["source"]})
+		}
+	}
+	return out
 }
 
 // sourceOptions returns the options configured for one source, or nil.

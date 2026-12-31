@@ -20,11 +20,11 @@ var madeUpCount atomic.Int64
 // madeUp gives v a value that passes most up-front checks; no two strings are
 // the same.
 func madeUp(v reflect.Value, depth int) {
-	if depth > 4 {
+	if depth > 6 {
 		return
 	}
 	// Types whose fields exclude each other, or that take only certain values.
-	for _, x := range []any{CustomFieldsUpdate{Partial: map[string]any{"a": 1}}, SceneFilter{TagNames: []string{"x"}}, BackupOptions{},
+	for _, x := range []any{IdentifyField{Field: "tags"}, CustomFieldsUpdate{Partial: map[string]any{"a": 1}}, SceneFilter{TagNames: []string{"x"}}, BackupOptions{},
 		ScrapesScenes, BatchTagPerformers, BatchTagOptions{Endpoint: "x"}, time.Hour} {
 		if x := reflect.ValueOf(x); x.Type() == v.Type() {
 			v.Set(x)

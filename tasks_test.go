@@ -427,3 +427,50 @@ func TestMetadataCleanGeneratedSendsEachFlagOnItsOwnKey(t *testing.T) {
 		}
 	}
 }
+
+func TestMetadataIdentifyWithRulesLeavesTheServersOut(t *testing.T) {
+	const defaults = `{"data":{"configuration":{"defaults":{"identify":{
+		"sources":[{"source":{"stash_box_endpoint":"https://box.test/graphql","scraper_id":null},"options":{"setCoverImage":true}}],
+		"options":{"setOrganized":true}}}}}}`
+	const least = `"options":{"fieldOptions":[],"setCoverImage":false,"setOrganized":false,"skipMultipleMatches":true,"skipSingleNamePerformers":true}`
+	for name, tc := range map[string]struct {
+		opts   IdentifyOptions
+		bodies []string
+		want   string
+	}{
+		"named source": {
+			IdentifyOptions{Sources: []string{"https://box.test/graphql"}, SceneIDs: []string{"1"}, Rules: &IdentifyRules{
+				Fields:           []IdentifyField{{Field: "tags", CreateMissing: true}, {Field: "title", Strategy: IdentifyOverwrite}},
+				PerformerGenders: []string{"FEMALE"}, SetCoverImage: true, SetOrganized: true,
+				TakeFirstMatch: true, MultipleMatchTagID: "5", CreateSingleNames: true}},
+			[]string{`{"data":{"metadataIdentify":"9"}}`},
+			`{"options":{"fieldOptions":[{"createMissing":true,"field":"tags","strategy":"MERGE"},{"createMissing":false,"field":"title","strategy":"OVERWRITE"}],` +
+				`"performerGenders":["FEMALE"],"setCoverImage":true,"setOrganized":true,"skipMultipleMatchTag":"5","skipMultipleMatches":false,` +
+				`"skipSingleNamePerformers":false},"sceneIDs":["1"],"sources":[{"source":{"stash_box_endpoint":"https://box.test/graphql"}}]}`,
+		},
+		"the server's sources, not their options": {
+			IdentifyOptions{Rules: &IdentifyRules{}},
+			[]string{defaults, `{"data":{"metadataIdentify":"9"}}`},
+			`{` + least + `,"sources":[{"source":{"scraper_id":null,"stash_box_endpoint":"https://box.test/graphql"}}]}`,
+		},
+	} {
+		capt := &capture{}
+		_, c := server(t, capt.handler(tc.bodies...))
+		if _, err := c.MetadataIdentify(context.Background(), tc.opts); err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if len(capt.reqs) != len(tc.bodies) {
+			t.Errorf("%s: %d requests, want %d", name, len(capt.reqs), len(tc.bodies))
+		}
+		if b, _ := json.Marshal(capt.reqs[len(capt.reqs)-1].Variables["input"]); string(b) != tc.want {
+			t.Errorf("%s: input = %s\nwant    %s", name, b, tc.want)
+		}
+	}
+	_, c := server(t, reply(`{"data":{"metadataIdentify":"9"}}`))
+	for _, fields := range [][]IdentifyField{{{}}, {{Field: "Tags"}}, {{Field: "stash_id"}}, {{Field: "tags"}, {Field: "tags", Strategy: IdentifyIgnore}}} {
+		if _, err := c.MetadataIdentify(context.Background(), IdentifyOptions{Sources: []string{"x"}, Rules: &IdentifyRules{Fields: fields}}); err == nil {
+			t.Errorf("accepted %v", fields)
+		}
+	}
+}

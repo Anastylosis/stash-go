@@ -1197,3 +1197,41 @@ func TestRigFindStudioIDByStashID(t *testing.T) {
 		t.Errorf("under another endpoint: %v, %v", found, err)
 	}
 }
+
+// The zero rules create nothing; with CreateMissing the same run may. The
+// built-in auto-tag scraper finds only what exists, so that is what it can show.
+func TestRigIdentifyWithRules(t *testing.T) {
+	c, ctx := rig(t), context.Background()
+	scene := sceneByPath(t, c, "/media/captioned.mp4")
+	tag, err := c.CreateTag(ctx, "captioned")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ids := []string{}
+		for _, x := range scene.Tags {
+			ids = append(ids, x.ID)
+		}
+		organized := scene.Organized
+		_ = c.UpdateScene(ctx, SceneUpdate{ID: scene.ID, TagIDs: ids, Organized: &organized})
+		_ = c.DeleteTag(ctx, tag)
+	})
+	run := func(rules IdentifyRules) Scene {
+		t.Helper()
+		job, err := c.MetadataIdentify(ctx, IdentifyOptions{Sources: []string{"builtin_autotag"}, SceneIDs: []string{scene.ID}, Rules: &rules})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitJob(t, c, job)
+		return sceneByPath(t, c, "/media/captioned.mp4")
+	}
+	has := func(s Scene) bool {
+		return slices.ContainsFunc(s.Tags, func(x Tag) bool { return x.ID == tag })
+	}
+	if s := run(IdentifyRules{Fields: []IdentifyField{{Field: "tags", Strategy: IdentifyIgnore}}, SetOrganized: true}); has(s) {
+		t.Error("an ignored field was written")
+	}
+	if s := run(IdentifyRules{SetOrganized: true}); !has(s) || !s.Organized {
+		t.Errorf("tags %v, organized %v", s.Tags, s.Organized)
+	}
+}
