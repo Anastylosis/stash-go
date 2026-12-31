@@ -185,17 +185,10 @@ Scanning and generating run in the background, so they return an id rather than
 waiting:
 
 ```go
-for {
-    j, found, err := c.FindJob(ctx, job)
-    if err != nil || !found || j.Status.Done() {
-        break
-    }
-    time.Sleep(2 * time.Second)
-}
+_, err = c.WaitJob(ctx, job, 2*time.Second, nil)
 ```
 
-`Status.Done()` covers all three terminal states — treating `CANCELLED` as
-still-running turns that loop into a hang.
+It returns once the job ends, with an error if the job failed or was cancelled.
 
 Every generate flag defaults to off, which is *not* Stash's own default. A
 generate across a library is hours of work and gigabytes of output, so ask for

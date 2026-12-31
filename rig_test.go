@@ -51,21 +51,11 @@ func unique(prefix string) string {
 
 func waitJob(t *testing.T, c *Client, id string) {
 	t.Helper()
-	deadline := time.Now().Add(2 * time.Minute)
-	for time.Now().Before(deadline) {
-		job, found, err := c.FindJob(context.Background(), id)
-		if err != nil {
-			t.Fatalf("FindJob: %v", err)
-		}
-		if !found || job.Status == JobFinished {
-			return
-		}
-		if job.Status.Done() {
-			t.Fatalf("job %s ended %s", id, job.Status)
-		}
-		time.Sleep(250 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if _, err := c.WaitJob(ctx, id, 250*time.Millisecond, nil); err != nil {
+		t.Fatalf("WaitJob: %v", err)
 	}
-	t.Fatalf("job %s did not finish", id)
 }
 
 func sceneByPath(t *testing.T, c *Client, path string) Scene {

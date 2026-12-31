@@ -693,7 +693,7 @@ from under it.
 
 ## Tasks
 
-Every task is a background job and returns an id for `FindJob`.
+Every task is a background job and returns an id for `WaitJob` or `FindJob`.
 
 ### Scanning
 
@@ -716,6 +716,19 @@ remembers what was ticked last), but a call that quietly started generating
 covers, previews and sprites across a library would be an expensive surprise.
 
 ### Following a job
+
+```go
+job, err := c.WaitJob(ctx, id, time.Second, func(j stash.Job) { … })
+```
+
+`WaitJob` returns when the job ends. One that failed or was cancelled is a
+`*JobError`; one that left the queue before it was seen to end is `ErrJobLost`,
+since Stash remembers only the last ten jobs that ended and forgets them all when it
+restarts. A server too busy to answer is ridden out for two minutes. Ending the
+context ends the wait, not the job: call `StopJob` for that. The function sees the job
+at each look and may be nil.
+
+To look yourself:
 
 ```go
 job, found, err := c.FindJob(ctx, id)
