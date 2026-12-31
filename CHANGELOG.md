@@ -4,6 +4,25 @@ What changed in each release of stash-go, newest first. Breaking changes
 come with before/after code in the upgrade notes where the repo has them;
 how this file is kept is in [CONTRIBUTING.md](CONTRIBUTING.md#cutting-a-release).
 
+## v1.2.0 (2026-12-31) — many scenes at once, waiting for jobs, identify rules
+
+For Stash 0.32.x (schema 86), as v1.1.0. Nothing breaks. Go 1.26 is the minimum now.
+
+- `WaitJob` follows a job until it ends. A job that failed is a `*JobError`, and one that
+  Stash forgot, or replaced by another after a restart, is `ErrJobLost`
+- `FindScenesByOSHash`, `FindScenesByMD5` and `FindScenesByStashID` look up many scenes, 50
+  to a request
+- `FindSceneSelecting` reads one scene with the fields you name
+- `FindStudioIDByStashID`, as there is for performers
+- `IdentifyOptions.Rules`: what one identify job may write, in place of the server's
+  settings. Left empty it does the least: it creates nothing, keeps the cover and skips a
+  scene with several matches
+- `TestedStashVersion` is the Stash release this version was tested with
+
+**Beware of a bug in Stash 0.32:** its option to tag scenes where a performer with a
+one-word name was skipped can take all other tags off the scene. `Rules` does not offer it.
+Without `Rules`, `MetadataIdentify` uses the server's settings, this one included.
+
 ## v1.1.0 (2026-12-21) — fixes from a full review
 
 Targets Stash 0.32.x (schema 86), as v1.0 does. Nothing stops compiling;
